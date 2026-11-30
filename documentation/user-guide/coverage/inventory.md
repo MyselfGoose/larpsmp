@@ -167,3 +167,4 @@ Plugin: MoneyEvent **0.1.0** · Minecraft / Paper **1.21.11** · Package `com.la
 |------|--------|
 | 2026-11-30 | Initial inventory from code investigation (controllers, services, config.yml, documentation/). All rows INVESTIGATED pending chapter authorship. |
 | 2026-11-30 | Handbook authored and PDF rendered (127 pages). Rows set to DOCUMENTED; command syntax verified against controllers during chapter writing. Live Minecraft screenshots BLOCKED (no client capture in build environment); interface figures labeled reconstructions. |
+| 2026-11-30 | Compact rewrite (v1.1): collapsed to 9 sections, target ≤30 pages. |

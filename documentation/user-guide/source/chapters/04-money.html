@@ -1,0 +1,70 @@
+<section class="chapter" id="ch-money">
+  <p class="kicker">Part 1 · The competition</p>
+  <h1>Money, the sidebar, and your team</h1>
+  <p class="lead">
+    Your wallet is a whole-dollar number. It never goes negative. Other players can look up your balance.
+    Team wealth is just your team’s wallets added together.
+  </p>
+
+  <h2>When you get your $200</h2>
+  <p>
+    Signing up does <strong>not</strong> give you money. You receive <strong>$200 once</strong>, the first time a host
+    makes you a competitor — usually by putting you on a team. If you change teams later, you do not get another $200.
+  </p>
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>Nova signs up and <code>/balance</code> says $0. A host assigns her to Blue. Her wallet becomes $200. The host moves her to Red the next day. She still has whatever she has left — not a fresh $200.</p>
+  </div>
+
+  <h2>The sidebar</h2>
+  <p>
+    On the right of your screen you always see a scoreboard: your team’s money, your own wallet,
+    the top teams, and the top players. It updates when money moves.
+  </p>
+  <figure class="figure">
+    <img src="assets/figures/sidebar.svg" alt="Sidebar showing team money and wallet" />
+    <figcaption>The sidebar is the scoreboard on the side of your screen. Numbers here are an example.</figcaption>
+  </figure>
+  <p>
+    If a host hides team totals, the sidebar and <code>/team</code> say team money is hidden.
+    Your own wallet still shows.
+  </p>
+
+  <h2>See and send money</h2>
+  <p><code>/balance</code> shows your wallet. <code>/balance Nova</code> shows Nova’s.</p>
+  <p>
+    To send money: <code>/pay Nova 25</code>. You must be in the world (the server console cannot pay).
+    You cannot pay yourself. The amount has to be a positive whole number. If Nova is offline, the payment
+    still goes through and she is told the next time she joins.
+  </p>
+  <div class="callout see">
+    <div class="label">What you should see</div>
+    <p>You get a line like “You sent Nova $25. Your balance is now $175.” Nova gets “You sent…” from you, with her new balance.</p>
+  </div>
+
+  <h2>Your team</h2>
+  <p><code>/team</code> shows:</p>
+  <ul>
+    <li>the team name and color,</li>
+    <li>the captain,</li>
+    <li>team money, unless it is hidden,</li>
+    <li>each member and their tier.</li>
+  </ul>
+  <p><code>/team balance</code> shows only the team total.</p>
+  <p>
+    If you are not on a team, the reply is “You are not on a team.”
+    A spectator can be listed on a roster, but their wallet is not part of team wealth and they do not count on capture points.
+  </p>
+
+  <h2>Public standings</h2>
+  <ul>
+    <li><code>/top teams</code> — teams by combined money.</li>
+    <li><code>/top money</code> — competitors by personal wallet.</li>
+    <li><code>/top kills</code> — normal kills. Deaths inside Ace Hunt or Gladiators do not count here.</li>
+  </ul>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p><code>/help</code> prints a short list of player commands in chat. It does not list host commands.</p>
+  </div>
+</section>

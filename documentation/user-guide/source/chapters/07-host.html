@@ -1,0 +1,61 @@
+<section class="chapter" id="ch-host">
+  <p class="kicker">Part 3 · Teams and hosts</p>
+  <h1>Becoming a host</h1>
+  <p class="lead">
+    Players use the everyday commands. Hosts also use <code>/larp</code>.
+    That is how you make teams, move money, and start events.
+  </p>
+
+  <figure class="figure">
+    <img src="assets/diagrams/privilege-ladder.svg" alt="Who can use host commands" />
+    <figcaption>The server console can do everything. A server operator can appoint other operators. A normal host cannot.</figcaption>
+  </figure>
+
+  <h2>There are two kinds of host</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Host</h3>
+      <p>Can use <code>/larp</code> for money, teams, spawn, and events. Can appoint other hosts with <code>/larp op</code>.</p>
+    </div>
+    <div class="card">
+      <h3>Server operator</h3>
+      <p>A host who can also appoint server operators, and who is a Minecraft operator while they are online.</p>
+    </div>
+  </div>
+
+  <h2>Make the first host</h2>
+  <p>The person must already have signed up in-game, so the username exists. Then, in the <strong>server console</strong> (not in chat):</p>
+  <ol class="steps">
+    <li>Type <code>/larp op Nova</code>. You should see “Granted plugin admin to account 'Nova'.”</li>
+    <li>If Nova should also manage operators, type <code>/larp serverop Nova</code>.</li>
+  </ol>
+  <p>
+    After that, Nova can appoint more hosts from inside the game with <code>/larp op Bramble</code>.
+    She cannot use <code>/larp serverop</code> unless she is a server operator or she is typing at the console.
+  </p>
+
+  <h2>See who the hosts are</h2>
+  <ul>
+    <li><code>/larp ops</code> — list of hosts.</li>
+    <li><code>/larp serverops</code> — list of server operators. Only console or a server operator can run this.</li>
+    <li><code>/larp deop Nova</code> — remove a host. If they are still a server operator, remove that first with <code>/larp serverdeop Nova</code>.</li>
+  </ul>
+
+  <div class="callout warning">
+    <div class="label">If chat says you are not authorized</div>
+    <p>You are not a host. Ask someone at the console to run <code>/larp op</code> with your LarpSMP username, or run the command from the console yourself.</p>
+  </div>
+
+  <h2>Host money tools</h2>
+  <p>Use these when you need to correct a balance or change the rules of death money. Always include a reason on a money change.</p>
+  <ul>
+    <li><code>/larp money give Nova 50 makeup for a bug</code> — add money.</li>
+    <li><code>/larp money take Nova 20 refund</code> — remove money, if they have it.</li>
+    <li><code>/larp money set Nova 200 reset</code> — set an exact balance. Use 0 or more.</li>
+    <li><code>/larp killmoney global off</code> — stop death payments everywhere. <code>on</code> turns them back on.</li>
+    <li><code>/larp killmoney status</code> — see whether kill money is on, whether team totals are visible, and the four death prices.</li>
+    <li><code>/larp killreward set 2 35</code> — tier 2 deaths now cost $35 from now on.</li>
+    <li><code>/larp visibility teamtotals hide</code> — hide team wealth on the sidebar and <code>/team</code>. <code>show</code> brings it back.</li>
+  </ul>
+  <p>You will see the before-and-after balance and the reason you typed.</p>
+</section>
