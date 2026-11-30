@@ -1,0 +1,71 @@
+<section class="chapter" id="ch-combat">
+  <p class="kicker">Part 1 · The competition</p>
+  <h1>Fights, deaths, and spawn</h1>
+  <p class="lead">
+    When an enemy competitor kills you, money can move. The game looks at who last hit you,
+    what tier you are, and whether your team can afford the bill.
+  </p>
+
+  <figure class="figure">
+    <img src="assets/diagrams/death-money.svg" alt="How death money moves" />
+    <figcaption>A paid death only happens when the checks pass. Otherwise nobody is charged and nobody is rescued.</figcaption>
+  </figure>
+
+  <h2>When a kill pays</h2>
+  <p>All of these have to be true:</p>
+  <ul>
+    <li>Someone hit you in the last <strong>60 seconds</strong> (sword, arrow, their pet, their TNT, and similar).</li>
+    <li>You and the killer are both <strong>competitors</strong>, on <strong>different teams</strong>.</li>
+    <li>You have a <strong>tier</strong>.</li>
+    <li>Kill money is turned <strong>on</strong>. Hosts turn it off during Ace Hunt and Gladiators on purpose.</li>
+  </ul>
+  <p>
+    Falling, drowning, or dying with no recent attacker does not pay anyone.
+    Killing your own teammate does not pay anyone.
+  </p>
+
+  <h2>How much it costs</h2>
+  <p>The price is based on the <strong>victim’s</strong> tier, not the killer’s:</p>
+  <table>
+    <thead><tr><th>Your tier</th><th>You owe if an enemy kills you</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>$40</td></tr>
+      <tr><td>2</td><td>$30</td></tr>
+      <tr><td>3</td><td>$20</td></tr>
+      <tr><td>4</td><td>$15</td></tr>
+    </tbody>
+  </table>
+  <p>Hosts can change these numbers. The table above is the normal starting price.</p>
+
+  <h2>If you cannot pay it all</h2>
+  <p>
+    You pay what you have. Teammates cover the rest, even if they are offline.
+    Nobody’s wallet goes below $0. The killer receives the amount that was actually collected.
+  </p>
+  <p>You will see a line like “You paid $X toward a death settlement.” The killer gets a short credit message.</p>
+
+  <h2>Rescue</h2>
+  <p>
+    If paying the death would leave your team with <strong>less than $40</strong> altogether,
+    every competitor on every team receives <strong>$25</strong> first. Then the death payment finishes.
+    This only happens because of a death. It does not happen when someone simply spends money.
+  </p>
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>
+      Bramble is tier 2 and has $10. An enemy kills him, so the bill is $30.
+      His team is already poor enough that rescue triggers: every competitor is given $25,
+      then his team covers the $30. The killer is paid what was collected.
+    </p>
+  </div>
+
+  <h2>Spawn</h2>
+  <p>If the hosts have marked a spawn area:</p>
+  <ul>
+    <li>You cannot break blocks inside it.</li>
+    <li>When you <strong>respawn inside it</strong>, you are protected from other players for about <strong>10 seconds</strong>.</li>
+    <li>If you hit someone while protected, the protection ends.</li>
+    <li>Fire and falling still hurt you. The shield is only against other players.</li>
+  </ul>
+  <p>If spawn has not been marked, there is no protection and blocks break normally.</p>
+</section>

@@ -1,0 +1,53 @@
+<section class="chapter" id="ch-player-commands">
+  <p class="kicker">Part 2 · Everyday commands</p>
+  <h1>Everyday commands</h1>
+  <p class="lead">
+    These are the commands any player types in chat. Host commands all start with <code>/larp</code>
+    and are covered with the teams and event chapters.
+  </p>
+
+  <h2><code>/help</code></h2>
+  <p>Prints the short player list in aqua and gold. You can also type <code>/larphelp</code>. It will not teach you host commands.</p>
+
+  <h2><code>/balance</code></h2>
+  <p><strong>Use it</strong> when you want your wallet, or someone else’s.</p>
+  <ul>
+    <li><code>/balance</code> — “Your balance: $200”</li>
+    <li><code>/balance Nova</code> — “Nova's balance: $200”</li>
+  </ul>
+  <p>If you have not signed up, you are told to sign up first. If the name is not a real account, you are told they have no wallet.</p>
+
+  <h2><code>/pay</code></h2>
+  <p><strong>Use it</strong> to give a teammate (or anyone) money from your wallet.</p>
+  <p>Type <code>/pay &lt;player&gt; &lt;amount&gt;</code>. Example: <code>/pay Bramble 40</code>.</p>
+  <div class="callout see">
+    <div class="label">What you should see</div>
+    <p>“You sent Bramble $40. Your balance is now $160.” Bramble sees that you sent it, with their new balance. If they are offline, they see that message when they next join.</p>
+  </div>
+  <p>It fails if you are not a player, you pay yourself, the amount is not a positive whole number, or you do not have enough. “You only have $12.” means exactly that.</p>
+  <div class="callout warning">
+    <div class="label">Do not use /pay for an auction win</div>
+    <p>Auction winners must use <code>/auction pay</code>. The game will tell you if you try to <code>/pay</code> the auction host while a lot is waiting.</p>
+  </div>
+
+  <h2><code>/team</code> and <code>/team balance</code></h2>
+  <p><code>/team</code> is your roster card: captain, team money, members and tiers. <code>/team balance</code> is only the total. Both refuse to run from the server console. If totals are hidden, you are told they are hidden instead of shown a number.</p>
+
+  <h2><code>/top</code></h2>
+  <p>You must pick one list:</p>
+  <ul>
+    <li><code>/top teams</code></li>
+    <li><code>/top money</code></li>
+    <li><code>/top kills</code></li>
+  </ul>
+  <p>Empty lists say so (“No teams registered.”, “No competitor balances yet.”, “No kills recorded yet.”). Event kills are left off the kill list.</p>
+
+  <h2><code>/bid</code></h2>
+  <p>Only during an auction, and only if a host registered you as your team’s bidder. <code>/bid 80</code> offers $80. The full walkthrough is in <a href="#ch-auctions">Auctions</a>.</p>
+
+  <h2><code>/auction pay</code></h2>
+  <p>Only the person who just won a lot, and only while that lot is waiting for payment. See <a href="#ch-auctions">Auctions</a>.</p>
+
+  <h2><code>/gladiator</code></h2>
+  <p>During Gladiators, shows how many of your 4 fights you have used, your team’s points, and — if it is your turn — tells you to ban a kit with <code>/gladiator ban 3</code>. See <a href="#ch-glad">Gladiators</a>.</p>
+</section>

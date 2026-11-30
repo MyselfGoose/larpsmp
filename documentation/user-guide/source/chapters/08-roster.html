@@ -1,0 +1,56 @@
+<section class="chapter" id="ch-roster">
+  <p class="kicker">Part 3 · Teams and hosts</p>
+  <h1>Building the teams</h1>
+  <p class="lead">
+    Teams are not created for you. A host makes three teams, puts four competitors on each,
+    picks a captain, and gives everyone a tier.
+  </p>
+
+  <h2>What you are aiming for</h2>
+  <ul>
+    <li>Three teams. Colors are usually blue, red, and yellow, but you choose.</li>
+    <li>Four competitors on each team.</li>
+    <li>One of each tier: 1, 2, 3, and 4.</li>
+    <li>One captain, who is already on that team.</li>
+  </ul>
+  <p>The game warns you if a team is the wrong size or someone has no tier. It does not stop you.</p>
+
+  <h2>Create the teams and fill them</h2>
+  <ol class="steps">
+    <li>Create a team: <code>/larp team create Blue blue</code>. You should see “Created team Blue.”</li>
+    <li>Do the same for Red and Yellow. Color words you can use: blue, red, yellow, green, aqua, gold, light_purple, white, gray.</li>
+    <li>Put a player on a team: <code>/larp team set Nova Blue</code>. This also makes them a competitor.</li>
+    <li>The first time that person becomes a competitor, they receive <strong>$200</strong>. You should see that on their <code>/balance</code>.</li>
+    <li>Name the captain: <code>/larp captain set Blue Nova</code>. Nova must already be on Blue.</li>
+    <li>Set tiers: <code>/larp tier set Nova 1</code>, then the other three players as 2, 3, and 4.</li>
+  </ol>
+
+  <div class="callout see">
+    <div class="label">Check your work</div>
+    <p><code>/larp team list</code> shows every team, its color, captain, and members. <code>/larp tier list</code> shows each rostered competitor and their tier. In game, <code>/team</code> is what that player sees.</p>
+  </div>
+
+  <h2>The teams window</h2>
+  <p>
+    In game, <code>/larp teams</code> opens a teams window (you can also use the host’s nether star).
+    The console cannot open that window. From the console, use <code>/larp team list</code> instead.
+  </p>
+
+  <h2>Other roster commands</h2>
+  <ul>
+    <li><code>/larp team unset Nova</code> — take Nova off her team.</li>
+    <li><code>/larp team rename Blue Azure</code> — rename.</li>
+    <li><code>/larp team color Blue aqua</code> — recolor.</li>
+    <li><code>/larp team delete Blue</code> — delete the team.</li>
+    <li><code>/larp captain clear Blue</code> — remove the captain.</li>
+    <li><code>/larp tier clear Nova</code> — remove a tier. Deaths will not pay until they have one again.</li>
+    <li><code>/larp role set Nova spectator</code> — they stay around but do not compete. They cannot also be a competitor.</li>
+    <li><code>/larp role set Nova competitor</code> — put them back in the competition. This can grant the one-time $200 if they never received it.</li>
+    <li><code>/larp role clear Nova</code> — clear both flags.</li>
+  </ul>
+
+  <div class="callout note">
+    <div class="label">Names</div>
+    <p>Use the LarpSMP username, the one they signed up with. “No registered account named …” means that person has not created an account yet.</p>
+  </div>
+</section>

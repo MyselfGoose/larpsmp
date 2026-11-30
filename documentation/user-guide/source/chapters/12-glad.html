@@ -1,0 +1,83 @@
+<section class="chapter" id="ch-glad">
+  <p class="kicker">Part 4 · Events</p>
+  <h1>Gladiators</h1>
+  <p class="lead">
+    Teams fight in an arena: a schedule of 3v3s, then 1v1s where fighters ban kits.
+    Each person can fight at most <strong>4</strong> times. Stopping the event puts inventories back.
+    Prizes are a separate step at the end: <strong>$125</strong> for first, <strong>$50</strong> for second, <strong>$0</strong> for third, split across that team.
+  </p>
+
+  <figure class="figure">
+    <img src="assets/diagrams/gladiators-flow.svg" alt="Gladiators from open to payout" />
+    <figcaption>Open the card, fight, duel, stop, then pay. Stopping does not pay by itself.</figcaption>
+  </figure>
+
+  <h2>How a session works</h2>
+  <ol>
+    <li>A host opens Gladiators. The game builds the 3v3 schedule and turns death money off for people in the event.</li>
+    <li>Between fights, the host names three players per team. They are given the team kit and sent to their pads. Everyone else sits in the seats in adventure mode so they cannot walk through the barriers.</li>
+    <li>A win is worth 1 point. The host can also call a winner, skip, or cancel.</li>
+    <li>After the 3v3s, the host names two players for a duel. They take turns banning kits 1 through 5 until one kit is left, then they fight with that kit.</li>
+    <li>The host stops the session. Bodies and inventories return to what they were.</li>
+    <li>When the score is final, the host pays the prizes. Doing this twice does not pay twice.</li>
+  </ol>
+
+  <h2>Before you start</h2>
+  <ul>
+    <li>At least two teams.</li>
+    <li>An arena box, a seats box, and a barrier box.</li>
+    <li>Three stand spots per team, two duel spots (a and b), and a seats spawn.</li>
+    <li>A team kit, and five duel kits, saved from a host’s inventory.</li>
+    <li>Ace Hunt is not running.</li>
+  </ul>
+
+  <h2>Set the arena up</h2>
+  <ol class="steps">
+    <li>Mark boxes the same way as capture: stand at a corner, <code>/larp gladiators arena define arena pos1</code>, then <code>pos2</code>. Do <code>seats</code> and <code>barriers</code> the same way.</li>
+    <li>Stand on each pad: <code>/larp gladiators spawn Blue 1</code> (also <code>2</code> and <code>3</code>). Duel pads: <code>/larp gladiators spawn duel a</code> and <code>duel b</code>. Seats: <code>/larp gladiators spawn seats</code>.</li>
+    <li>Fill barriers when you want them up: <code>/larp gladiators barriers fill</code>. <code>clear</code> puts the old blocks back. <code>status</code> tells you the size. Very huge boxes are rejected.</li>
+    <li>Put the kit in your own inventory, then save it: <code>/larp gladiators kit save team</code> for the 3v3 kit, and <code>/larp gladiators kit save 1</code> through <code>5</code> for duel kits. You must be in the game, logged in, to save a kit. <code>kit list</code> shows what is saved. <code>kit clear 3</code> deletes kit 3.</li>
+  </ol>
+
+  <h2>Run the fights</h2>
+  <ol class="steps">
+    <li><code>/larp gladiators open</code>. Chat says how many 3v3s were scheduled.</li>
+    <li><code>/larp gladiators schedule</code> if you want to read the card.</li>
+    <li>Name both lineups: <code>/larp gladiators lineup Blue Nova Bramble Cedar</code>. Exactly three names, all on that team, each with fights left.</li>
+    <li><code>/larp gladiators fight start</code>. To force a result: <code>/larp gladiators winner Blue</code>. To throw the bout out of the score: <code>fight skip</code>. To undo without a point: <code>fight cancel</code>.</li>
+    <li>When the 3v3s are done, <code>/larp gladiators duel Nova Bramble</code>. They must be on different teams, online, and have a fight left. The game says who bans first.</li>
+    <li>Players ban with <code>/gladiator ban 2</code> (kits 1–5). A host can ban for them: <code>/larp gladiators ban Nova 2</code>. When one kit remains, the duel starts.</li>
+    <li><code>/larp gladiators stop</code> only when no fight or duel is still going. Inventories come back. You are told to pay when ready.</li>
+    <li><code>/larp gladiators payout</code>. Chat confirms prizes for the teams.</li>
+  </ol>
+
+  <h2>What players type</h2>
+  <ul>
+    <li><code>/gladiator</code> — “Your fights: 1/4”, your team’s points, the standings, and a hint if it is your ban turn.</li>
+    <li><code>/gladiator ban &lt;1-5&gt;</code> — only on your turn, only for a kit that is still available.</li>
+  </ul>
+  <p>If there is no session, <code>/gladiator</code> says “No Gladiators session is active.” You must be logged in.</p>
+
+  <h2>Useful host commands</h2>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>/larp gladiators points</code></td><td>Current team points.</td></tr>
+      <tr><td><code>/larp gladiators status</code></td><td>Phase, fight, and whether you have already paid.</td></tr>
+      <tr><td><code>/larp gladiators lineup clear Blue</code></td><td>Clear one side’s three names.</td></tr>
+      <tr><td><code>/larp gladiators duel cancel</code></td><td>Call off a duel that has not finished.</td></tr>
+      <tr><td><code>/larp gladiators quota set Nova 4</code></td><td>Set how many fights they have left to use, from 0 to 4.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Common snags</h2>
+  <ul>
+    <li>“Another event is live” — stop Ace Hunt first.</li>
+    <li>“Define the arena region first” — the arena box is missing.</li>
+    <li>“Lineup requires exactly 3 players.” — not 2, not 4.</li>
+    <li>“Player has no fights remaining.” — they already used 4. Change quota only if you mean to.</li>
+    <li>“It is not your turn to ban.” — wait for the chat to name you.</li>
+    <li>“End or cancel the active fight before stopping.” — do not stop mid-swing.</li>
+    <li>“Payout already completed” — prizes for this session were already sent.</li>
+  </ul>
+</section>

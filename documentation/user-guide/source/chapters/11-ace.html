@@ -1,0 +1,87 @@
+<section class="chapter" id="ch-ace">
+  <p class="kicker">Part 4 · Events</p>
+  <h1>Ace Hunt</h1>
+  <p class="lead">
+    Each team sends one player — the ace — into their own territory. Other teams hunt them.
+    You score <strong>points</strong>, not dollars. First place is worth 2, second is worth 1, third is worth 0,
+    for both the hunt and for surviving.
+  </p>
+
+  <figure class="figure">
+    <img src="assets/diagrams/ace-hunt-phases.svg" alt="Ace Hunt phases" />
+    <figcaption>Prep, then the hunt, a surface warning, then a ban on staying underground.</figcaption>
+  </figure>
+
+  <h2>How a round works</h2>
+  <ol>
+    <li><strong>Prep.</strong> Aces are sent to their territories and boxed in by a border. Everyone else keeps playing normally. Death money is off for the people in the event.</li>
+    <li><strong>Hunt.</strong> Hunters are sent in. The hunt lasts about 18 minutes. A boss bar shows each team’s hunt points and survival points.</li>
+    <li><strong>Surface warning.</strong> About 60 seconds of warning to get above the surface line the host set.</li>
+    <li><strong>Underground ban.</strong> You cannot build down there, and you take damage if you stay below the surface.</li>
+    <li>When an ace dies, points are awarded if the right hunting team got the kill. Dead hunters spend a short time in a lockup, then return.</li>
+    <li>The host stops the event. Borders and positions are put back. Nobody is paid money for these points.</li>
+  </ol>
+  <div class="callout note">
+    <div class="label">Players</div>
+    <p>There is no Ace Hunt command for you. Watch the boss bar and the chat. Keep your inventory — deaths in this event should not drop your items, and the host restores the world state when they stop.</p>
+  </div>
+
+  <h2>Before you start</h2>
+  <ul>
+    <li>At least two teams, each with an ace who is actually on that team.</li>
+    <li>Each territory is a marked box, with a place for the ace to stand, a place for hunters to stand, a surface height, and a ceiling height.</li>
+    <li>A lockup box and a lockup spawn, for hunters who die.</li>
+    <li>Gladiators is not running.</li>
+  </ul>
+
+  <h2>Set the map up</h2>
+  <p>Do this once, standing in the world. Replace <code>Blue</code> with each team.</p>
+  <ol class="steps">
+    <li>Mark the territory corners: <code>/larp acehunt define Blue pos1</code> then <code>pos2</code>.</li>
+    <li>Stand where the ace should appear: <code>/larp acehunt spawn Blue ace</code>.</li>
+    <li>Stand where hunters of that territory should appear: <code>/larp acehunt spawn Blue hunter</code>.</li>
+    <li>Set the heights. Either type a number or stand at the level: <code>/larp acehunt y Blue surface</code> and <code>/larp acehunt y Blue ceiling</code>.</li>
+    <li>Mark lockup the same way: <code>/larp acehunt lockup pos1</code>, <code>pos2</code>, and stand in the return spot for <code>/larp acehunt lockup spawn</code>.</li>
+  </ol>
+
+  <h2>Name the aces and the hunters</h2>
+  <ol class="steps">
+    <li><code>/larp acehunt ace Blue Nova</code> — Nova must be on Blue. Repeat per team.</li>
+    <li>Either let the game rotate matchups: <code>/larp acehunt cycle</code>, or set them yourself: <code>/larp acehunt hunt Red Blue</code> means Red hunts Blue. A team cannot hunt itself.</li>
+    <li><code>/larp acehunt status</code> shows nominations and assignments before you begin.</li>
+  </ol>
+
+  <h2>Run it</h2>
+  <ol class="steps">
+    <li><code>/larp acehunt prep</code>. Aces move. Chat says prep started.</li>
+    <li>When everyone is ready, <code>/larp acehunt begin</code>. Hunters move in. You cannot begin unless you are still in prep.</li>
+    <li>Watch the boss bar through hunt, surface, and underground.</li>
+    <li><code>/larp acehunt stop</code> when it is over, or when you need to abort. Chat says the event ended.</li>
+  </ol>
+  <p>You cannot change aces or hunt matchups while it is live. Stop first.</p>
+
+  <h2>Commands</h2>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>/larp acehunt ace &lt;team&gt; &lt;player&gt;</code></td><td>Name that team’s ace.</td></tr>
+      <tr><td><code>/larp acehunt ace clear &lt;team&gt;</code></td><td>Clear that nomination.</td></tr>
+      <tr><td><code>/larp acehunt hunt &lt;hunter team&gt; &lt;target team&gt;</code></td><td>Who hunts whom.</td></tr>
+      <tr><td><code>/larp acehunt cycle</code></td><td>Rotate the matchups for you.</td></tr>
+      <tr><td><code>/larp acehunt define / spawn / y / lockup …</code></td><td>Mark the map. See the setup steps.</td></tr>
+      <tr><td><code>/larp acehunt prep</code></td><td>Send aces out.</td></tr>
+      <tr><td><code>/larp acehunt begin</code></td><td>Start the hunt.</td></tr>
+      <tr><td><code>/larp acehunt stop</code></td><td>End it and restore people.</td></tr>
+      <tr><td><code>/larp acehunt status</code></td><td>Nominations, phase, and scores.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>If prep refuses</h2>
+  <ul>
+    <li>“Another event is live” — stop Gladiators first.</li>
+    <li>“Nominate aces for at least two teams” — you need two aces.</li>
+    <li>“Territory … is incomplete” — that team is missing the box, a spawn, or a height.</li>
+    <li>“Hunt assignments incomplete” — run <code>cycle</code> or set <code>hunt</code> pairs.</li>
+    <li>“must be in PREP to begin” — run <code>prep</code> before <code>begin</code>.</li>
+  </ul>
+</section>
