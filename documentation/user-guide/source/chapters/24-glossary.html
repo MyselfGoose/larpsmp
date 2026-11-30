@@ -1,0 +1,154 @@
+<section class="chapter" id="ch-glossary">
+  <h1>Glossary</h1>
+  <p class="lead">
+    Terms from the competition model plus handbook-specific wording. Definitions follow the
+    MoneyEvent 0.1.0 implementation where code and older markdown disagree.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Term</th>
+        <th>Definition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>LarpSMP</strong></td>
+        <td>The five-day private Minecraft competition / event.</td>
+      </tr>
+      <tr>
+        <td><strong>MoneyEvent</strong></td>
+        <td>The Paper plugin artifact name in this repository (version 0.1.0 in this handbook).</td>
+      </tr>
+      <tr>
+        <td><strong>Account</strong></td>
+        <td>Permanent LarpSMP identity (<code>accounts.id</code>) after signup. Wallets, teams, and bodies key off this ID — not the Minecraft client nickname alone.</td>
+      </tr>
+      <tr>
+        <td><strong>Wallet</strong></td>
+        <td>Personal whole-dollar balance for one account. Cannot go negative.</td>
+      </tr>
+      <tr>
+        <td><strong>Team wealth</strong></td>
+        <td>Sum of the personal wallets of competitors on a team’s roster. Not a separate bank.</td>
+      </tr>
+      <tr>
+        <td><strong>Tier</strong></td>
+        <td>Roster balance rank 1 (strongest) through 4. Also sets <strong>death cost</strong> for the victim. Does not by itself change health, damage, or gear.</td>
+      </tr>
+      <tr>
+        <td><strong>Captain</strong></td>
+        <td>Team contact who nominates the auction representative.</td>
+      </tr>
+      <tr>
+        <td><strong>Death payment</strong></td>
+        <td>Money moved after an attributed enemy kill, based on the victim’s tier.</td>
+      </tr>
+      <tr>
+        <td><strong>Shortfall cover</strong></td>
+        <td>When the victim cannot pay the full death cost, teammates (including offline) cover the remainder.</td>
+      </tr>
+      <tr>
+        <td><strong>Rescue</strong></td>
+        <td>When a death payment would drop a team below <strong>$40</strong> wealth, every team receives <strong>$100</strong> total (<strong>$25</strong> per member) before the payment finishes. Only death-related calculations trigger it.</td>
+      </tr>
+      <tr>
+        <td><strong>Kill money</strong></td>
+        <td>Whether death payments and killer payouts are active (global / event / player override scopes). Implemented in 0.1.0.</td>
+      </tr>
+      <tr>
+        <td><strong>Capture point</strong></td>
+        <td>Contested platform that fills a progress bar; winning team gets <strong>$50</strong> split across roster members.</td>
+      </tr>
+      <tr>
+        <td><strong>Advantage</strong></td>
+        <td>Leading team’s player count minus the second-largest team on the point.</td>
+      </tr>
+      <tr>
+        <td><strong>Auction</strong></td>
+        <td>Mystery shulker lots hosted by an admin; representatives bid; payment goes to the configured auction payee. Item delivery is manual.</td>
+      </tr>
+      <tr>
+        <td><strong>Ace</strong></td>
+        <td>Day 3 Ace Hunt: one nominated player per team sent to a separated territory to prepare, then hunted.</td>
+      </tr>
+      <tr>
+        <td><strong>Gladiators</strong></td>
+        <td>Structured arena combat event (Day 4 design: team fights + 1v1s with kits). Payout is a separate admin step after stop.</td>
+      </tr>
+      <tr>
+        <td><strong>Keep inventory</strong></td>
+        <td>Vanilla-style inventory retention used for specific events (e.g. Ace Hunt participants); must be restored afterward by the event stop path.</td>
+      </tr>
+      <tr>
+        <td><strong>Sidebar / Wallet HUD</strong></td>
+        <td>Always-on scoreboard panel showing Team Money and personal Wallet.</td>
+      </tr>
+      <tr>
+        <td><strong>Starting balance</strong></td>
+        <td><strong>$200</strong> granted once when an account becomes a competitor (team assign or <code>/larp role set … competitor</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>Competitor</strong></td>
+        <td>Account with <code>account_participation.competitor = true</code>. Eligible for standings, capture advantage, death money, and starting balance.</td>
+      </tr>
+      <tr>
+        <td><strong>Spectator (account)</strong></td>
+        <td>Account with <code>account_participation.spectator = true</code>. Does not count for capture or competing wealth. Distinct from Ace Hunt / Gladiators event spectator state.</td>
+      </tr>
+      <tr>
+        <td><strong>Plugin admin</strong></td>
+        <td>Row in <code>account_plugin_admins</code> (server operators also count). Runs <code>/larp</code> admin commands. Not a Bukkit permission node.</td>
+      </tr>
+      <tr>
+        <td><strong>Server operator</strong></td>
+        <td>Row in <code>account_server_operators</code>. Bukkit op + plugin admin. Granting requires console or an existing server operator.</td>
+      </tr>
+      <tr>
+        <td><strong>Console</strong></td>
+        <td>Paper server console. Treated as both plugin admin and server operator for authorization checks.</td>
+      </tr>
+      <tr>
+        <td><strong>Auction representative</strong></td>
+        <td>Player allowed to <code>/bid</code> for their team during an auction session; nominated via captain / admin auction rep commands.</td>
+      </tr>
+      <tr>
+        <td><strong>Auction payee</strong></td>
+        <td>LarpSMP username that receives <code>/auction pay</code> settlements (runtime authority in Postgres; config default <code>auction.payment-username</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>Attribution window</strong></td>
+        <td>~60 seconds after damage during which a later death can count as that attacker’s kill for money settlement.</td>
+      </tr>
+      <tr>
+        <td><strong>Spawn protection</strong></td>
+        <td>Default 10 seconds of protection after respawn while inside the admin-defined spawn region.</td>
+      </tr>
+      <tr>
+        <td><strong>Player state / body</strong></td>
+        <td>Account-keyed persistence of inventory, location, vitals, XP, and effects (autosave; restores on later join).</td>
+      </tr>
+      <tr>
+        <td><strong>Mutual exclusion (events)</strong></td>
+        <td>Ace Hunt and Gladiators cannot be live at the same time.</td>
+      </tr>
+      <tr>
+        <td><strong>Mutual exclusion (roles)</strong></td>
+        <td>Competitor and account spectator flags cannot both be true.</td>
+      </tr>
+      <tr>
+        <td><strong>Rotating remainder</strong></td>
+        <td>Whole-dollar split rule for uneven rewards (e.g. $50 capture across four members) that rotates extra dollars across payouts.</td>
+      </tr>
+      <tr>
+        <td><strong>Handbook / testing boundary</strong></td>
+        <td>Local or designated test environments only — never against a production or live-event database.</td>
+      </tr>
+      <tr>
+        <td><strong>Issue type</strong></td>
+        <td>Bug, Usability, Unexpected behavior, Suggestion, or Question — see the testing chapter template.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>

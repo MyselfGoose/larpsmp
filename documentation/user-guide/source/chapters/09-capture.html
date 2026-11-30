@@ -1,0 +1,176 @@
+<section class="chapter" id="ch-capture">
+  <h1>Capture points</h1>
+  <p class="lead">
+    When a host opens a capture session, competitors fight for control of one point at a time.
+    Progress uses team advantage on the platform. Capturing pays <strong>$50</strong> split across
+    the winning roster. There is no player capture command.
+  </p>
+
+  <dl class="feature-meta">
+    <div>
+      <dt>Reward</dt>
+      <dd>$50 to winning team · rotating whole-dollar split</dd>
+    </div>
+    <div>
+      <dt>Thresholds</dt>
+      <dd>Chat at 25% · 50% · 75% · 100%</dd>
+    </div>
+    <div>
+      <dt>Height / temp blocks</dt>
+      <dd>3 blocks above platform · temp place TTL 30s</dd>
+    </div>
+    <div>
+      <dt>Daily rule</dt>
+      <dd>Each point id once per UTC day</dd>
+    </div>
+  </dl>
+
+  <h2>Player experience</h2>
+  <p>
+    Hosts start, pause, resume, and stop sessions with <code>/larp capture …</code>. Players only
+    stand on the active point. Progress appears primarily on a <strong>boss bar</strong>; chat fires
+    at fixed thresholds. Floating text at the point is not implemented.
+  </p>
+
+  <figure class="figure">
+    <img src="assets/figures/bossbar-capture.svg" alt="Capture boss bar reconstruction" />
+    <figcaption>Interface reconstruction from plugin strings — not a live screenshot.</figcaption>
+  </figure>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      There are <strong>no player capture commands</strong>. You cannot start or claim a point with a
+      slash command — only occupy the volume while a host-run session is live.
+    </p>
+  </div>
+
+  <h2>Who counts and how advantage works</h2>
+  <figure class="figure">
+    <img src="assets/diagrams/capture-advantage.svg" alt="Capture advantage and freeze-on-tie diagram" />
+    <figcaption>
+      Advantage = leading team count minus second-largest. Tie for the lead freezes progress.
+    </figcaption>
+  </figure>
+
+  <ul>
+    <li>Only <strong>competitors with a team</strong> count (alive, not SPECTATOR, not mid-teleport).</li>
+    <li>Admins and spectators do not count unless they are also rostered competitors.</li>
+    <li>Boats / minecarts count if the location is inside the volume.</li>
+    <li>Height: platform surface up to <strong>3</strong> blocks above (<code>height-blocks</code>).</li>
+    <li>Advantage = leading count − second-largest count. Larger advantage → faster capture.</li>
+    <li>Two teams tied for the lead → <strong>progress freezes</strong>.</li>
+    <li>Empty point → progress <strong>decays</strong> (default 2× one-player capture speed).</li>
+  </ul>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Blue</th>
+        <th>Red</th>
+        <th>Yellow</th>
+        <th>Behavior</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>0</td><td>0</td><td>Blue advantage 1</td></tr>
+      <tr><td>2</td><td>1</td><td>0</td><td>Blue advantage 1</td></tr>
+      <tr><td>3</td><td>1</td><td>0</td><td>Blue advantage 2</td></tr>
+      <tr><td>2</td><td>2</td><td>1</td><td>Tie for lead → freeze</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Progress ownership</h3>
+  <p>
+    If Blue holds 60% and Red takes the lead, Red must neutralize Blue’s progress to 0 before
+    building Red’s own bar — Red does not inherit 60%. If Blue retakes the lead before neutralization
+    finishes, Blue resumes remaining progress.
+  </p>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Default uncontested times scale with advantage (about 10 / 7 / 5 / 3.5 minutes for advantage
+      1–4). Hosts may tune durations in config; treat live timing as playtestable.
+    </p>
+  </div>
+
+  <h2>Rewards and the UTC day rule</h2>
+  <ol class="steps">
+    <li>A team reaches 100% on the active point.</li>
+    <li>
+      Plugin pays <strong>$50</strong> to that team, split across the full roster (offline included)
+      with rotating remainders (e.g. $13 / $13 / $12 / $12). Standing on the point is not required
+      to receive a share.
+    </li>
+    <li>
+      Chat: complete message with team, point, and $50 split notice. Settlement is idempotent on
+      <code>captureId</code>.
+    </li>
+    <li>
+      The point is marked captured for the current <strong>UTC calendar day</strong> (per point id).
+      The next eligible point opens immediately when available.
+    </li>
+  </ol>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      Each <code>point.id</code> may complete only <strong>once per UTC day</strong>
+      (<code>capture_day_completions</code>). Reopening the same id the same UTC day is rejected as
+      already captured today.
+    </p>
+  </div>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      On capture: boss bar completes, threshold/complete chat fires, each roster member’s wallet
+      rises by their share of $50, team wealth rises by $50, and the session advances to another
+      eligible point (or ends when none remain).
+    </p>
+  </div>
+
+  <h2>Blocks on the point</h2>
+  <ul>
+    <li>Original platform blocks are unbreakable.</li>
+    <li>Players may place temporary blocks; they expire after <strong>30 seconds</strong>.</li>
+    <li>Others may break temporary blocks. Liquids are allowed.</li>
+    <li>Temp-block state persists across restart for cleanup.</li>
+  </ul>
+
+  <h2>Messages (shipped style)</h2>
+  <ul>
+    <li>Open: <em>[LarpSMP] {point} is now open! Capture reward: $50 for your team.</em></li>
+    <li>Threshold: <em>[LarpSMP] {point}: {team} {percent}%</em></li>
+    <li>Complete: <em>[LarpSMP] {team} captured {point}! $50 split among the roster.</em></li>
+  </ul>
+
+  <h2>Edge cases</h2>
+  <ul>
+    <li>No eligible points / all captured today → session cannot open a new point.</li>
+    <li>Dead / spectator / teleporting players do not contribute advantage.</li>
+    <li>Pause freezes the session; resume continues; stop ends the session.</li>
+    <li>Duplicate settlement for the same capture id does not double-pay.</li>
+  </ul>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <p>
+      With a host-started session: confirm only teammates on-point advance the bar; tie freezes;
+      empty decays; thresholds chat at 25/50/75/100; $50 split includes offline; same point id
+      rejected later the same UTC day; temp blocks vanish ~30s; no player slash command starts
+      capture. Prefer three small teams for advantage table checks.
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      Bar not moving: check you are a competitor with a team, alive, inside height 3, and the
+      session is not paused. No payout: confirm completion message and wallet deltas; ask host to
+      check <code>/larp capture status</code>. “Already captured today” across midnight UTC is
+      expected to clear on the next UTC date.
+    </p>
+  </div>
+</section>

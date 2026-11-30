@@ -1,0 +1,302 @@
+<section class="chapter" id="ch-testing">
+  <h1>Testing handbook</h1>
+  <p class="lead">
+    How the testing team verifies MoneyEvent <strong>0.1.0</strong> for LarpSMP: what “correct”
+    means, what automation already covers, what only a live Paper session can prove, and how to
+    file useful reports.
+  </p>
+
+  <div class="feature-meta">
+    <div>
+      <dt>Audience</dt>
+      <dd>Testing team, hosts validating a build</dd>
+    </div>
+    <div>
+      <dt>Environment</dt>
+      <dd>Local / dedicated test stack only</dd>
+    </div>
+    <div>
+      <dt>Automation</dt>
+      <dd><code>./gradlew build</code> (JUnit + Postgres integration)</dd>
+    </div>
+    <div>
+      <dt>Manual</dt>
+      <dd>Paper + Minecraft Java 1.21.11 client</dd>
+    </div>
+  </div>
+
+  <h2>Purpose</h2>
+  <p>
+    LarpSMP is a five-day private competition. MoneyEvent is the Paper plugin that implements
+    authentication, wallets, teams, combat settlements, capture, auctions, Ace Hunt, and Gladiators.
+    Testing exists to confirm that the build under test matches the intended player and host
+    experience — and to catch defects before they hit a live event database.
+  </p>
+  <p>
+    This chapter is not a substitute for the feature chapters. Use those for “how it should work,”
+    then use the checklists here to prove it.
+  </p>
+
+  <div class="callout important">
+    <div class="label">Boundary</div>
+    <p>
+      Test only against local or explicitly designated development databases. Never point a test
+      client or test Paper process at a production or live-event Postgres. Never run destructive
+      admin actions (<code>/larp team delete</code>, mass <code>/larp money set</code>, event
+      wipes) on systems you are not authorized to change.
+    </p>
+  </div>
+
+  <h2>Approach: expected vs unexpected</h2>
+  <p>
+    Before filing a bug, decide whether the observation is a <strong>defect</strong> (behavior
+    that violates the implemented rules or this handbook) or an <strong>intended</strong> quirk
+    that looks wrong at first glance. When unsure, file a <em>Question</em> and cite the chapter
+    you checked.
+  </p>
+
+  <h3>Intended behaviors that look like bugs</h3>
+  <div class="callout expected">
+    <div class="label">Do not file these as defects</div>
+    <ul>
+      <li><strong>Login every join.</strong> <code>auth.auto-login-bound-uuid</code> is loaded but unused; every reconnect shows the login dialog.</li>
+      <li><strong>$0 until competitor.</strong> Signup creates a wallet at <strong>$0</strong>. The <strong>$200</strong> grant happens once, when the account first becomes a competitor (<code>/larp team set</code> or <code>/larp role set … competitor</code>).</li>
+      <li><strong>No auto calendar.</strong> The plugin does not start or end the five-day competition, capture days, or “announce the winner.” Hosts schedule; <code>/top</code> is the public scoreboard.</li>
+      <li><strong>Ace Hunt points ignore the config table.</strong> <code>ace-hunt.points</code> is loaded, but scoring uses hardcoded <strong>2 / 1 / 0</strong> in <code>AceHuntRules</code>. Changing YAML alone does not change awards.</li>
+      <li><strong>Manual auction delivery.</strong> Paying with <code>/auction pay</code> settles money; the host still hands the shulker and runs <code>/larp auction delivered</code>.</li>
+      <li><strong>Stop Gladiators without payout.</strong> <code>/larp gladiators stop</code> restores bodies; prizes require a separate <code>/larp gladiators payout</code>.</li>
+      <li><strong>Mutual exclusion.</strong> Ace Hunt and Gladiators cannot be live at the same time. Opening one while the other is active fails with an “another event is live” style error.</li>
+      <li><strong>Competitor / spectator mutual exclusion.</strong> An account cannot be both; setting one clears the other.</li>
+      <li><strong>Teams are not pre-seeded.</strong> Blue / red / yellow are colors; an admin must create teams and assign roster.</li>
+      <li><strong>Privileges are Postgres rows,</strong> not Bukkit permission nodes. Holding <code>op</code> from another plugin does not grant <code>/larp</code>.</li>
+    </ul>
+  </div>
+
+  <h2>Automated coverage</h2>
+  <p>
+    From the project root, with Postgres available for integration tests
+    (<code>LARPSMP_JDBC_URL</code> as in the local stack):
+  </p>
+  <div class="cmd-block">
+    <div class="syntax-label">Command</div>
+    ./gradlew build
+  </div>
+  <p>
+    The suite under <code>src/test/java/com/larpsmp/moneyevent/</code> already exercises large
+    areas: auth flows and rate limits; wallet give/take/set/transfer and concurrency; team CRUD,
+    captains, tiers; player-state round-trip; capture advantage math, payout idempotency, restart;
+    auction bids and <code>/auction pay</code> settlement; Ace Hunt placement scoring and phase
+    resume; Gladiators scheduling shape, kit bans, scoring, payout idempotency; competitor /
+    spectator exclusion and admin vs server-operator authorization.
+  </p>
+
+  <div class="callout testing">
+    <div class="label">Known automation gaps</div>
+    <p>These still need manual (or future UI) checks on a live Paper server:</p>
+    <ul>
+      <li>Sidebar / Wallet HUD rendering and live updates</li>
+      <li>Live Paper damage, region occupancy, and barrier meshes</li>
+      <li>Boss-bar pixels and titles (capture, Ace Hunt, Gladiators)</li>
+      <li>Live Resend HTTP email delivery (templates and sandbox recipient limits)</li>
+    </ul>
+  </div>
+
+  <h2>Per-area checklists</h2>
+  <p>
+    Mark each item only after you have performed the action on the build under test. Prefer
+    invented usernames (for example Nova, Bramble) on a fresh or reset local database.
+  </p>
+
+  <div class="keep-together">
+    <h3>Auth</h3>
+    <ul class="checklist">
+      <li>Sign up with username 3–16 chars, password 8–64, valid email; wallet exists at <strong>$0</strong>.</li>
+      <li>Receive 6-digit verify code; wrong code fails; correct code allows login.</li>
+      <li>Resend respects cooldown (~60s); expired code requires a new one.</li>
+      <li>Reconnect shows login dialog again (no silent auto-login).</li>
+      <li>Wrong password rate-limits after max attempts in the window.</li>
+      <li>Second client with same account gets “already online” and cannot join.</li>
+      <li>Forgot-password and find-username flows email a code and complete successfully.</li>
+      <li>With DB stopped, join fails with a database-unavailable disconnect (not a silent hang).</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Money / pay</h3>
+    <ul class="checklist">
+      <li>First competitor enrollment grants exactly <strong>$200</strong> once; second team move or reconnect does not grant again.</li>
+      <li><code>/balance</code> and <code>/balance &lt;player&gt;</code> show whole dollars only.</li>
+      <li><code>/pay</code> online updates both balances; self-pay and fractional amounts are rejected.</li>
+      <li><code>/pay</code> to an offline account succeeds; recipient sees a pending notification on next join.</li>
+      <li>Admin <code>/larp money give|take|set</code> with a reason changes balances and refuses unauthorized players.</li>
+      <li>Insufficient funds on <code>/pay</code> shows a clear shortfall message; balances unchanged.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Teams / roles</h3>
+    <ul class="checklist">
+      <li>Create three teams; assign four competitors each; set captain and tiers 1–4.</li>
+      <li>Sidebar Team Money equals sum of personal wallets for competitors on that roster.</li>
+      <li>Setting competitor clears spectator (and the reverse); standings exclude spectators.</li>
+      <li><code>/team</code> and <code>/top teams</code> match admin roster after moves.</li>
+      <li>Soft warnings appear for duplicate tiers or incomplete four-player rosters (setup not hard-blocked).</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Combat / spawn</h3>
+    <ul class="checklist">
+      <li>Attributed enemy kill within ~60s moves death money by victim tier ($40 / $30 / $20 / $15 defaults).</li>
+      <li>Friendly fire and non-competitor deaths transfer no death money.</li>
+      <li>Victim shortfall is covered by teammates (including offline); nobody goes negative.</li>
+      <li>When payment would drop victim team below $40, rescue pays $25 to every competitor on every team before finishing.</li>
+      <li>Inside a defined spawn region, newly respawned players get ~10s protection; breaking blocks in the region is locked as designed.</li>
+      <li>Body (inventory, location, vitals) restores after disconnect for the same account.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Capture</h3>
+    <ul class="checklist">
+      <li>Admin defines points and runs <code>/larp capture start</code>; players see boss-bar progress.</li>
+      <li>Advantage = leading team occupancy minus second-largest on the point; progress fills only with advantage.</li>
+      <li>Winning team receives <strong>$50</strong> split across roster (rotating remainders); session cannot double-pay on restart.</li>
+      <li>Same point id cannot be captured twice on the same UTC day; pause / resume / stop behave as messaged.</li>
+      <li>Spectators and non-competitors do not count toward occupancy advantage.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Auction</h3>
+    <ul class="checklist">
+      <li>Session start → set payee and reps → open lot → <code>/bid</code> from reps only.</li>
+      <li>Countdown locks further bids; close names a winner; forfeit clears as designed.</li>
+      <li>Winner uses <code>/auction pay</code> (not <code>/pay</code>); money goes to the configured payee.</li>
+      <li>After pay, item is still not auto-given; host delivers and marks <code>/larp auction delivered</code>.</li>
+      <li>Insufficient funds or wrong payer rejects payment; lot state remains consistent.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Ace Hunt</h3>
+    <ul class="checklist">
+      <li>Territories, spawns, Y limits, and lockup defined; incomplete setup blocks prep with a clear error.</li>
+      <li>Prep teleports aces; hunt begin starts timers; surface warning then underground ban apply.</li>
+      <li>Hunt and survival placements award <strong>2 / 1 / 0</strong> points (not dollars); boss bar updates.</li>
+      <li>Changing <code>ace-hunt.points</code> in config does not change scored awards until code changes.</li>
+      <li>Opening Ace Hunt while Gladiators is live fails; stop clears session and restores participants.</li>
+      <li>Restart mid-hunt resumes the active session from Postgres where implemented.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Gladiators</h3>
+    <ul class="checklist">
+      <li>Arena, seats, barriers, kits, and spawns defined before <code>/larp gladiators open</code>.</li>
+      <li>Schedule / fight / winner / duel / kit ban flow; fight quota of 4 per team is enforced.</li>
+      <li><code>/larp gladiators stop</code> restores bodies and does <em>not</em> pay prizes by itself.</li>
+      <li><code>/larp gladiators payout</code> pays $125 / $50 / $0 team totals once; second payout is a no-op or rejected.</li>
+      <li>Cannot open while Ace Hunt is live.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Privileges</h3>
+    <ul class="checklist">
+      <li>From console, <code>/larp op &lt;username&gt;</code> grants plugin admin; player can run <code>/larp</code> money/teams/events.</li>
+      <li><code>/larp serverop</code> only from console or an existing server operator; grants Bukkit op + plugin admin.</li>
+      <li>Non-admin player receives “You are not authorized…” on <code>/larp</code> admin subcommands.</li>
+      <li>Nether Star / <code>/larp teams</code> UI works for plugin admins and is denied for others.</li>
+    </ul>
+  </div>
+
+  <div class="keep-together">
+    <h3>Persistence across restart</h3>
+    <ul class="checklist">
+      <li>Stop Paper cleanly; restart; wallets, teams, captains, tiers, competitor flags unchanged.</li>
+      <li>Account bodies restore for the same LarpSMP username / account id.</li>
+      <li>Active capture / auction / Ace Hunt / Gladiators sessions resume or clear exactly as the feature chapter documents for that event.</li>
+      <li>Starting-balance flag remains set — no second $200 after restart.</li>
+    </ul>
+  </div>
+
+  <h2>Issue types</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Use when</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="badge red">Bug</span></td>
+        <td>Behavior contradicts implemented rules or this handbook; reproducible failure or data corruption.</td>
+      </tr>
+      <tr>
+        <td><span class="badge">Usability</span></td>
+        <td>Feature works but is confusing, poorly messaged, or hard to complete without prior knowledge.</td>
+      </tr>
+      <tr>
+        <td><span class="badge aqua">Unexpected behavior</span></td>
+        <td>Outcome surprised you; may be intended or a defect — needs triage against the “looks like a bug” list.</td>
+      </tr>
+      <tr>
+        <td><span class="badge">Suggestion</span></td>
+        <td>Product improvement that is not a correctness failure of 0.1.0.</td>
+      </tr>
+      <tr>
+        <td><span class="badge aqua">Question</span></td>
+        <td>You cannot tell expected vs defect after checking the relevant chapter.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Issue report template</h2>
+  <p>Copy into your tracker. Fill every field you can; blank severity is worse than a wrong guess marked “uncertain.”</p>
+  <pre>Title:
+Type: Bug | Usability | Unexpected behavior | Suggestion | Question
+Feature: Auth | Money | Teams | Combat | Capture | Auction | Ace Hunt | Gladiators | Privileges | Other
+Environment:
+  Minecraft / Paper: 1.21.11
+  Plugin: MoneyEvent 0.1.0
+  OS:
+Preconditions:
+Steps:
+  1.
+  2.
+  3.
+Expected:
+Actual:
+Messages / screenshots:
+Severity: Blocker | High | Medium | Low | Uncertain
+Notes:</pre>
+
+  <h2>Recording observations during event tests</h2>
+  <ol class="steps">
+    <li>
+      <strong>Before the session.</strong> Note plugin version, git commit or jar hash if known, whether the DB was fresh or reused, and which checklist you are running.
+    </li>
+    <li>
+      <strong>During.</strong> Capture exact chat lines, boss-bar titles, sidebar numbers, and command syntax that failed. Prefer copy-paste over paraphrase. Timestamp major phase changes (prep → begin → stop).
+    </li>
+    <li>
+      <strong>Balances.</strong> Record <code>/balance</code> and <code>/top teams</code> before and after each money-moving action (death, capture complete, auction pay, Gladiators payout).
+    </li>
+    <li>
+      <strong>After stop / restart.</strong> Confirm bodies, wallets, and session state. Note anything that did not restore so restart gaps are not lost in chat noise.
+    </li>
+    <li>
+      <strong>Triage.</strong> Check the intended-behavior list in this chapter before opening a Bug. If it matches, mark the observation as expected in your notes instead of filing.
+    </li>
+  </ol>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      One issue per defect. If capture payout and sidebar both fail, file two reports that each have
+      their own steps — shared setup can be referenced, not duplicated as a single vague ticket.
+    </p>
+  </div>
+</section>

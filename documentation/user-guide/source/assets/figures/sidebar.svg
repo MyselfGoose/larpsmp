@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 340" role="img" aria-label="Wallet sidebar reconstruction">
+  <rect width="280" height="340" fill="#1b222c"/>
+  <rect x="40" y="20" width="200" height="300" rx="4" fill="#0f141a" stroke="#3a4555"/>
+  <text x="140" y="48" text-anchor="middle" fill="#c9a227" font-family="DejaVu Sans" font-size="12" font-weight="700">Team Money</text>
+  <text x="140" y="68" text-anchor="middle" fill="#f0ebe3" font-family="DejaVu Sans" font-size="14">$820</text>
+  <text x="140" y="98" text-anchor="middle" fill="#c9a227" font-family="DejaVu Sans" font-size="12" font-weight="700">Wallet</text>
+  <text x="140" y="118" text-anchor="middle" fill="#f0ebe3" font-family="DejaVu Sans" font-size="14">$200</text>
+  <text x="140" y="150" text-anchor="middle" fill="#2a9d9f" font-family="DejaVu Sans" font-size="11" font-weight="700">TOP TEAMS</text>
+  <text x="70" y="172" fill="#3b6ea5" font-family="DejaVu Sans" font-size="11">1. Blue</text>
+  <text x="210" y="172" text-anchor="end" fill="#f0ebe3" font-family="DejaVu Sans" font-size="11">$900</text>
+  <text x="70" y="192" fill="#c45c4a" font-family="DejaVu Sans" font-size="11">2. Red</text>
+  <text x="210" y="192" text-anchor="end" fill="#f0ebe3" font-family="DejaVu Sans" font-size="11">$750</text>
+  <text x="70" y="212" fill="#d4a017" font-family="DejaVu Sans" font-size="11">3. Yellow</text>
+  <text x="210" y="212" text-anchor="end" fill="#f0ebe3" font-family="DejaVu Sans" font-size="11">$680</text>
+  <text x="140" y="245" text-anchor="middle" fill="#2a9d9f" font-family="DejaVu Sans" font-size="11" font-weight="700">TOP PLAYERS</text>
+  <text x="70" y="268" fill="#9aa7b5" font-family="DejaVu Sans" font-size="11">1. Nova</text>
+  <text x="210" y="268" text-anchor="end" fill="#f0ebe3" font-family="DejaVu Sans" font-size="11">$310</text>
+  <text x="70" y="288" fill="#9aa7b5" font-family="DejaVu Sans" font-size="11">2. Bramble</text>
+  <text x="210" y="288" text-anchor="end" fill="#f0ebe3" font-family="DejaVu Sans" font-size="11">$275</text>
+</svg>

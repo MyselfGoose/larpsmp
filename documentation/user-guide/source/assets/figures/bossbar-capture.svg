@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 90" role="img" aria-label="Capture boss bar reconstruction">
+  <rect width="640" height="90" fill="#1b222c"/>
+  <text x="320" y="28" text-anchor="middle" fill="#f0ebe3" font-family="DejaVu Sans" font-size="13">North Bridge  42%  owner=Blue  lead=Blue</text>
+  <rect x="80" y="45" width="480" height="18" rx="4" fill="#3a4555"/>
+  <rect x="80" y="45" width="200" height="18" rx="4" fill="#2a9d9f"/>
+</svg>

@@ -1,0 +1,144 @@
+<section class="chapter" id="ch-host-events">
+  <h1>Running events as a host</h1>
+  <p class="lead">
+    Each event has a host procedure: prepare the world, start the session, watch chat and boss bars,
+    then stop cleanly. Ace Hunt and Gladiators are mutually exclusive. Capture, auction, Ace Hunt,
+    and Gladiators sessions restore from the database across plugin restarts while still active.
+  </p>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      <strong>Mutual exclusion:</strong> opening Ace Hunt while Gladiators is live (or the reverse)
+      fails with <em>Another event is live. Stop it before …</em>
+      Auction shulkers are delivered by the host — the plugin never places the item for you.
+    </p>
+  </div>
+
+  <h2>Capture</h2>
+  <dl class="feature-meta">
+    <dt>Player view</dt>
+    <dd><a href="#ch-capture">Capture points</a></dd>
+    <dt>Prep</dt>
+    <dd><a href="#ch-world-prep">Preparing the world</a></dd>
+    <dt>Restart</dt>
+    <dd>Active session restores from DB; progress resumes</dd>
+  </dl>
+  <ol class="steps">
+    <li>Confirm point regions with <code>/larp capture status</code> / defines.</li>
+    <li>Start: <code>/larp capture start</code> (optional point id if your build selects one) — success shape <em>Capture started at … (id=…).</em></li>
+    <li>Watch the server-wide boss bar: point name, owning team, percent (yellow while paused).</li>
+    <li>Chat milestones fire at 25% / 50% / 75% / 100%; $50 splits to capturing competitors on completion.</li>
+    <li><code>/larp capture pause</code> / <code>resume</code> as needed; <code>stop</code> ends without requiring a capture.</li>
+  </ol>
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      Already active: <em>A capture is already active on …</em>
+      No eligible points left today: <em>No eligible capture points left for day …</em>
+      Same point twice same UTC day: <em>Point '…' was already captured today (…).</em>
+    </p>
+  </div>
+
+  <h2>Auction</h2>
+  <dl class="feature-meta">
+    <dt>Player view</dt>
+    <dd><a href="#ch-auctions">Auctions</a></dd>
+    <dt>Restart</dt>
+    <dd>Session, reps, open lot, and payment state restore from DB</dd>
+  </dl>
+  <ol class="steps">
+    <li><code>/larp auction session start</code> — chat: <em>Session started</em>; next: register reps.</li>
+    <li>Set payee if needed: <code>/larp auction payee &lt;player&gt;</code> (wallet that receives lot payments).</li>
+    <li>Register one bidder per team: <code>/larp auction rep &lt;player&gt;</code> (locked after first lot opens).</li>
+    <li>Open a lot: <code>/larp auction open &lt;theme...&gt; &lt;startingBid&gt;</code> — broadcast lot card.</li>
+    <li>Reps bid with <code>/bid</code>. When ready, <code>/larp auction countdown</code> locks new bids (<em>Final countdown — bidding locked</em>).</li>
+    <li><code>/larp auction close</code> — sold → winner must <code>/auction pay</code> (not <code>/pay</code>); or unsold.</li>
+    <li>If winner cannot pay: <code>/larp auction forfeit</code> offers to previous bidder or unsold.</li>
+    <li>After payment, physically deliver the shulker, then <code>/larp auction delivered</code>.</li>
+    <li>Repeat lots; finish with <code>/larp auction end</code>.</li>
+  </ol>
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Use <code>/larp auction status</code> between steps. Bidders cannot be changed after the first
+      lot opens: <em>Bidders are locked after the first lot opens.</em>
+    </p>
+  </div>
+
+  <h2>Ace Hunt</h2>
+  <dl class="feature-meta">
+    <dt>Player view</dt>
+    <dd><a href="#ch-acehunt">Ace Hunt</a></dd>
+    <dt>Scoring</dt>
+    <dd>Points only (2 / 1 / 0 hunt and survival); no dollar prize</dd>
+    <dt>Restart</dt>
+    <dd>Live session restores; kill money event scope reapplied</dd>
+  </dl>
+  <ol class="steps">
+    <li>Nominate aces: <code>/larp acehunt ace &lt;team&gt; &lt;player&gt;</code> (clear with <code>ace clear &lt;team&gt;</code>).</li>
+    <li>Set hunt graph: <code>/larp acehunt cycle</code> or <code>/larp acehunt hunt &lt;hunterTeam&gt; &lt;targetTeam&gt;</code>.</li>
+    <li>Confirm territories / lockup from world prep.</li>
+    <li><code>/larp acehunt prep</code> — aces teleported; per-player borders; kill money off for participants via <code>ace-hunt</code> scope. Success: <em>Ace Hunt prep started.</em></li>
+    <li>When the host schedule says go: <code>/larp acehunt begin</code> — <em>Ace Hunt begun.</em> Boss bar tracks hunt / surface / underground ban phases.</li>
+    <li>After the hunt window, surface warning, then underground ban — follow boss bar and chat.</li>
+    <li><code>/larp acehunt stop</code> when finished — <em>Ace Hunt stopped.</em></li>
+    <li><code>/larp acehunt status</code> anytime for phase and nominations.</li>
+  </ol>
+  <div class="callout warning">
+    <div class="label">Warning</div>
+    <p>
+      Cannot change aces or hunt assignments during a live Ace Hunt. Prep requires at least two
+      nominated teams and complete territories / hunt assignments.
+    </p>
+  </div>
+
+  <h2>Gladiators</h2>
+  <dl class="feature-meta">
+    <dt>Player view</dt>
+    <dd><a href="#ch-gladiators">Gladiators</a></dd>
+    <dt>Format</dt>
+    <dd>3v3 schedule, then 1v1 kit-ban duels; quota 4 fights; payout is a separate step</dd>
+    <dt>Restart</dt>
+    <dd>Session restores; stop restores frozen bodies; payout is idempotent</dd>
+  </dl>
+  <ol class="steps">
+    <li>Confirm arena, seats spawn, barriers, team pads, duel pads, <code>kit save team</code>, kits 1–5.</li>
+    <li><code>/larp gladiators open</code> — fails if Ace Hunt live or geometry incomplete. Kill money event scope <code>gladiators</code> disables death payouts for participants.</li>
+    <li><code>/larp gladiators schedule</code> to review the generated bout list.</li>
+    <li>Between bouts: <code>/larp gladiators lineup &lt;team&gt; &lt;p1&gt; &lt;p2&gt; &lt;p3&gt;</code> for both sides.</li>
+    <li><code>/larp gladiators fight start</code> — teleports, kits, barriers as configured. Force result with <code>winner &lt;team&gt;</code> if needed; <code>fight skip</code> / <code>cancel</code> for mistakes.</li>
+    <li>After 3v3s: <code>/larp gladiators duel &lt;playerA&gt; &lt;playerB&gt;</code> — fighters ban with <code>/gladiator ban &lt;1-5&gt;</code> (host can <code>/larp gladiators ban</code>).</li>
+    <li>When scoring is final: <code>/larp gladiators stop</code> — <em>Gladiators stopped. Bodies restored. Use /larp gladiators payout when ready.</em></li>
+    <li><code>/larp gladiators payout</code> — team prizes (default $125 / $50 / $0). Already paid: <em>Payout already completed for this session.</em></li>
+  </ol>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      Players use <code>/gladiator</code> for fight quota and points; during kit bans they see
+      <em>It is your turn to ban a kit: /gladiator ban &lt;1-5&gt;</em>.
+      Boss bar shows team points during the session.
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      Stop refuses while a fight or pending duel is active — cancel/finish first.
+      Lineups only between bouts. Missing online fighters or remaining quota blocks
+      <code>fight start</code>.
+    </p>
+  </div>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <ul class="checklist">
+      <li>Capture start → boss bar → complete → $50; second start same day same point fails</li>
+      <li>Auction full lot: open → bid → countdown → close → /auction pay → deliver → delivered</li>
+      <li>Ace Hunt vs Gladiators mutual exclusion both directions</li>
+      <li>Plugin restart mid-capture / mid-auction / mid-Ace Hunt / mid-Gladiators restores session</li>
+      <li>Gladiators stop restores inventories; payout once only</li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,240 @@
+<section class="chapter" id="ch-setup">
+  <h1>Before you join</h1>
+  <p class="lead">
+    Bring up a local Paper stack with Postgres before anyone signs up. This chapter is for hosts and
+    testers who run <code>./scripts/dev-server.sh</code> themselves. Players connecting to a host’s
+    already-running server can skip to <a href="#ch-auth">First session</a>.
+  </p>
+
+  <dl class="feature-meta">
+    <div>
+      <dt>Who needs this</dt>
+      <dd>Hosts, testers, anyone bootstrapping a local server</dd>
+    </div>
+    <div>
+      <dt>Script</dt>
+      <dd><code>./scripts/dev-server.sh</code> (idempotent)</dd>
+    </div>
+    <div>
+      <dt>Client</dt>
+      <dd>Minecraft Java Edition 1.21.11</dd>
+    </div>
+    <div>
+      <dt>Related</dt>
+      <dd><a href="#ch-auth">First session</a>, <a href="#ch-testing">Testing</a></dd>
+    </div>
+  </dl>
+
+  <h2>Prerequisites</h2>
+  <p>
+    The bootstrap script audits and can install missing packages on CachyOS / Arch. Confirm you have
+    at least:
+  </p>
+  <ul>
+    <li><strong>Java 21+</strong> (script prefers 21, then 25, then project-local <code>tools/jdk-25</code>)</li>
+    <li><strong>Docker</strong> with Compose (rootless with <code>DOCKER_HOST</code> is fine)</li>
+    <li><code>curl</code>, Python, and Git (for audits and tooling)</li>
+    <li>A <strong>Minecraft Java Edition 1.21.11</strong> client</li>
+  </ul>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      Paper and the MoneyEvent API target <strong>1.21.11</strong>. Connect with a matching client.
+      The script forces <code>online-mode=false</code> so cracked / offline profiles reach the plugin
+      auth gate.
+    </p>
+  </div>
+
+  <h2>Environment file</h2>
+  <p>
+    Secrets live in a project-root <code>.env</code> (gitignored). The committed template is
+    <code>.env.example</code>.
+  </p>
+  <ol class="steps">
+    <li>
+      From the repository root, copy the template if you do not already have <code>.env</code>:
+      <div class="cmd-block">
+        <div class="syntax-label">Shell</div>
+        <code>cp .env.example .env</code>
+      </div>
+      <code>dev-server.sh</code> also copies the template automatically when <code>.env</code> is missing.
+    </li>
+    <li>
+      Edit <code>.env</code>. Local Postgres defaults are usually fine. Fill the Resend block before
+      testing signup or recovery.
+    </li>
+    <li>
+      Remember priority: process environment → <code>.env</code> → <code>config.yml</code> fallbacks.
+      The bootstrap syncs JDBC settings into <code>dev-server/plugins/MoneyEvent/config.yml</code>.
+    </li>
+  </ol>
+
+  <h3>Email (Resend) — required for verification</h3>
+  <p>
+    Signup and account recovery send email codes through Resend. Set all three of these in
+    <code>.env</code>:
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Variable</th>
+        <th>Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>LARPSMP_RESEND_API_KEY</code></td>
+        <td>API key from https://resend.com</td>
+      </tr>
+      <tr>
+        <td><code>LARPSMP_RESEND_FROM_EMAIL</code></td>
+        <td>Sender address Resend allows for your account</td>
+      </tr>
+      <tr>
+        <td><code>LARPSMP_EMAIL_CODE_PEPPER</code></td>
+        <td>Secret used to hash verification / recovery codes</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      Resend keys alone are not enough. Without <code>LARPSMP_EMAIL_CODE_PEPPER</code>, email
+      challenges stay <strong>disabled</strong> even if the API key and from-address are set.
+    </p>
+  </div>
+
+  <div class="callout warning">
+    <div class="label">Warning</div>
+    <p>
+      Sandbox sender <code>onboarding@resend.dev</code> can <strong>only</strong> email the Resend
+      account owner’s address. Codes will not reach arbitrary test emails until you use a verified
+      domain (recommended: e.g. <code>noreply@yourdomain.com</code>).
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      If signup creates an account but no code arrives: confirm the three env vars are non-empty,
+      restart Paper after editing <code>.env</code> (re-run the bootstrap so config syncs), and check
+      that the destination mailbox is allowed for your Resend sender mode.
+    </p>
+  </div>
+
+  <h2>Start the local stack</h2>
+  <ol class="steps">
+    <li>
+      From the repository root, run:
+      <div class="cmd-block">
+        <div class="syntax-label">Shell</div>
+        <code>./scripts/dev-server.sh</code>
+      </div>
+    </li>
+    <li>
+      Wait for the ready report. The script is idempotent: preflight → audit → remediate → reclaim
+      previous Paper/Docker leftovers → Compose stack → plugin config sync →
+      <code>./gradlew build</code> → Paper download if needed → start Paper.
+    </li>
+    <li>
+      Connect with Minecraft Java 1.21.11 → Multiplayer → <code>localhost</code> (port 25565).
+    </li>
+  </ol>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      To bring up Docker + build without starting Paper, set
+      <code>LARPSMP_BOOTSTRAP_SKIP_PAPER=1</code> before running the script.
+    </p>
+  </div>
+
+  <h2>Services and ports</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Service</th>
+        <th>Address</th>
+        <th>Default credentials</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Paper</td>
+        <td><code>localhost:25565</code></td>
+        <td>Sign up / log in in-game</td>
+      </tr>
+      <tr>
+        <td>Postgres</td>
+        <td><code>127.0.0.1:5433</code></td>
+        <td>user / db / password: <code>larpsmp</code> / <code>larpsmp</code> / <code>larpsmp</code></td>
+      </tr>
+      <tr>
+        <td>pgAdmin</td>
+        <td><a href="http://localhost:5050">http://localhost:5050</a></td>
+        <td><code>admin@larpsmp.dev</code> / <code>admin</code></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">
+    Containers: <code>larpsmp-postgres</code>, <code>larpsmp-pgadmin</code>. Compose file:
+    <code>docker/docker-compose.yml</code>. Plugin JAR after build:
+    <code>build/libs/money-event-0.1.0.jar</code> (version follows <code>build.gradle.kts</code>).
+  </p>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      Paper console reaches a ready state, Postgres accepts connections on 5433, pgAdmin loads in a
+      browser, and a 1.21.11 client connecting to <code>localhost</code> sees the MoneyEvent login
+      dialog before joining the world.
+    </p>
+  </div>
+
+  <h2>Stop and reclaim</h2>
+  <ul>
+    <li>Stop Paper by typing <code>stop</code> in the server console.</li>
+    <li>
+      Docker services keep running after Paper stops. Tear them down with:
+      <div class="cmd-block">
+        <div class="syntax-label">Shell</div>
+        <code>docker compose --env-file .env -f docker/docker-compose.yml down</code>
+      </div>
+      Add <code>-v</code> only if you intend to wipe Postgres volumes.
+    </li>
+    <li>
+      Re-running <code>./scripts/dev-server.sh</code> reclaims leftover Paper PIDs (TERM then KILL
+      for matching <code>paper-1.21.11-*.jar</code>) and runs Compose down (volumes kept) before
+      starting fresh.
+    </li>
+  </ul>
+
+  <div class="callout warning">
+    <div class="label">Warning</div>
+    <p>
+      Do <strong>not</strong> point this stack at a production event database. One Paper process
+      should own one database. Sharing a live event DB with a local or second Paper instance is
+      unsupported and can corrupt competition state.
+    </p>
+  </div>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <p>
+      After bootstrap: confirm ports 25565 / 5433 / 5050, open pgAdmin, join with a 1.21.11 client,
+      and reach the login dialog. Then run the auth smoke in
+      <a href="#ch-auth">First session</a> (signup → $0 wallet). Keep JDBC URL and credentials on
+      the local Docker database only.
+    </p>
+  </div>
+
+  <h2>Edge cases</h2>
+  <ul>
+    <li>Missing <code>.env</code> → script copies <code>.env.example</code>; email still fails until Resend fields are filled.</li>
+    <li>Port already in use → audit fails; stop the conflicting process or change the mapped port in <code>.env</code>.</li>
+    <li>Fresh Docker install may require a re-login / <code>sg docker</code> for group membership in the same session.</li>
+    <li>Multi-node Paper against one Postgres is unsupported.</li>
+  </ul>
+</section>

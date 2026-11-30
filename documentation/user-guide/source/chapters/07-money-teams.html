@@ -1,0 +1,217 @@
+<section class="chapter" id="ch-money">
+  <h1>Money, teams, and the sidebar</h1>
+  <p class="lead">
+    Every account has a personal whole-dollar wallet. Team wealth is only the sum of roster wallets.
+    This chapter covers balances, payments, team info, leaderboards, the $200 competitor grant, and
+    the sidebar HUD.
+  </p>
+
+  <dl class="feature-meta">
+    <div>
+      <dt>Currency</dt>
+      <dd>Whole dollars (<code>long</code>) · never negative</dd>
+    </div>
+    <div>
+      <dt>Starting grant</dt>
+      <dd>$200 once on first competitor enrollment</dd>
+    </div>
+    <div>
+      <dt>Win metric</dt>
+      <dd>Highest sum of personal wallets on a team</dd>
+    </div>
+    <div>
+      <dt>Related</dt>
+      <dd><a href="#ch-combat">Combat and spawn</a>, <a href="#ch-roster">Running the roster</a></dd>
+    </div>
+  </dl>
+
+  <h2>Personal wallets</h2>
+  <ul>
+    <li>Money is a plugin number — not a physical item.</li>
+    <li>Balances are whole dollars only; fractional amounts are rejected.</li>
+    <li>Balances cannot go negative.</li>
+    <li>Wallets are keyed to the permanent LarpSMP account, not the display name alone.</li>
+    <li>There is <strong>no team bank</strong>. Team totals are computed, not stored as a separate wallet.</li>
+  </ul>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      Signup creates a wallet at <strong>$0</strong>. The competition starting balance is
+      <strong>not</strong> granted at signup.
+    </p>
+  </div>
+
+  <h2>$200 competitor starting balance</h2>
+  <p>
+    When an account first becomes a <strong>competitor</strong> (team set or competitor role set),
+    MoneyEvent grants <strong>$200</strong> once. The flag <code>starting_balance_granted</code>
+    prevents a second grant on rejoin or reassignment. A join-time retry covers the rare case where
+    the first grant attempt failed.
+  </p>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      After a host assigns you to a team (or sets the competitor role) for the first time,
+      <code>/balance</code> shows $200 (plus any earlier admin adjustments). Leaving and rejoining
+      the team later does not add another $200.
+    </p>
+  </div>
+
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>
+      Nova signs up at $0. An admin runs team assignment for Nova onto
+      <span class="team-dot blue"></span> Blue. Nova’s wallet becomes $200. Later Nova is moved to
+      Red and back — still $200 baseline from that single grant (unless other transactions changed it).
+    </p>
+  </div>
+
+  <h2>Tiers are death prices only</h2>
+  <p>
+    Roster tiers 1–4 do <strong>not</strong> change HP, damage, or gear. They only set the death
+    payment amounts used in combat settlement ($40 / $30 / $20 / $15). See
+    <a href="#ch-combat">Combat and spawn</a>.
+  </p>
+
+  <h2>Team wealth</h2>
+  <p>
+    Team wealth = sum of personal wallets for every competitor on that team’s roster, including
+    offline players. An internal <code>/pay</code> between teammates moves money but does not change
+    the team total. Paying a competing enemy is banned by competition rules, not by a hard plugin
+    block.
+  </p>
+
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>
+      Blue wallets $250 + $180 + $300 + $70 → team wealth <strong>$800</strong>. Nova pays Bramble
+      (same team) $50 → still $800 combined.
+    </p>
+  </div>
+
+  <h2>Player commands</h2>
+
+  <div class="cmd-entry">
+    <h3>/balance [player]</h3>
+    <p class="meta-row">Anyone logged in · personal balances are public</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/balance</code><br />
+      <code>/balance &lt;player&gt;</code>
+    </div>
+    <p>
+      Without arguments, shows your own balance. With a player name, shows that account’s personal
+      wallet.
+    </p>
+  </div>
+
+  <div class="cmd-entry">
+    <h3>/pay &lt;player&gt; &lt;amount&gt;</h3>
+    <p class="meta-row">Transfer · offline OK · combat OK · no fee</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/pay &lt;player&gt; &lt;amount&gt;</code>
+    </div>
+    <ul>
+      <li>Recipient may be offline; they get a notification when they next join.</li>
+      <li>Rejected: self-pay, zero, negative, fractional, insufficient funds.</li>
+      <li>
+        Auction wins are <strong>not</strong> settled with <code>/pay</code> — use
+        <code>/auction pay</code> (see <a href="#ch-auctions">Auctions</a>).
+      </li>
+    </ul>
+  </div>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      After <code>/pay Bramble 25</code>, Nova drops $25, Bramble rises $25, both see confirmation.
+      If Bramble is offline, the debit still happens and Bramble sees a payment notice on next join.
+    </p>
+  </div>
+
+  <div class="cmd-entry">
+    <h3>/team · /team balance</h3>
+    <p class="meta-row">Roster view and team wealth</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/team</code><br />
+      <code>/team balance</code>
+    </div>
+    <p>
+      <code>/team</code> shows roster, captain, and Team Money (or “hidden” when totals are
+      suppressed). <code>/team balance</code> reports the computed team wealth.
+    </p>
+  </div>
+
+  <div class="cmd-entry">
+    <h3>/top &lt;teams|money|kills&gt;</h3>
+    <p class="meta-row">Public standings</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/top teams</code><br />
+      <code>/top money</code><br />
+      <code>/top kills</code>
+    </div>
+    <ul>
+      <li><code>teams</code> — team wealth standings.</li>
+      <li><code>money</code> — personal wallet standings.</li>
+      <li><code>kills</code> — kill counts; <strong>event kills</strong> (Ace Hunt, Gladiators, etc.) are excluded.</li>
+    </ul>
+  </div>
+
+  <h2>Sidebar</h2>
+  <figure class="figure">
+    <img src="assets/figures/sidebar.svg" alt="Sidebar HUD reconstruction" />
+    <figcaption>Interface reconstruction from plugin strings — not a live screenshot.</figcaption>
+  </figure>
+  <p>
+    The balance sidebar (<code>BukkitBalanceSidebar</code>) typically shows:
+  </p>
+  <ul>
+    <li><strong>Team Money</strong> — your team’s combined wealth (objective title + value).</li>
+    <li><strong>Wallet</strong> — your personal balance.</li>
+    <li><strong>TOP TEAMS</strong> — short team wealth list.</li>
+    <li><strong>TOP PLAYERS</strong> — short personal wealth list.</li>
+  </ul>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      When a host runs <code>/larp visibility teamtotals hide</code>, the sidebar omits Team Money
+      and TOP TEAMS. Wallet and TOP PLAYERS remain. <code>/team</code> reports totals as hidden.
+      Restore with <code>/larp visibility teamtotals show</code>.
+    </p>
+  </div>
+
+  <h2>Edge cases</h2>
+  <ul>
+    <li>Pay self / zero / negative / fractional → rejected with a clear error.</li>
+    <li>Insufficient funds → rejected; balances unchanged.</li>
+    <li>Offline pay → succeeds if recipient account exists; notification stored until join.</li>
+    <li>Team totals hidden → players still have personal <code>/balance</code>; team aggregate is suppressed in HUD and <code>/team</code> presentation.</li>
+    <li>Non-competitor accounts keep wallets but do not receive the $200 grant until enrolled.</li>
+  </ul>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <p>
+      Verify: signup $0 → enroll competitor → $200 once → rejoin no second grant; <code>/pay</code>
+      online and offline; reject self/fractional; <code>/top</code> all three modes; hide/show team
+      totals and confirm sidebar + <code>/team</code> behavior. Prefer two accounts on different
+      teams when checking that internal pays do not change team wealth.
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      Still $0 after “joining a team” in chat only: the plugin grant fires on real roster/role
+      enrollment by an admin, not on social agreement. Wrong <code>/pay</code> target: use the
+      LarpSMP username. Auction debt unpaid after <code>/pay auctionhost</code>: that path does not
+      settle lots — use <code>/auction pay</code>.
+    </p>
+  </div>
+</section>
