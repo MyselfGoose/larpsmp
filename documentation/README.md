@@ -64,6 +64,10 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 - [Configuration and secrets](04-development/configuration-and-secrets.md)
 - [Testing](04-development/testing.md)
 
+### User guide (testing handbook)
+
+- [LarpSMP Testing Handbook](user-guide/README.md) — player / host / tester PDF and editable HTML source (`user-guide/dist/LarpSMP-Testing-Handbook.pdf`)
+
 ### Assets
 
 - [Ace Hunt timeline](assets/ace-hunt-timeline.png)

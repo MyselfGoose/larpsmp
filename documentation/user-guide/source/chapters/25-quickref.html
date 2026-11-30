@@ -1,0 +1,144 @@
+<section class="chapter" id="ch-quickref">
+  <h1>Quick reference</h1>
+  <p class="lead">
+    Pocket cards for economy numbers, who may run what, player commands, and event start/stop.
+  </p>
+
+  <div class="quickref-grid">
+    <div class="card keep-together">
+      <h3>Economy numbers</h3>
+      <table>
+        <tbody>
+          <tr><td>Starting balance</td><td><strong>$200</strong> once (competitor)</td></tr>
+          <tr><td>Signup wallet</td><td><strong>$0</strong></td></tr>
+          <tr><td>Death tier 1–4</td><td>$40 / $30 / $20 / $15</td></tr>
+          <tr><td>Rescue threshold</td><td>Team wealth would fall below <strong>$40</strong></td></tr>
+          <tr><td>Rescue payout</td><td><strong>$25</strong> per competitor on every team ($100 / team)</td></tr>
+          <tr><td>Capture reward</td><td><strong>$50</strong> split across roster</td></tr>
+          <tr><td>Gladiators prizes</td><td>$125 / $50 / $0 (team totals)</td></tr>
+          <tr><td>Ace Hunt</td><td>Points only — 2 / 1 / 0</td></tr>
+          <tr><td>Kill attribution</td><td>~60 seconds</td></tr>
+          <tr><td>Spawn protection</td><td>10 seconds (default)</td></tr>
+          <tr><td>Currency</td><td>Whole dollars only; never negative</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card keep-together">
+      <h3>Privilege matrix</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Player</th>
+            <th>Plugin admin</th>
+            <th>Server op</th>
+            <th>Console</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Player commands (<code>/pay</code>, <code>/bid</code>, …)</td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><code>/larp</code> money, teams, events, visibility</td>
+            <td>No</td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>Yes</td>
+          </tr>
+          <tr>
+            <td><code>/larp op</code> / <code>deop</code> / <code>ops</code></td>
+            <td>No</td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>Yes</td>
+          </tr>
+          <tr>
+            <td><code>/larp serverop</code> / <code>serverdeop</code></td>
+            <td>No</td>
+            <td>No</td>
+            <td>Yes</td>
+            <td>Yes</td>
+          </tr>
+          <tr>
+            <td>Bukkit op flag</td>
+            <td>No</td>
+            <td>No*</td>
+            <td>Yes</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>Teams Nether Star / <code>/larp teams</code></td>
+            <td>No</td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>—</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="small">*Plugin admin alone does not imply Bukkit op. Server operator grants both. Privileges are Postgres rows, not Bukkit permission nodes.</p>
+    </div>
+
+    <div class="card keep-together">
+      <h3>Player command list</h3>
+      <div class="cmd-block">
+        <div class="syntax-label">Commands</div>
+        /help &nbsp;(alias /larphelp)<br>
+        /balance [player]<br>
+        /pay &lt;player&gt; &lt;amount&gt;<br>
+        /top &lt;teams|money|kills&gt;<br>
+        /team<br>
+        /team balance<br>
+        /bid &lt;amount&gt;<br>
+        /auction pay<br>
+        /gladiator<br>
+        /gladiator ban &lt;kit&gt;
+      </div>
+      <p class="small">Auction bidding requires being the locked team representative. Gladiator kit bans apply during nominated 1v1 ban turns.</p>
+    </div>
+
+    <div class="card keep-together">
+      <h3>Event start / stop cheat sheet</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Start path</th>
+            <th>Stop / finish</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Capture</td>
+            <td>Define points → <code>/larp capture start</code></td>
+            <td><code>pause</code> / <code>resume</code> / <code>stop</code></td>
+          </tr>
+          <tr>
+            <td>Auction</td>
+            <td><code>session start</code> → payee/reps → <code>open</code> → bids → <code>countdown</code> → <code>close</code></td>
+            <td><code>/auction pay</code> → deliver → <code>delivered</code> → <code>end</code></td>
+          </tr>
+          <tr>
+            <td>Ace Hunt</td>
+            <td>Define world → ace/hunt → <code>prep</code> → <code>begin</code></td>
+            <td><code>/larp acehunt stop</code></td>
+          </tr>
+          <tr>
+            <td>Gladiators</td>
+            <td>Define arena/kits → <code>open</code> → schedule/fights</td>
+            <td><code>stop</code> (bodies) then <code>payout</code> (money)</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="callout warning">
+        <div class="label">Mutual exclusion</div>
+        <p>Do not run Ace Hunt and Gladiators live together. Stop one before opening the other.</p>
+      </div>
+    </div>
+  </div>
+</section>

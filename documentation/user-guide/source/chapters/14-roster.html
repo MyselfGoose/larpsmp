@@ -1,0 +1,164 @@
+<section class="chapter" id="ch-roster">
+  <h1>Running the roster</h1>
+  <p class="lead">
+    Teams are not auto-created. An admin creates teams, assigns players, sets captains and tiers,
+    and marks competitor or spectator roles. Soft warnings nudge you toward three teams of four —
+    they never hard-block setup.
+  </p>
+
+  <dl class="feature-meta">
+    <dt>Who</dt>
+    <dd>Plugin admin, server operator, or console</dd>
+    <dt>Commands</dt>
+    <dd><code>/larp team</code>, <code>captain</code>, <code>tier</code>, <code>role</code>, <code>/larp teams</code></dd>
+    <dt>Soft target</dt>
+    <dd>3 teams × 4 members (warnings only)</dd>
+    <dt>Money side effect</dt>
+    <dd>First competitor enrollment grants <strong>$200</strong> once</dd>
+  </dl>
+
+  <h2>Recommended setup order</h2>
+  <ol class="steps">
+    <li>Create three teams with distinct colors (blue / red / yellow are conventional, not required).</li>
+    <li>Assign four players per team with <code>/larp team set</code> (this also marks competitor and can grant $200).</li>
+    <li>Set one captain per team with <code>/larp captain set</code>.</li>
+    <li>Assign tiers 1–4 (one of each per team is the soft ideal) with <code>/larp tier set</code>.</li>
+    <li>Run <code>/larp team list</code> and clear remaining <em>Warn:</em> lines.</li>
+  </ol>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      <code>/larp team set &lt;player&gt; &lt;team&gt;</code> sets the account as a
+      <strong>competitor</strong> (clears spectator). The first time an account becomes a competitor,
+      MoneyEvent grants the starting <strong>$200</strong>. Signup wallets stay at $0 until that
+      moment. <code>/larp role set … competitor</code> does the same enrollment grant when flipping
+      from non-competitor.
+    </p>
+  </div>
+
+  <h2>Create and maintain teams</h2>
+
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp team create &lt;name&gt; [color]</code><br />
+    <code>/larp team rename &lt;team&gt; &lt;name&gt;</code><br />
+    <code>/larp team color &lt;team&gt; &lt;color&gt;</code><br />
+    <code>/larp team delete &lt;team&gt;</code><br />
+    <code>/larp team list</code>
+  </div>
+
+  <p>
+    Display names are 1–32 characters. Colors (exact tokens):
+    <code>blue</code>, <code>red</code>, <code>yellow</code>, <code>green</code>,
+    <code>aqua</code>, <code>gold</code>, <code>light_purple</code>, <code>white</code>,
+    <code>gray</code>. Unknown color:
+    <em>Unknown color. Try: blue, red, yellow, green, aqua, gold, light_purple, white, gray.</em>
+  </p>
+
+  <div class="callout example">
+    <div class="label">Example</div>
+    <div class="cmd-block">
+      <code>/larp team create Azure blue</code><br />
+      <code>/larp team create Crimson red</code><br />
+      <code>/larp team create Solar yellow</code>
+    </div>
+    <p>Success shape: <em>Created team Azure.</em> Soft warn if fewer than three teams exist.</p>
+  </div>
+
+  <h2>Assign and remove players</h2>
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp team set &lt;player&gt; &lt;team&gt;</code><br />
+    <code>/larp team unset &lt;player&gt;</code>
+  </div>
+  <p>
+    Success examples: <em>Assigned Nova to Azure.</em> /
+    <em>Moved Bramble to Crimson.</em> /
+    <em>Removed Nova from Azure.</em>
+    Already on that team: <em>Nova is already on Azure.</em>
+  </p>
+
+  <div class="callout warning">
+    <div class="label">Warning</div>
+    <p>
+      Soft roster warnings (printed as <em>Warn: …</em>) include:
+      “There are only N teams; competition expects 3.”,
+      “Azure has 2/4 members.”,
+      “Azure has no captain.”,
+      “Azure member Nova has no tier.”,
+      “Azure member Nova is not marked as a competitor.”,
+      duplicate tiers on one team.
+      Setup still succeeds — fix warnings before go-live.
+    </p>
+  </div>
+
+  <h2>Captain, tier, role</h2>
+  <div class="two-col">
+    <div class="card">
+      <h3>Captain</h3>
+      <div class="cmd-block">
+        <code>/larp captain set &lt;team&gt; &lt;player&gt;</code><br />
+        <code>/larp captain clear &lt;team&gt;</code>
+      </div>
+      <p>
+        Player must already be a member.
+        Fail: <em>Nova must be a member of Azure to become captain.</em>
+        Success: <em>Set Nova as captain of Azure.</em>
+      </p>
+    </div>
+    <div class="card">
+      <h3>Tier</h3>
+      <div class="cmd-block">
+        <code>/larp tier set &lt;player&gt; &lt;1-4&gt;</code><br />
+        <code>/larp tier clear &lt;player&gt;</code><br />
+        <code>/larp tier list</code>
+      </div>
+      <p>
+        Tiers drive death prices only (Tier 1 strongest / highest price).
+        Success: <em>Set Nova to Tier 2.</em>
+      </p>
+    </div>
+  </div>
+
+  <div class="card keep-together">
+    <h3>Role (competitor / spectator)</h3>
+    <div class="cmd-block">
+      <code>/larp role set &lt;player&gt; &lt;competitor|spectator&gt;</code><br />
+      <code>/larp role clear &lt;player&gt;</code>
+    </div>
+    <p>
+      Competitor and spectator are mutually exclusive.
+      Fail: <em>An account cannot be both competitor and spectator.</em>
+      Success: <em>Set Nova as competitor.</em> / <em>Set Bramble as spectator.</em> /
+      <em>Cleared competition roles for Nova.</em>
+    </p>
+  </div>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Use <code>/larp teams</code> (or the Nether Star) for the same operations with dialogs.
+      Console: <code>/larp team list</code> instead of the UI.
+    </p>
+  </div>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <ul class="checklist">
+      <li>Create team without color → defaults to blue; with color token → that color</li>
+      <li>Assign player → wallet gains $200 once; second assign/role does not double-grant</li>
+      <li>Unset / role clear / spectator → competition flags and soft warns update</li>
+      <li><code>/larp team list</code> shows member counts and Warn lines for incomplete rosters</li>
+      <li>Captain must be on the team; clear captain leaves Warn for no captain</li>
+    </ul>
+  </div>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      <code>/larp team create &lt;name&gt; [color]</code> defaults to <code>blue</code> when the
+      color argument is omitted. Prefer an explicit color so teams are visually distinct.
+    </p>
+  </div>
+</section>

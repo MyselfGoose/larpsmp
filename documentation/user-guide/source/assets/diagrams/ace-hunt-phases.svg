@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" role="img" aria-label="Ace Hunt phases">
+  <defs>
+    <style>
+      .p1 { fill: #d7efef; stroke: #2a9d9f; }
+      .p2 { fill: #f3e6b8; stroke: #c9a227; }
+      .p3 { fill: #fff4e5; stroke: #b45309; }
+      .p4 { fill: #fdeeee; stroke: #9b2c2c; }
+      .t { font-family: DejaVu Sans, sans-serif; font-size: 12px; fill: #1a222c; text-anchor: middle; font-weight: 700; }
+      .s { font-family: DejaVu Sans, sans-serif; font-size: 10px; fill: #5a6570; text-anchor: middle; }
+    </style>
+  </defs>
+  <text x="360" y="24" class="t" style="font-size:14px">Ace Hunt phases</text>
+  <rect x="20" y="50" width="155" height="100" rx="10" class="p1" stroke-width="1.5"/>
+  <text x="97" y="85" class="t">PREP</text>
+  <text x="97" y="105" class="s">Aces in territories</text>
+  <text x="97" y="122" class="s">borders · kill $ off</text>
+  <rect x="195" y="50" width="155" height="100" rx="10" class="p2" stroke-width="1.5"/>
+  <text x="272" y="85" class="t">HUNT</text>
+  <text x="272" y="105" class="s">default 18 minutes</text>
+  <text x="272" y="122" class="s">hunters enter</text>
+  <rect x="370" y="50" width="155" height="100" rx="10" class="p3" stroke-width="1.5"/>
+  <text x="447" y="85" class="t">SURFACE</text>
+  <text x="447" y="105" class="s">60s warning</text>
+  <text x="447" y="122" class="s">get above surface-y</text>
+  <rect x="545" y="50" width="155" height="100" rx="10" class="p4" stroke-width="1.5"/>
+  <text x="622" y="85" class="t">BAN</text>
+  <text x="622" y="105" class="s">underground banned</text>
+  <text x="622" y="122" class="s">DPS below surface</text>
+  <text x="360" y="185" class="s">Points: 1st place 2 · 2nd place 1 · 3rd place 0 (hunt and survival). No dollar prizes.</text>
+</svg>

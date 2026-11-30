@@ -1,0 +1,133 @@
+<section class="chapter" id="ch-world-prep">
+  <h1>Preparing the world</h1>
+  <p class="lead">
+    Before events go live, define the spawn protection region, capture point cuboids, Ace Hunt
+    territories and lockup, and the Gladiators arena kit/spawn/barrier geometry. Definitions require
+    an in-game player standing at the corner or spawn you intend to save.
+  </p>
+
+  <dl class="feature-meta">
+    <dt>Who</dt>
+    <dd>Plugin admin / server operator in game (console cannot supply a location)</dd>
+    <dt>Persistence</dt>
+    <dd>Written into plugin config / DB as each define command succeeds</dd>
+    <dt>Reload</dt>
+    <dd>Each subsystem has a <code>reload</code> to re-read config.yml where applicable</dd>
+  </dl>
+
+  <div class="callout warning">
+    <div class="label">Warning</div>
+    <p>
+      Define commands reply <em>Define requires an in-game player location.</em> when run from
+      console. Stand at the block, then run the command from chat.
+    </p>
+  </div>
+
+  <h2>Spawn region</h2>
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp spawn define &lt;pos1|pos2|here&gt;</code><br />
+    <code>/larp spawn status</code><br />
+    <code>/larp spawn reload</code>
+  </div>
+  <ol class="steps">
+    <li>Stand at one corner → <code>/larp spawn define pos1</code>.</li>
+    <li>Stand at the opposite corner → <code>/larp spawn define pos2</code> (saves the cuboid when both are set).</li>
+    <li>Or use <code>here</code> for a single-block region at your feet.</li>
+    <li>Confirm with <code>/larp spawn status</code>.</li>
+  </ol>
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      After both corners: <em>Defined spawn region: &lt;world&gt; (x,y,z) → (x,y,z). Protection: Ns after respawn inside.</em>
+      (Default protection duration is 10 seconds.) Status while undefined:
+      <em>Spawn region: undefined. Use /larp spawn define pos1|pos2.</em>
+    </p>
+  </div>
+  <p>
+    Inside the region, block break is locked for competition play; the separate respawn protection
+    timer applies after death when the player respawns inside the region. See
+    <a href="#ch-combat">Combat and spawn</a> for player-facing rules.
+  </p>
+
+  <h2>Capture points</h2>
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp capture define &lt;pointId&gt; &lt;pos1|pos2|here&gt;</code><br />
+    <code>/larp capture reload</code>
+  </div>
+  <p>
+    Point ids come from <code>config.yml</code> capture configuration. Unknown id:
+    <em>Unknown capture point '…'.</em>
+    Define both corners (same world) or <code>here</code> for a single block.
+    Success: <em>Defined region for &lt;id&gt;: …</em>
+    Starting a point without a region fails:
+    <em>Point '…' has no region. Use /larp capture define &lt;id&gt; pos1|pos2.</em>
+  </p>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Capture does not auto-start daily. After regions are defined, hosts run
+      <code>/larp capture start</code> (see <a href="#ch-host-events">Running events as a host</a>).
+      A point cannot be captured twice on the same UTC day.
+    </p>
+  </div>
+
+  <h2>Ace Hunt geometry</h2>
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp acehunt define &lt;team&gt; &lt;pos1|pos2&gt;</code><br />
+    <code>/larp acehunt spawn &lt;team&gt; &lt;ace|hunter&gt;</code><br />
+    <code>/larp acehunt y &lt;team&gt; &lt;surface|ceiling&gt; [value]</code><br />
+    <code>/larp acehunt lockup &lt;pos1|pos2|spawn&gt;</code>
+  </div>
+  <ol class="steps">
+    <li>For each competing team, define territory cuboid with <code>define … pos1</code> then <code>pos2</code>.</li>
+    <li>Stand where the ace should appear → <code>spawn &lt;team&gt; ace</code>; hunter pad → <code>spawn &lt;team&gt; hunter</code>.</li>
+    <li>Set <code>surface</code> Y (underground ban floor) and <code>ceiling</code> / max-legal Y (anti-skybase).</li>
+    <li>Define the shared bedrock lockup box (<code>lockup pos1</code>, <code>pos2</code>) and return spawn (<code>lockup spawn</code>).</li>
+  </ol>
+  <p>
+    Prep refuses incomplete territories:
+    <em>Territory for … is incomplete…</em> style errors from the service.
+    Map terrain itself is ops-built; the plugin only stores cuboids and spawns.
+  </p>
+
+  <h2>Gladiators arena</h2>
+  <div class="cmd-block">
+    <div class="syntax-label">Syntax</div>
+    <code>/larp gladiators arena define &lt;arena|seats|barriers&gt; &lt;pos1|pos2&gt;</code><br />
+    <code>/larp gladiators spawn &lt;team&gt; &lt;1|2|3&gt;</code><br />
+    <code>/larp gladiators spawn duel &lt;a|b&gt;</code><br />
+    <code>/larp gladiators spawn seats</code><br />
+    <code>/larp gladiators barriers &lt;fill|clear|status&gt;</code><br />
+    <code>/larp gladiators kit &lt;save|clear|list&gt; [team|1..5]</code>
+  </div>
+  <ol class="steps">
+    <li>Define <code>arena</code>, <code>seats</code>, and <code>barriers</code> cuboids (pos1/pos2 each).</li>
+    <li>Set three team spawn pads per team and duel pads A/B; set spectator <code>spawn seats</code>.</li>
+    <li>Hold the intended mini-kit inventory → <code>/larp gladiators kit save team</code>.</li>
+    <li>Hold each duel kit → <code>/larp gladiators kit save 1</code> … <code>save 5</code>.</li>
+    <li>Optional: <code>barriers fill</code> before spectators arrive (max 16384 blocks).</li>
+  </ol>
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      Open refuses incomplete setup, e.g.
+      <em>Define the arena region first (/larp gladiators arena define arena …).</em> /
+      <em>Set the seats spawn first (/larp gladiators spawn seats).</em> /
+      <em>Save the team mini-kit first (/larp gladiators kit save team).</em>
+    </p>
+  </div>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <ul class="checklist">
+      <li>Console define fails; in-game define at two corners succeeds; status/reload confirm</li>
+      <li>Capture start fails without region; succeeds after define</li>
+      <li>Ace Hunt prep fails until all nominated teams have complete territories and hunt graph</li>
+      <li>Gladiators open fails until arena, seats spawn, kits, and pads exist</li>
+    </ul>
+  </div>
+</section>

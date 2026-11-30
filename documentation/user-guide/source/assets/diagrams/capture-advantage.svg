@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 210" role="img" aria-label="Capture advantage">
+  <defs>
+    <style>
+      .t { font-family: DejaVu Sans, sans-serif; font-size: 12px; fill: #1a222c; text-anchor: middle; }
+      .s { font-family: DejaVu Sans, sans-serif; font-size: 10px; fill: #5a6570; text-anchor: middle; }
+      .bar { fill: #2a9d9f; }
+      .bar2 { fill: #c45c4a; }
+      .bar3 { fill: #d4a017; }
+    </style>
+  </defs>
+  <text x="350" y="24" class="t" style="font-size:13px;font-weight:700">Capture advantage = leading team count  second place</text>
+  <rect x="80" y="55" width="40" height="90" class="bar"/><rect x="130" y="75" width="40" height="70" class="bar"/><rect x="180" y="95" width="40" height="50" class="bar"/>
+  <text x="150" y="165" class="s">Blue 3 on point</text>
+  <rect x="320" y="95" width="40" height="50" class="bar2"/><rect x="370" y="115" width="40" height="30" class="bar2"/>
+  <text x="365" y="165" class="s">Red 2 on point</text>
+  <rect x="500" y="125" width="40" height="20" class="bar3"/>
+  <text x="520" y="165" class="s">Yellow 1</text>
+  <text x="350" y="195" class="s">Advantage 32 = 1 ’ slowest fill (default 600s). Higher advantage fills faster. Ties freeze progress.</text>
+</svg>

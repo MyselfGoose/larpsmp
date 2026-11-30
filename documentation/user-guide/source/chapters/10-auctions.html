@@ -1,0 +1,168 @@
+<section class="chapter" id="ch-auctions">
+  <h1>Auctions</h1>
+  <p class="lead">
+    Mystery shulker auctions are host-run lots. Team representatives bid with
+    <code>/bid</code>; winners settle only with <code>/auction pay</code> — never ordinary
+    <code>/pay</code>. Item delivery is manual in v1.
+  </p>
+
+  <dl class="feature-meta">
+    <div>
+      <dt>Who bids</dt>
+      <dd>Registered representatives (one per team, locked after first lot)</dd>
+    </div>
+    <div>
+      <dt>Settle win</dt>
+      <dd><code>/auction pay</code> only</dd>
+    </div>
+    <div>
+      <dt>Default payee</dt>
+      <dd><code>auctionhost</code> (configurable)</dd>
+    </div>
+    <div>
+      <dt>Delivery</dt>
+      <dd>Manual · host marks <code>/larp auction delivered</code></dd>
+    </div>
+  </dl>
+
+  <h2>Lifecycle (player / rep view)</h2>
+  <figure class="figure">
+    <img src="assets/diagrams/auction-lifecycle.svg" alt="Auction lot lifecycle diagram" />
+    <figcaption>
+      Session → reps → open lot → bids → countdown lock → close → <code>/auction pay</code> →
+      manual delivery → delivered.
+    </figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li>Host starts a session and registers fixed representatives.</li>
+    <li>Host opens a lot with a theme hint and starting bid.</li>
+    <li>Representatives raise with <code>/bid &lt;amount&gt;</code> (whole dollars, must afford it).</li>
+    <li>Host runs countdown — <strong>new bids lock</strong>.</li>
+    <li>Host closes the lot. Winner owes the high bid to the auction payee.</li>
+    <li>Winner runs <code>/auction pay</code>. Host hands over the shulker manually, then marks delivered.</li>
+  </ol>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      Peer <code>/pay</code> never settles an auction win. If you try, the plugin warns you and the
+      lot stays awaiting payment. Always use <code>/auction pay</code>.
+    </p>
+  </div>
+
+  <h2>Player / representative commands</h2>
+
+  <div class="cmd-entry">
+    <h3>/bid &lt;amount&gt;</h3>
+    <p class="meta-row">Registered reps only · whole dollars</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/bid &lt;amount&gt;</code>
+    </div>
+    <ul>
+      <li>Must beat the current high bid (or meet/beat the starting bid if none).</li>
+      <li>Must be affordable from the bidder’s personal wallet (no escrow while bidding).</li>
+      <li>Rejected during countdown lock and when you are not a registered rep.</li>
+    </ul>
+  </div>
+
+  <div class="cmd-entry">
+    <h3>/auction pay</h3>
+    <p class="meta-row">Winner settles exact owed amount to the configured payee</p>
+    <div class="cmd-block">
+      <div class="syntax-label">Syntax</div>
+      <code>/auction pay</code>
+    </div>
+    <p>
+      Transfers the exact winning amount to the current payee (default username
+      <code>auctionhost</code>). That money leaves competing team wealth when the payee is not on a
+      competing roster.
+    </p>
+  </div>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Teammates may <code>/pay</code> the representative to fund the wallet — including mid-bid in
+      v1. The bid itself still comes from the rep’s personal balance.
+    </p>
+  </div>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      After a successful <code>/auction pay</code>, the winner’s wallet drops by the owed amount, the
+      payee’s wallet rises by the same amount, the lot is marked paid, and the host can deliver the
+      item then run delivered. Chat standings use the aqua/gold auction style (lot theme, bids, sold).
+    </p>
+  </div>
+
+  <h2>Countdown lock</h2>
+  <p>
+    When the host runs <code>/larp auction countdown</code>, the plugin locks new bids (“Final
+    countdown — no new bids.”). Existing high bid stands until close. Closing without countdown is
+    also possible; countdown is the explicit lock step hosts use for drama and fairness.
+  </p>
+
+  <h2>Forfeit</h2>
+  <p>
+    If the winner cannot pay, the host runs <code>/larp auction forfeit</code>. The lot offers to the
+    <strong>previous bidder</strong> when available. Representatives stay fixed for the session after
+    the first lot opens — captains cannot swap mid-auction.
+  </p>
+
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>
+      Red’s rep bids $60 and wins “Something Explosive.” They must run <code>/auction pay</code> for
+      $60 to <code>auctionhost</code>. Paying <code>/pay auctionhost 60</code> moves money but does
+      <strong>not</strong> clear the lot. If they cannot fund the wallet, the host forfeits and Blue’s
+      earlier $55 bid may become the new obligation.
+    </p>
+  </div>
+
+  <h2>Manual delivery</h2>
+  <p>
+    Closing and paying do not spawn the shulker. An admin gives the item by hand, then
+    <code>/larp auction delivered</code> clears the lot from status so the next open is unambiguous.
+    A paid but undelivered lot remains listed until delivered.
+  </p>
+
+  <h2>Edge cases</h2>
+  <ul>
+    <li>Bid above wallet → rejected.</li>
+    <li>Bid during countdown → rejected.</li>
+    <li>Non-rep <code>/bid</code> → rejected.</li>
+    <li><code>/pay</code> to settle → warned; lot unchanged.</li>
+    <li>Unsold close (no bids) → no payment step.</li>
+    <li>Rep list locked after first lot opens.</li>
+  </ul>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <p>
+      As a rep: open lot → bid ladder → countdown rejects further bids → close → confirm
+      <code>/pay</code> does not settle → <code>/auction pay</code> does → host delivers → delivered.
+      Also test forfeit to previous bidder and insufficient funds on pay.
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      “I paid but status still awaiting”: you likely used <code>/pay</code>. Run
+      <code>/auction pay</code>. Cannot bid: confirm you are the registered rep and countdown is not
+      active. Wrong payee: hosts change it with <code>/larp auction payee</code> before settlement.
+    </p>
+  </div>
+
+  <div class="callout permission">
+    <div class="label">Permission</div>
+    <p>
+      Session control, reps, countdown, close, forfeit, delivered, and payee are host
+      <code>/larp auction</code> commands (plugin admin / console). Players only use
+      <code>/bid</code> and <code>/auction pay</code>.
+    </p>
+  </div>
+</section>

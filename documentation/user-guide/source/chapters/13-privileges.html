@@ -1,0 +1,221 @@
+<section class="chapter" id="ch-privileges">
+  <h1>Privileges and the host toolkit</h1>
+  <p class="lead">
+    LarpSMP privileges live in Postgres as account rows — not as Bukkit permission nodes.
+    Grant the first plugin admin and server operator from the server console, then use in-game
+    <code>/larp</code> tools (including the Nether Star teams UI) for day-to-day hosting.
+  </p>
+
+  <dl class="feature-meta">
+    <dt>Who needs this</dt>
+    <dd>Hosts, testers, anyone granting admin on a fresh database</dd>
+    <dt>Where</dt>
+    <dd>Server console, then in-game as a privileged account</dd>
+    <dt>Persistence</dt>
+    <dd><code>account_admins</code> and <code>account_server_operators</code> tables</dd>
+    <dt>Related</dt>
+    <dd><a href="#ch-roster">Running the roster</a>, <a href="#ch-larp-cmds"><code>/larp</code> reference</a></dd>
+  </dl>
+
+  <h2>How privileges work</h2>
+  <p>
+    MoneyEvent authorizes <code>/larp</code> actions through
+    <code>AccountPermissionAuthorizer</code>. A sender is allowed when they are:
+  </p>
+  <ul>
+    <li>the <strong>server console</strong>, or</li>
+    <li>a logged-in player whose LarpSMP account is a <strong>plugin admin</strong>, or</li>
+    <li>a logged-in player whose LarpSMP account is a <strong>server operator</strong>.</li>
+  </ul>
+  <p>
+    Server-operator management (<code>/larp serverop</code>, <code>serverdeop</code>,
+    <code>serverops</code>) is narrower: only console or an existing server operator may run those.
+    Plugin admins cannot promote server operators.
+  </p>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      These are <strong>not</strong> <code>plugin.yml</code> permission nodes and not LuckPerms
+      groups. Editing Bukkit <code>ops.json</code> by hand does not create a LarpSMP plugin admin.
+      Server operator status in Postgres is what the plugin syncs to Paper’s <code>setOp</code> flag
+      for online players.
+    </p>
+  </div>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      Server operator implies plugin admin for authorization checks
+      (<code>hasPluginPrivilege</code> accepts either). Console counts as <strong>both</strong>
+      plugin admin and server operator for every gate.
+    </p>
+  </div>
+
+  <figure class="figure">
+    <img src="assets/diagrams/privilege-ladder.svg" alt="Privilege ladder from player to console" />
+    <figcaption>Privilege ladder — console sits above server operator and plugin admin.</figcaption>
+  </figure>
+
+  <h2>Plugin admin vs server operator</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Capability</th>
+        <th>Plugin admin</th>
+        <th>Server operator</th>
+        <th>Console</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>/larp money</code>, kill money, killreward, visibility</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Teams UI, team/captain/tier/role, spawn, capture, auction, Ace Hunt, Gladiators</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td><code>/larp op</code> / <code>deop</code> / <code>ops</code></td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td><code>/larp serverop</code> / <code>serverdeop</code> / <code>serverops</code></td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Paper Bukkit op flag synced from DB</td>
+        <td>No (plugin admin alone)</td>
+        <td>Yes</td>
+        <td>N/A</td>
+      </tr>
+      <tr>
+        <td>Open Teams Admin UI (<code>/larp teams</code>)</td>
+        <td>In-game only</td>
+        <td>In-game only</td>
+        <td>No — use <code>/larp team list</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout permission">
+    <div class="label">Permission</div>
+    <p>
+      Unauthorized admin commands reply:
+      <em>You are not authorized to perform that action.</em>
+      Server-operator management replies:
+      <em>You are not authorized to manage server operators.</em>
+    </p>
+  </div>
+
+  <h2>First admin from console</h2>
+  <p>
+    On a fresh database there are no plugin admins. Create a LarpSMP account in game (sign up /
+    verify), then promote it from the Paper console — not from a player chat line.
+  </p>
+  <ol class="steps">
+    <li>
+      Confirm the account exists (the player has signed up and can log in). Usernames are LarpSMP
+      account names, not necessarily the Minecraft launcher name.
+    </li>
+    <li>
+      In the server console, grant plugin admin:
+      <div class="cmd-block">
+        <div class="syntax-label">Console</div>
+        <code>/larp op Nova</code>
+      </div>
+      Success: <em>Granted plugin admin to account 'Nova'.</em>
+    </li>
+    <li>
+      Optionally grant server operator (also console or an existing server op):
+      <div class="cmd-block">
+        <div class="syntax-label">Console</div>
+        <code>/larp serverop Nova</code>
+      </div>
+      Success: <em>Granted server operator to account 'Nova'.</em>
+      Paper’s op flag is synced for that player when online.
+    </li>
+    <li>
+      Verify lists:
+      <div class="cmd-block">
+        <div class="syntax-label">Console or privileged player</div>
+        <code>/larp ops</code><br />
+        <code>/larp serverops</code>
+      </div>
+    </li>
+  </ol>
+
+  <div class="callout expected">
+    <div class="label">Expected result</div>
+    <p>
+      After <code>/larp op Nova</code>, Nova can run <code>/larp money give …</code> and open
+      <code>/larp teams</code>. After <code>/larp serverop Nova</code>, Nova can also run
+      <code>/larp serverop Bramble</code>. Empty lists print:
+      <em>No plugin admins yet. From console: /larp op &lt;larpsmp-username&gt;</em>
+      (or the serverops equivalent).
+    </p>
+  </div>
+
+  <div class="callout example">
+    <div class="label">Example</div>
+    <p>
+      Tester Bramble signs up. From console: <code>/larp op Bramble</code> then
+      <code>/larp serverop Bramble</code>. Bramble rejoins (or stays online) and receives the Teams
+      Admin Nether Star in the hotbar when eligible.
+    </p>
+  </div>
+
+  <h2>Teams Admin UI and Nether Star</h2>
+  <p>
+    Privileged players get a PDC-tagged <strong>Nether Star</strong> named “Teams Admin”
+    (preferred hotbar slot 8). Lore: “Right-click to manage teams” / “Ops only”. Right-click opens
+    the same hub as:
+  </p>
+  <div class="cmd-block">
+    <div class="syntax-label">In-game</div>
+    <code>/larp teams</code>
+  </div>
+  <p>
+    The UI covers create/rename/color/delete, assign/unset, captain, and tiers. Chat equivalents are
+    documented in <a href="#ch-roster">Running the roster</a>. Console cannot open the UI:
+    <em>Console cannot open the Teams Admin UI. Use /larp team list.</em>
+  </p>
+
+  <div class="callout tip">
+    <div class="label">Tip</div>
+    <p>
+      Prefer the Nether Star or <code>/larp teams</code> while standing in the world; use chat
+      <code>/larp team …</code> from console or when scripting a roster quickly.
+    </p>
+  </div>
+
+  <div class="callout troubleshooting">
+    <div class="label">Troubleshooting</div>
+    <p>
+      <em>No LarpSMP account named '…'.</em> — the username must match the signed-up account, not a
+      display nick. <em>Account '…' is already a plugin admin.</em> — idempotent grant. If the
+      Nether Star is missing, confirm plugin admin/server op rows and that the player is logged in
+      with that account.
+    </p>
+  </div>
+
+  <div class="callout testing">
+    <div class="label">Testing</div>
+    <ul class="checklist">
+      <li>Fresh DB: in-game <code>/larp op</code> as a normal player fails; console succeeds</li>
+      <li>Plugin admin can <code>/larp op</code> another account but cannot <code>/larp serverop</code></li>
+      <li>Server operator can manage both ops lists; Paper op flag matches DB after grant/revoke</li>
+      <li>Console can open neither Teams UI — <code>/larp team list</code> works</li>
+      <li>Nether Star right-click opens Teams Admin for a privileged online player</li>
+    </ul>
+  </div>
+</section>

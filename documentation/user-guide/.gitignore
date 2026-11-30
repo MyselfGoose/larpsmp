@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+source/handbook.html
+inspect/
+*.pdf.bak
+*.png
+!source/assets/**/*.svg

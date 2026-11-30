@@ -1,0 +1,105 @@
+<section class="cover" id="cover">
+  <div class="cover-accent" aria-hidden="true"></div>
+  <div class="cover-accent-2" aria-hidden="true"></div>
+  <div class="cover-inner">
+    <p class="cover-kicker">LarpSMP · MoneyEvent</p>
+    <span class="cover-badge">Testing handbook</span>
+    <h1>LarpSMP Testing Handbook</h1>
+    <p class="subtitle">User Manual &amp; Testing Team Companion for MoneyEvent</p>
+    <p>
+      A single book for competitors, hosts, and testers: how the five-day competition works,
+      how to join and play on a Paper server, how to run events, and how to verify MoneyEvent
+      against the live plugin — not against outdated notes.
+    </p>
+    <dl class="cover-meta">
+      <div>
+        <dt>Plugin</dt>
+        <dd>MoneyEvent 0.1.0</dd>
+      </div>
+      <div>
+        <dt>Minecraft / Paper</dt>
+        <dd>1.21.11</dd>
+      </div>
+      <div>
+        <dt>Audience</dt>
+        <dd>Testing team &amp; players</dd>
+      </div>
+      <div>
+        <dt>Date</dt>
+        <dd>30 November 2026</dd>
+      </div>
+      <div>
+        <dt>Document version</dt>
+        <dd>1.0</dd>
+      </div>
+      <div>
+        <dt>Format</dt>
+        <dd>PDF from HTML chapters</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section class="chapter" id="ch-doc-control">
+  <h1>Document control</h1>
+  <p class="lead">
+    Use this page to confirm you are reading the handbook that matches the plugin build under test.
+  </p>
+
+  <div class="doc-control">
+    <h2>Release identity</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Product / event name</td>
+          <td>LarpSMP</td>
+        </tr>
+        <tr>
+          <td>Plugin artifact</td>
+          <td>MoneyEvent <strong>0.1.0</strong></td>
+        </tr>
+        <tr>
+          <td>Game client</td>
+          <td>Minecraft Java <strong>1.21.11</strong></td>
+        </tr>
+        <tr>
+          <td>Server</td>
+          <td>Paper 1.21.11 (local stack via <code>./scripts/dev-server.sh</code>)</td>
+        </tr>
+        <tr>
+          <td>Handbook version</td>
+          <td>1.0 — 30 November 2026</td>
+        </tr>
+        <tr>
+          <td>Primary audience</td>
+          <td>Testing team, competitors, hosts / plugin admins</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout important">
+    <div class="label">Important</div>
+    <p>
+      Where this handbook and older pages under <code>documentation/</code> disagree, <strong>follow the
+      running MoneyEvent code</strong>. Known gaps (for example death money marked “not implemented”
+      in economy notes while the plugin already pays kills, shortfall, and rescue) are called out
+      in Chapter&nbsp;3 and again in the appendix.
+    </p>
+  </div>
+
+  <div class="callout note">
+    <div class="label">Note</div>
+    <p>
+      This is not a website manual. Testers join a Paper server, complete a pre-join account dialog,
+      then use chat commands, the sidebar, boss bars, and Paper dialogs. There is no separate web UI
+      for play or administration.
+    </p>
+  </div>
+</section>

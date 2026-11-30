@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="Account join flow">
+  <defs>
+    <style>
+      .box { fill: #fffdf9; stroke: #2a9d9f; stroke-width: 1.5; }
+      .box2 { fill: #f3e6b8; stroke: #c9a227; stroke-width: 1.5; }
+      .ok { fill: #eaf5ef; stroke: #2f6b4f; stroke-width: 1.5; }
+      .t { font-family: DejaVu Sans, sans-serif; font-size: 12px; fill: #1a222c; text-anchor: middle; }
+      .s { font-family: DejaVu Sans, sans-serif; font-size: 10px; fill: #5a6570; text-anchor: middle; }
+      .arr { stroke: #5a6570; stroke-width: 1.5; fill: none; marker-end: url(#m); }
+    </style>
+    <marker id="m" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#5a6570"/>
+    </marker>
+  </defs>
+  <rect x="10" y="70" width="110" height="56" rx="8" class="box"/>
+  <text x="65" y="94" class="t">Connect</text>
+  <text x="65" y="110" class="s">localhost:25565</text>
+  <path d="M120 98 H150" class="arr"/>
+  <rect x="150" y="70" width="110" height="56" rx="8" class="box"/>
+  <text x="205" y="94" class="t">Login dialog</text>
+  <text x="205" y="110" class="s">or Sign up</text>
+  <path d="M260 98 H290" class="arr"/>
+  <rect x="290" y="70" width="120" height="56" rx="8" class="box2"/>
+  <text x="350" y="94" class="t">Verify email</text>
+  <text x="350" y="110" class="s">6-digit code</text>
+  <path d="M410 98 H440" class="arr"/>
+  <rect x="440" y="70" width="120" height="56" rx="8" class="ok"/>
+  <text x="500" y="94" class="t">Join world</text>
+  <text x="500" y="110" class="s">wallet $0</text>
+  <path d="M560 98 H590" class="arr"/>
+  <rect x="590" y="70" width="120" height="56" rx="8" class="ok"/>
+  <text x="650" y="94" class="t">On team</text>
+  <text x="650" y="110" class="s">$200 once</text>
+  <text x="360" y="30" class="t" style="font-size:14px;font-weight:700">First session: connect ’ authenticate ’ play</text>
+  <text x="360" y="190" class="s">Unauthenticated players stay in the configuration-phase dialog and cannot enter the world.</text>
+</svg>

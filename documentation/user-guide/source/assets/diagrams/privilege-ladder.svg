@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" role="img" aria-label="Privilege ladder">
+  <defs>
+    <style>
+      .r { stroke-width: 1.4; }
+      .t { font-family: DejaVu Sans, sans-serif; font-size: 12px; fill: #1a222c; font-weight: 700; }
+      .s { font-family: DejaVu Sans, sans-serif; font-size: 10px; fill: #5a6570; }
+    </style>
+  </defs>
+  <text x="20" y="24" class="t" style="font-size:14px">Who can do what</text>
+  <rect x="20" y="45" width="660" height="36" rx="6" fill="#eaf5ef" stroke="#2f6b4f" class="r"/>
+  <text x="35" y="68" class="t">Console</text>
+  <text x="160" y="68" class="s">Counts as plugin admin + server operator for every /larp gate</text>
+  <rect x="20" y="90" width="560" height="36" rx="6" fill="#f3e6b8" stroke="#c9a227" class="r"/>
+  <text x="35" y="113" class="t">Server operator</text>
+  <text x="180" y="113" class="s">All plugin admin powers + /larp serverop|serverdeop|serverops + Bukkit op sync</text>
+  <rect x="20" y="135" width="460" height="36" rx="6" fill="#d7efef" stroke="#2a9d9f" class="r"/>
+  <text x="35" y="158" class="t">Plugin admin</text>
+  <text x="160" y="158" class="s">/larp money, teams, events, op/deop  not serverop management</text>
+  <rect x="20" y="180" width="340" height="36" rx="6" fill="#fffdf9" stroke="#5a6570" class="r"/>
+  <text x="35" y="203" class="t">Player</text>
+  <text x="120" y="203" class="s">/balance /pay /top /team /bid /auction pay /gladiator /help</text>
+</svg>
