@@ -50,6 +50,7 @@ VIEWS=(
   public_gladiator_results
   public_auction_lots
   public_recent_activity
+  public_finale_live
 )
 
 run_sql() {

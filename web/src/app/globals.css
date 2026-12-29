@@ -571,3 +571,139 @@ button:focus-visible {
 .cell-strong {
   font-weight: 700;
 }
+
+/* ---- WEB-H: live finale dashboard ---- */
+.live-badge {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--team-red);
+  vertical-align: middle;
+  animation: finalePulse 1.6s ease-in-out infinite;
+}
+@keyframes finalePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.finale-live,
+.finale-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.finale-idle h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+}
+.finale-phase {
+  background:
+    radial-gradient(600px 180px at 20% -40px, rgba(109, 139, 255, 0.18), transparent 70%),
+    var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+}
+.finale-phase .eyebrow {
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 700;
+}
+.finale-phase h2 {
+  margin: 6px 0 0;
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.05;
+}
+.finale-paused {
+  font-size: 0.5em;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  vertical-align: middle;
+}
+.finale-countdown {
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 800;
+  color: var(--gold);
+  line-height: 1;
+}
+.finale-countdown.small {
+  font-size: 1em;
+  display: inline;
+  color: var(--gold);
+}
+.finale-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+.finale-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.finale-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.finale-bar {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.finale-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s ease;
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.15) inset;
+}
+.finale-bar-label {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.finale-dots {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.finale-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+}
+.finale-dot.done {
+  background: radial-gradient(circle at 35% 30%, #fff6d6, var(--gold) 60%, var(--gold-dim));
+  border-color: var(--gold-dim);
+  box-shadow: 0 0 12px rgba(255, 207, 92, 0.4);
+}
+.finale-carrier {
+  font-size: 15px;
+}
+.finale-spectators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.finale-spectator {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}

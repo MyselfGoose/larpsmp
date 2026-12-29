@@ -9,7 +9,7 @@ Paper 1.21.11 plugin `com.larpsmp.moneyevent` (Java 21 via Gradle toolchain, Pos
 - System Java is 17; Gradle auto-provisions JDK 21 into `~/.gradle/jdks`. Don't change JAVA_HOME or install JDKs without asking.
 
 ## Architecture map (`src/main/java/com/larpsmp/moneyevent/`)
-auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladiator, finale, display, notification, email, config, command, db. Postgres schema via ordered SQL in `src/main/resources/db/migrations/` (currently V001-V024).
+auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladiator, finale, display, notification, email, config, command, db. Postgres schema via ordered SQL in `src/main/resources/db/migrations/` (currently V001-V025).
 
 ## Project safety rules
 - Bukkit/Paper threading: world/entity/inventory/player state only on the main thread. JDBC and HTTP (Resend) off the main thread (existing `ExecutorService`/`CompletableFuture` pattern), then hop back with `runTask`. Never block the main thread on a DB call. Check `isPrimaryThread()` assumptions when touching shared state.

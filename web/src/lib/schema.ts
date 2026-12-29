@@ -146,6 +146,29 @@ export const auctionLotSchema = z.object({
 });
 export type AuctionLot = z.infer<typeof auctionLotSchema>;
 
+// WEB-H public finale live view. Enums are kept as plain strings so an unknown phase/egg-state
+// from a newer plugin tolerates rather than crashes the page (WEB-H §D).
+export const finaleLiveSchema = z.object({
+  session_id: uuid,
+  phase: z.string(),
+  stage: z.coerce.number().int(),
+  paused: z.boolean(),
+  started_at: timestampNullable,
+  intermission_deadline: timestampNullable,
+  capture_point: z.coerce.number().int().nullable(),
+  capture_team_slug: z.string().nullable(),
+  capture_team_name: z.string().nullable(),
+  capture_team_color: z.string().nullable(),
+  capture_percent: z.coerce.number().int().nullable(),
+  egg_index: z.coerce.number().int().nullable(),
+  egg_state: z.string().nullable(),
+  egg_delivered_count: z.coerce.number().int(),
+  egg_carrier_username: z.string().nullable(),
+  egg_carry_deadline: timestampNullable,
+  spectator_usernames: z.array(z.string()),
+});
+export type FinaleLive = z.infer<typeof finaleLiveSchema>;
+
 /** Parse a batch of rows; throws a boundary error (logged server-side, never shown raw). */
 export function parseRows<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {
   return rows.map((row, index) => {

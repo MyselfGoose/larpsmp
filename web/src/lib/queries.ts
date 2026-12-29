@@ -5,6 +5,8 @@ import {
   aceHuntResultSchema,
   auctionLotSchema,
   captureHistorySchema,
+  finaleLiveSchema,
+  type FinaleLive,
   gladiatorResultSchema,
   killStandingSchema,
   parseRows,
@@ -212,6 +214,21 @@ export async function getAuctionLots(limit = 500): Promise<AuctionLot[]> {
     [limit],
   );
   return parseRows(auctionLotSchema, rows);
+}
+
+/** The single active finale row, or null when no finale is running. */
+export async function getFinaleLive(): Promise<FinaleLive | null> {
+  const rows = await query(
+    `SELECT session_id, phase, stage, paused, started_at, intermission_deadline,
+            capture_point, capture_team_slug, capture_team_name, capture_team_color,
+            capture_percent, egg_index, egg_state, egg_delivered_count,
+            egg_carrier_username, egg_carry_deadline, spectator_usernames
+       FROM public_finale_live`,
+  );
+  if (rows.length === 0) {
+    return null;
+  }
+  return parseRows(finaleLiveSchema, [rows[0]])[0] ?? null;
 }
 
 export interface ActivityPage {

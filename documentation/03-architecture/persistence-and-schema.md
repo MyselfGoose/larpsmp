@@ -1,6 +1,6 @@
 # Persistence and schema
 
-**Status:** Migrations **V001–V024 Implemented** on `main`.
+**Status:** Migrations **V001–V025 Implemented** on `main`.
 
 Migrations live under `src/main/resources/db/migrations/` and run via `MigrationRunner` on plugin enable when auth/DB is available.
 
@@ -32,6 +32,7 @@ Migrations live under `src/main/resources/db/migrations/` and run via `Migration
 | 022 | `V022__finale_kits.sql` | Finale per-life kit (`finale_kits`) + `finale_participants.current_life_id` (FN-B) |
 | 023 | `V023__finale_capture.sql` | Finale capture-stage state columns on `finale_sessions` (FN-C) |
 | 024 | `V024__finale_eggs.sql` | Finale egg-escape state columns on `finale_sessions` (FN-D) |
+| 025 | `V025__finale_public_view.sql` | `public_finale_live` read-model view for the website (WEB-H) |
 
 Also: `schema_migrations` tracks applied versions.
 
