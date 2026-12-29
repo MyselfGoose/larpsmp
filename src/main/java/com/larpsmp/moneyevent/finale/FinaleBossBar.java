@@ -81,6 +81,14 @@ public final class FinaleBossBar {
         service.captureStatus().ifPresent(status ->
                 body.append(" — Point ").append(status.pointNumber())
                         .append(' ').append(status.percent()).append('%'));
+        service.eggStatus().ifPresent(status -> {
+            body.append(" — Egg ").append(Math.max(status.eggIndex(), status.deliveredCount()))
+                    .append('/').append(5).append(" (").append(status.deliveredCount()).append(" done)");
+            if (status.carried() && status.carrierName() != null) {
+                body.append(" — ").append(status.carrierName())
+                        .append(' ').append(formatSeconds(status.secondsLeft()));
+            }
+        });
         return Component.text(body.toString(), NamedTextColor.GOLD);
     }
 
@@ -91,6 +99,12 @@ public final class FinaleBossBar {
                 return Math.max(0.0f, Math.min(1.0f, status.get().percent() / 100.0f));
             }
             return 0.0f;
+        }
+        if (session.phase() == FinalePhase.EGG_ESCAPE) {
+            return service.eggStatus()
+                    .filter(FinaleService.EggStatus::carried)
+                    .map(FinaleService.EggStatus::timerFraction)
+                    .orElse(1.0f);
         }
         if (!session.phase().isIntermission()) {
             return 1.0f;

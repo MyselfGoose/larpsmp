@@ -31,8 +31,10 @@ public final class JdbcFinaleRepository {
                     session_id, phase, stage, paused, intermission_deadline,
                     intermission_remaining_millis, created_at, updated_at, ended_at,
                     capture_point_index, capture_owner, capture_progress_millis,
-                    capture_thresholds, capture_pending
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    capture_thresholds, capture_pending,
+                    egg_index, egg_state, egg_carrier, egg_carry_deadline,
+                    egg_delivered_count, egg_reward_pending
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (session_id) DO UPDATE SET
                     phase = EXCLUDED.phase,
                     stage = EXCLUDED.stage,
@@ -45,7 +47,13 @@ public final class JdbcFinaleRepository {
                     capture_owner = EXCLUDED.capture_owner,
                     capture_progress_millis = EXCLUDED.capture_progress_millis,
                     capture_thresholds = EXCLUDED.capture_thresholds,
-                    capture_pending = EXCLUDED.capture_pending
+                    capture_pending = EXCLUDED.capture_pending,
+                    egg_index = EXCLUDED.egg_index,
+                    egg_state = EXCLUDED.egg_state,
+                    egg_carrier = EXCLUDED.egg_carrier,
+                    egg_carry_deadline = EXCLUDED.egg_carry_deadline,
+                    egg_delivered_count = EXCLUDED.egg_delivered_count,
+                    egg_reward_pending = EXCLUDED.egg_reward_pending
                 """;
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -79,6 +87,20 @@ public final class JdbcFinaleRepository {
             statement.setLong(12, session.captureProgressMillis());
             statement.setString(13, session.captureThresholds());
             statement.setBoolean(14, session.capturePending());
+            statement.setInt(15, session.eggIndex());
+            statement.setString(16, session.eggState().name());
+            if (session.eggCarrier() == null) {
+                statement.setNull(17, Types.OTHER);
+            } else {
+                statement.setObject(17, session.eggCarrier());
+            }
+            if (session.eggCarryDeadline() == null) {
+                statement.setNull(18, Types.TIMESTAMP);
+            } else {
+                statement.setTimestamp(18, Timestamp.from(session.eggCarryDeadline()));
+            }
+            statement.setInt(19, session.eggDeliveredCount());
+            statement.setBoolean(20, session.eggRewardPending());
             statement.executeUpdate();
         }
     }
@@ -253,7 +275,9 @@ public final class JdbcFinaleRepository {
                 SELECT session_id, phase, stage, paused, intermission_deadline,
                        intermission_remaining_millis, created_at, updated_at, ended_at,
                        capture_point_index, capture_owner, capture_progress_millis,
-                       capture_thresholds, capture_pending
+                       capture_thresholds, capture_pending,
+                       egg_index, egg_state, egg_carrier, egg_carry_deadline,
+                       egg_delivered_count, egg_reward_pending
                 FROM finale_sessions WHERE session_id = ?
                 """;
         try (Connection connection = dataSource.getConnection();
@@ -371,6 +395,14 @@ public final class JdbcFinaleRepository {
                 resultSet.getLong("capture_progress_millis"),
                 resultSet.getString("capture_thresholds"),
                 resultSet.getBoolean("capture_pending"));
+        Timestamp eggDeadline = resultSet.getTimestamp("egg_carry_deadline");
+        session.loadEggState(
+                resultSet.getInt("egg_index"),
+                parseEggState(resultSet.getString("egg_state")),
+                (UUID) resultSet.getObject("egg_carrier"),
+                eggDeadline == null ? null : eggDeadline.toInstant(),
+                resultSet.getInt("egg_delivered_count"),
+                resultSet.getBoolean("egg_reward_pending"));
         return session;
     }
 
@@ -379,6 +411,17 @@ public final class JdbcFinaleRepository {
             return FinaleParticipantState.valueOf(value);
         } catch (IllegalArgumentException exception) {
             return FinaleParticipantState.ACTIVE;
+        }
+    }
+
+    private static FinaleEggState parseEggState(String value) {
+        if (value == null) {
+            return FinaleEggState.NONE;
+        }
+        try {
+            return FinaleEggState.valueOf(value);
+        } catch (IllegalArgumentException exception) {
+            return FinaleEggState.NONE;
         }
     }
 }

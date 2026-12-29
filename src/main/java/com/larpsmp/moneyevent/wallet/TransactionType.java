@@ -13,5 +13,6 @@ public enum TransactionType {
     RESCUE_PAYMENT,
     AUCTION_PAYMENT,
     FINALE_KIT,
+    FINALE_EGG,
     REVERSAL
 }

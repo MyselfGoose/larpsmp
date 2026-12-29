@@ -33,6 +33,14 @@ public final class FinaleSession {
     private String captureThresholds = "";
     private boolean capturePending;
 
+    // FN-D egg escape state (one active egg at a time; index 1-5, 0 = none).
+    private int eggIndex;
+    private FinaleEggState eggState = FinaleEggState.NONE;
+    private @Nullable UUID eggCarrier;
+    private @Nullable Instant eggCarryDeadline;
+    private int eggDeliveredCount;
+    private boolean eggRewardPending;
+
     private final Map<UUID, FinaleBodySnapshot> bodySnapshots = new LinkedHashMap<>();
     private final Map<UUID, FinaleParticipantState> participants = new LinkedHashMap<>();
     /** Current life id per participant; a new id each respawn gates the once-per-life kit (FN-B). */
@@ -146,6 +154,30 @@ public final class FinaleSession {
         return capturePending;
     }
 
+    public int eggIndex() {
+        return eggIndex;
+    }
+
+    public FinaleEggState eggState() {
+        return eggState;
+    }
+
+    public @Nullable UUID eggCarrier() {
+        return eggCarrier;
+    }
+
+    public @Nullable Instant eggCarryDeadline() {
+        return eggCarryDeadline;
+    }
+
+    public int eggDeliveredCount() {
+        return eggDeliveredCount;
+    }
+
+    public boolean eggRewardPending() {
+        return eggRewardPending;
+    }
+
     public Optional<UUID> currentLife(UUID accountId) {
         return Optional.ofNullable(currentLives.get(accountId));
     }
@@ -221,6 +253,47 @@ public final class FinaleSession {
 
     void clearCapture() {
         openCapturePoint(-1);
+    }
+
+    void setEggAvailable(int index) {
+        this.eggIndex = index;
+        this.eggState = FinaleEggState.AVAILABLE;
+        this.eggCarrier = null;
+        this.eggCarryDeadline = null;
+        this.eggRewardPending = false;
+    }
+
+    void setEggCarried(UUID carrier, Instant deadline) {
+        this.eggState = FinaleEggState.CARRIED;
+        this.eggCarrier = Objects.requireNonNull(carrier, "carrier");
+        this.eggCarryDeadline = deadline;
+    }
+
+    void setEggDelivered() {
+        this.eggDeliveredCount = Math.min(FinaleRules.EGG_COUNT, this.eggDeliveredCount + 1);
+    }
+
+    void setEggRewardPending(boolean pending) {
+        this.eggRewardPending = pending;
+    }
+
+    void clearEgg() {
+        this.eggIndex = 0;
+        this.eggState = FinaleEggState.NONE;
+        this.eggCarrier = null;
+        this.eggCarryDeadline = null;
+        this.eggRewardPending = false;
+    }
+
+    void loadEggState(
+            int index, FinaleEggState state, @Nullable UUID carrier,
+            @Nullable Instant deadline, int deliveredCount, boolean rewardPending) {
+        this.eggIndex = index;
+        this.eggState = Objects.requireNonNull(state, "state");
+        this.eggCarrier = carrier;
+        this.eggCarryDeadline = deadline;
+        this.eggDeliveredCount = Math.max(0, deliveredCount);
+        this.eggRewardPending = rewardPending;
     }
 
     void loadCaptureState(

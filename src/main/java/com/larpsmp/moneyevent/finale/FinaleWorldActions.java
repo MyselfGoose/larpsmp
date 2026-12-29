@@ -61,6 +61,22 @@ public interface FinaleWorldActions {
         return worldName != null;
     }
 
+    /** Spawns (or repositions) the pickup artifact for egg {@code eggIndex} at its spawn point. */
+    default void spawnEgg(int eggIndex, FinaleSpawnPoint spawn) {
+    }
+
+    /** Removes the current egg's pickup artifact from the world. */
+    default void removeEgg(int eggIndex) {
+    }
+
+    /** Applies or clears the carrier's glow while an egg is bound to them. */
+    default void setEggGlow(UUID accountId, boolean glowing) {
+    }
+
+    /** Puts the delivered carrier into spectator mode for the rest of the finale. */
+    default void setFinaleSpectator(UUID accountId) {
+    }
+
     default void broadcast(String message) {
     }
 

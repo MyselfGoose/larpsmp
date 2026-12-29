@@ -2,6 +2,7 @@ package com.larpsmp.moneyevent.finale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -372,6 +373,192 @@ class FinaleServiceTest {
         }
     }
 
+    @Test
+    void eggEscapeSpawnsInOrderAndDeliveryPaysSpectatesAndAdvances() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+
+            FinaleSession session = fixture.service.activeSession().orElseThrow();
+            assertEquals(1, session.eggIndex());
+            assertEquals(FinaleEggState.AVAILABLE, session.eggState());
+            assertTrue(fixture.world.spawnedEggs.contains(1));
+            assertFalse(fixture.world.spawnedEggs.contains(2), "egg 2 only after egg 1 is delivered");
+
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+            assertEquals(FinaleEggState.CARRIED, fixture.service.activeSession().orElseThrow().eggState());
+            assertTrue(fixture.world.glowing.contains(a));
+
+            long before = fixture.balanceOf(a);
+            fixture.service.deliverEgg(a);
+            FinaleSession after = fixture.service.activeSession().orElseThrow();
+            assertEquals(1, after.eggDeliveredCount());
+            assertEquals(2, after.eggIndex());
+            assertEquals(FinaleEggState.AVAILABLE, after.eggState());
+            assertTrue(fixture.world.spawnedEggs.contains(2));
+            assertTrue(fixture.world.spectators.contains(a));
+            assertFalse(fixture.world.glowing.contains(a));
+            assertEquals(before + 50, fixture.balanceOf(a));
+
+            // A delivered (now-spectator) player cannot pick up the next egg.
+            assertFalse(fixture.service.pickupEgg(a, 2).success());
+        }
+    }
+
+    @Test
+    void eggCarryTimeoutReturnsEggWithoutSpectating() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+
+            fixture.advanceClockSeconds(121);
+            fixture.service.tick();
+
+            FinaleSession session = fixture.service.activeSession().orElseThrow();
+            assertEquals(FinaleEggState.AVAILABLE, session.eggState());
+            assertEquals(1, session.eggIndex());
+            assertNull(session.eggCarrier());
+            assertFalse(fixture.world.spectators.contains(a));
+            assertFalse(fixture.world.glowing.contains(a));
+            assertTrue(fixture.service.isActiveFighter(a), "carrier keeps fighting after a timeout");
+        }
+    }
+
+    @Test
+    void eggCarrierDeathReturnsEggWithoutSpectating() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+
+            fixture.service.onDeath(a);
+
+            FinaleSession session = fixture.service.activeSession().orElseThrow();
+            assertEquals(FinaleEggState.AVAILABLE, session.eggState());
+            assertNull(session.eggCarrier());
+            assertFalse(fixture.world.spectators.contains(a));
+        }
+    }
+
+    @Test
+    void eggDeliveryWithZeroRewardStillCompletes() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 0);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+
+            long before = fixture.balanceOf(a);
+            fixture.service.deliverEgg(a);
+            FinaleSession after = fixture.service.activeSession().orElseThrow();
+            assertEquals(1, after.eggDeliveredCount());
+            assertEquals(2, after.eggIndex());
+            assertTrue(fixture.world.spectators.contains(a));
+            assertEquals(before, fixture.balanceOf(a)); // reward disabled
+        }
+    }
+
+    @Test
+    void fifthEggDeliveryEndsAndRestoresTheFinale() throws Exception {
+        try (Fixture fixture = open()) {
+            List<UUID> carriers = new ArrayList<>();
+            for (int i = 0; i < FinaleRules.EGG_COUNT; i++) {
+                UUID c = fixture.seedTeam("FT" + i, "FM" + i);
+                fixture.world.online.add(c);
+                carriers.add(c);
+            }
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+
+            for (int egg = 1; egg <= FinaleRules.EGG_COUNT; egg++) {
+                UUID carrier = carriers.get(egg - 1);
+                assertTrue(fixture.service.pickupEgg(carrier, egg).success(),
+                        "egg " + egg + " should be claimable");
+                fixture.service.deliverEgg(carrier);
+            }
+
+            assertTrue(fixture.service.activeSession().isEmpty(), "fifth delivery ends the finale");
+            assertTrue(fixture.world.calls.stream().anyMatch(c -> c.startsWith("restore ")),
+                    "all bodies restored on finale end");
+        }
+    }
+
+    @Test
+    void failedEggPayoutKeepsDeliveryAndRetriesWithoutDoublePay() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+
+            long before = fixture.balanceOf(a);
+            fixture.eggRewardSucceeds.set(false);
+            fixture.service.deliverEgg(a);
+            FinaleSession pending = fixture.service.activeSession().orElseThrow();
+            assertTrue(pending.eggRewardPending());
+            assertTrue(fixture.world.spectators.contains(a), "delivery commits before payout");
+            assertFalse(fixture.world.spawnedEggs.contains(2), "next egg waits for the payout");
+            assertEquals(before, fixture.balanceOf(a));
+
+            fixture.eggRewardSucceeds.set(true);
+            fixture.service.tick();
+            FinaleSession paid = fixture.service.activeSession().orElseThrow();
+            assertFalse(paid.eggRewardPending());
+            assertEquals(2, paid.eggIndex());
+            assertTrue(fixture.world.spawnedEggs.contains(2));
+            assertEquals(before + 50, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void duplicateEggSettlementIdIsIdempotent() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            UUID teamId = fixture.teamIdOf(a);
+            String ext = "finale:" + UUID.randomUUID() + ":egg:1";
+
+            long before = fixture.balanceOf(a);
+            assertTrue(fixture.money().processFinaleEggReward(ext, teamId, 50).successful());
+            long afterFirst = fixture.balanceOf(a);
+            assertEquals(before + 50, afterFirst);
+
+            assertTrue(fixture.money().processFinaleEggReward(ext, teamId, 50).successful());
+            assertEquals(afterFirst, fixture.balanceOf(a)); // no second credit
+        }
+    }
+
+    @Test
+    void kitPurchaseRefusedWhileCarryingEgg() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.saveKit(a).success());
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+
+            FinaleService.KitPurchaseOutcome outcome = fixture.service.purchaseKit(a);
+            assertFalse(outcome.success());
+            assertTrue(outcome.message().toLowerCase(java.util.Locale.ROOT).contains("egg"));
+        }
+    }
+
     // --- fixture ---
 
     private static Fixture open() throws Exception {
@@ -466,6 +653,27 @@ class FinaleServiceTest {
             }
         }
 
+        private final AtomicBoolean eggRewardSucceeds = new AtomicBoolean(true);
+
+        /** Wires egg support with the real idempotent payout, toggleable via {@code eggRewardSucceeds}. */
+        void wireEgg(int carrySeconds, long reward) {
+            service.setEggSupport(carrySeconds, reward,
+                    (externalId, teamId, amount) -> eggRewardSucceeds.get()
+                            && fixture.money().processFinaleEggReward(externalId, teamId, amount).successful());
+        }
+
+        /** Skips STAGE_ONE → INTERMISSION_ONE → STAGE_TWO → INTERMISSION_TWO → EGG_ESCAPE. */
+        void advanceToEggEscape() {
+            for (int i = 0; i < 4; i++) {
+                assertTrue(service.skipStage().success());
+            }
+            assertEquals(FinalePhase.EGG_ESCAPE, service.activeSession().orElseThrow().phase());
+        }
+
+        void advanceClockSeconds(long seconds) {
+            now.set(now.get().plusSeconds(seconds));
+        }
+
         com.larpsmp.moneyevent.wallet.MoneyService money() {
             return fixture.money();
         }
@@ -541,6 +749,9 @@ class FinaleServiceTest {
     private static final class FakeWorld implements FinaleWorldActions {
         private final Set<UUID> online = new HashSet<>();
         private final List<String> calls = new ArrayList<>();
+        private final Set<UUID> glowing = new HashSet<>();
+        private final Set<UUID> spectators = new HashSet<>();
+        private final Set<Integer> spawnedEggs = new HashSet<>();
 
         @Override
         public void teleport(UUID accountId, FinaleSpawnPoint spawn) {
@@ -612,6 +823,38 @@ class FinaleServiceTest {
         @Override
         public boolean isWorldLoaded(String worldName) {
             return true;
+        }
+
+        @Override
+        public void spawnEgg(int eggIndex, FinaleSpawnPoint spawn) {
+            calls.add("spawnEgg " + eggIndex);
+            spawnedEggs.add(eggIndex);
+        }
+
+        @Override
+        public void removeEgg(int eggIndex) {
+            calls.add("removeEgg " + eggIndex);
+            spawnedEggs.remove(eggIndex);
+        }
+
+        @Override
+        public void setEggGlow(UUID accountId, boolean glow) {
+            if (glow) {
+                glowing.add(accountId);
+            } else {
+                glowing.remove(accountId);
+            }
+        }
+
+        @Override
+        public void setFinaleSpectator(UUID accountId) {
+            spectators.add(accountId);
+            glowing.remove(accountId);
+        }
+
+        @Override
+        public String username(UUID accountId) {
+            return "P" + accountId.toString().substring(0, 4);
         }
     }
 }

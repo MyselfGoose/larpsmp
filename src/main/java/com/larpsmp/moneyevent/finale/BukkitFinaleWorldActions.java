@@ -6,16 +6,21 @@ import com.larpsmp.moneyevent.playerstate.AccountSessionManager;
 import com.larpsmp.moneyevent.playerstate.PlayerStateCodec;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -27,9 +32,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class BukkitFinaleWorldActions implements FinaleWorldActions {
 
+    /** Scoreboard tag identifying a finale egg pickup artifact; the listener reads the index tag. */
+    public static final String EGG_TAG = "larpsmp-finale-egg";
+    public static final String EGG_INDEX_TAG_PREFIX = "larpsmp-finale-egg-";
+
     private final Plugin plugin;
     private final AccountSessionManager sessions;
     private final Consumer<String> errorLogger;
+    private final Map<Integer, UUID> eggEntities = new ConcurrentHashMap<>();
 
     public BukkitFinaleWorldActions(
             Plugin plugin,
@@ -213,8 +223,84 @@ public final class BukkitFinaleWorldActions implements FinaleWorldActions {
     }
 
     @Override
+    public void spawnEgg(int eggIndex, FinaleSpawnPoint spawn) {
+        if (spawn == null || !spawn.isDefined()) {
+            errorLogger.accept("Finale egg " + eggIndex + " has no spawn point configured.");
+            return;
+        }
+        runOnMain(() -> {
+            removeEggNow(eggIndex);
+            World world = Bukkit.getWorld(spawn.world());
+            if (world == null) {
+                errorLogger.accept("Finale egg world missing: " + spawn.world());
+                return;
+            }
+            Location location = new Location(world, spawn.x(), spawn.y(), spawn.z());
+            ArmorStand stand = world.spawn(location, ArmorStand.class, created -> {
+                created.setInvulnerable(true);
+                created.setGravity(false);
+                created.setBasePlate(false);
+                created.setArms(false);
+                created.setPersistent(false);
+                created.setGlowing(true);
+                created.setCustomNameVisible(true);
+                created.customName(net.kyori.adventure.text.Component.text(
+                        "Escape Egg " + eggIndex + "/" + FinaleRules.EGG_COUNT));
+                created.getEquipment().setHelmet(new ItemStack(Material.DRAGON_EGG));
+                created.addScoreboardTag(EGG_TAG);
+                created.addScoreboardTag(EGG_INDEX_TAG_PREFIX + eggIndex);
+            });
+            eggEntities.put(eggIndex, stand.getUniqueId());
+        });
+    }
+
+    @Override
+    public void removeEgg(int eggIndex) {
+        runOnMain(() -> removeEggNow(eggIndex));
+    }
+
+    private void removeEggNow(int eggIndex) {
+        UUID tracked = eggEntities.remove(eggIndex);
+        if (tracked != null) {
+            Entity entity = Bukkit.getEntity(tracked);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        // Defensive sweep: remove any stray artifact for this index (e.g. left by a crash).
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntitiesByClass(ArmorStand.class)) {
+                if (entity.getScoreboardTags().contains(EGG_INDEX_TAG_PREFIX + eggIndex)) {
+                    entity.remove();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void setEggGlow(UUID accountId, boolean glowing) {
+        runForPlayer(accountId, player -> player.setGlowing(glowing));
+    }
+
+    @Override
+    public void setFinaleSpectator(UUID accountId) {
+        runForPlayer(accountId, player -> {
+            player.setGlowing(false);
+            player.setGameMode(GameMode.SPECTATOR);
+        });
+    }
+
+    @Override
     public void broadcast(String message) {
         Bukkit.getServer().broadcast(net.kyori.adventure.text.Component.text(message));
+    }
+
+    private void runOnMain(Runnable task) {
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
     }
 
     @Override

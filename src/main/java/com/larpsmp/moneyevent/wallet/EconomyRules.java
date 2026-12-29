@@ -27,6 +27,9 @@ public final class EconomyRules {
     public static final String SETTLEMENT_KIND_AUCTION = "AUCTION";
     public static final String SETTLEMENT_KIND_GLADIATOR = "GLADIATOR";
     public static final String SETTLEMENT_KIND_FINALE_KIT = "FINALE_KIT";
+    public static final String SETTLEMENT_KIND_FINALE_EGG = "FINALE_EGG";
+
+    public static final long FINALE_EGG_TEAM_REWARD = 50L;
 
     public static final String OUTCOME_APPLIED = "APPLIED";
     public static final String OUTCOME_NO_OP = "NO_OP";

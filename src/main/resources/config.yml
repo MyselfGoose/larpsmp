@@ -101,6 +101,9 @@ finale:
   spawn-protection-seconds: 10
   # Capture stages run this many times faster than daily captures (durations divided by this).
   capture-speed-multiplier: 3
+  # Egg escape: seconds a carrier has to reach the portal, and the per-delivery team reward (0 = none).
+  egg-carry-seconds: 120
+  egg-team-reward: 50
   # Kit contents are saved in-game from an admin's inventory with: /larp finale kit save
   competitor-spawn: {}
   capture-points: {}

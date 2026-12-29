@@ -77,6 +77,26 @@ public final class FinaleService {
         boolean pay(String externalId, UUID winningTeamId);
     }
 
+    // FN-D egg escape. Carry window / team reward are read from config at enable (like capture speed).
+    private int eggCarrySeconds = FinaleRules.DEFAULT_EGG_CARRY_SECONDS;
+    private long eggTeamReward = FinaleRules.DEFAULT_EGG_TEAM_REWARD;
+    private FinaleEggReward eggReward = (externalId, teamId, amount) -> false;
+
+    /** Idempotent egg-delivery team reward; the Bukkit impl calls {@code processFinaleEggReward}. */
+    @FunctionalInterface
+    public interface FinaleEggReward {
+        boolean pay(String externalId, UUID teamId, long amount);
+    }
+
+    /** Wires the egg carry window, team reward, and the idempotent payout (called once at enable). */
+    public void setEggSupport(int carrySeconds, long teamReward, FinaleEggReward reward) {
+        synchronized (lock) {
+            this.eggCarrySeconds = Math.max(1, carrySeconds);
+            this.eggTeamReward = Math.max(0L, teamReward);
+            this.eggReward = Objects.requireNonNull(reward, "reward");
+        }
+    }
+
     public FinaleService(
             FinaleConfig config,
             JdbcFinaleRepository repository,
@@ -214,6 +234,8 @@ public final class FinaleService {
                 if (session.phase().isCaptureStage() && session.capturePointIndex() < 0) {
                     session.openCapturePoint(0);
                     persist(session);
+                } else if (session.phase() == FinalePhase.EGG_ESCAPE) {
+                    restoreEggEscape(session);
                 }
             } catch (SQLException exception) {
                 errorLogger.accept("Failed to restore finale: " + exception.getMessage());
@@ -371,6 +393,8 @@ public final class FinaleService {
                 advancePhase(session, clock.instant());
             } else if (session.phase().isCaptureStage() && captureEngine != null) {
                 captureTickOnce(session);
+            } else if (session.phase() == FinalePhase.EGG_ESCAPE) {
+                eggTickOnce(session);
             }
         }
     }
@@ -489,7 +513,25 @@ public final class FinaleService {
                     && activeSession.isParticipant(accountId)
                     && activeSession.participantState(accountId) == FinaleParticipantState.ACTIVE) {
                 awaitingRespawn.add(accountId);
+                returnEggIfCarrier(activeSession, accountId, "the carrier died");
             }
+        }
+    }
+
+    /** Carrier disconnect returns the egg to its spawn; the player is not spectated by that alone. */
+    public void onPlayerQuit(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession != null && activeSession.phase() == FinalePhase.EGG_ESCAPE) {
+                returnEggIfCarrier(activeSession, accountId, "the carrier disconnected");
+            }
+        }
+    }
+
+    private void returnEggIfCarrier(FinaleSession session, UUID accountId, String reason) {
+        if (session.phase() == FinalePhase.EGG_ESCAPE
+                && session.eggState() == FinaleEggState.CARRIED
+                && accountId.equals(session.eggCarrier())) {
+            returnEgg(session, reason);
         }
     }
 
@@ -526,6 +568,9 @@ public final class FinaleService {
             }
             if (awaitingRespawn.contains(accountId)) {
                 return KitPurchaseOutcome.refused("Respawn before buying the kit.");
+            }
+            if (accountId.equals(session.eggCarrier())) {
+                return KitPurchaseOutcome.refused("You can't buy the kit while carrying the egg.");
             }
             Optional<UUID> life = session.currentLife(accountId);
             if (life.isEmpty()) {
@@ -666,6 +711,275 @@ public final class FinaleService {
                 + EconomyRules.CAPTURE_REWARD + ".");
     }
 
+    // --- FN-D: egg escape ---
+
+    /**
+     * A competitor explicitly interacts with the active egg. Only the first interactor this tick wins
+     * (the whole method is under {@code lock}). Returns a short outcome used for player feedback.
+     */
+    public EggPickupOutcome pickupEgg(UUID accountId, int eggIndex) {
+        synchronized (lock) {
+            if (activeSession == null || activeSession.phase() != FinalePhase.EGG_ESCAPE) {
+                return EggPickupOutcome.refused("The egg escape is not running.");
+            }
+            FinaleSession session = activeSession;
+            if (session.eggState() != FinaleEggState.AVAILABLE || session.eggIndex() != eggIndex) {
+                return EggPickupOutcome.refused("That egg is not available.");
+            }
+            if (!isActiveFighter(accountId)) {
+                return EggPickupOutcome.refused("Only active finale fighters can carry the egg.");
+            }
+            Instant now = clock.instant();
+            session.setEggCarried(accountId, now.plusSeconds(eggCarrySeconds));
+            persist(session);
+            world.setEggGlow(accountId, true);
+            world.removeEgg(eggIndex);
+            String name = nameOf(accountId);
+            world.broadcast("[LarpSMP] " + name + " picked up egg " + eggIndex + " of "
+                    + FinaleRules.EGG_COUNT + "! Get it to the portal in " + eggCarrySeconds + "s.");
+            return EggPickupOutcome.carried("You carry egg " + eggIndex + ". Reach the portal!");
+        }
+    }
+
+    /**
+     * The carrier enters the portal volume. Commits the delivery and spectator status first, then pays
+     * the carrier's team (retried on the tick if the payout storage fails), and spawns the next egg or
+     * ends the finale. A non-carrier entering the portal is ignored.
+     */
+    public void deliverEgg(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession == null || activeSession.phase() != FinalePhase.EGG_ESCAPE) {
+                return;
+            }
+            FinaleSession session = activeSession;
+            if (session.eggState() != FinaleEggState.CARRIED
+                    || !accountId.equals(session.eggCarrier())) {
+                return;
+            }
+            int eggIndex = session.eggIndex();
+            // Commit the delivery: carrier becomes a finale spectator for the rest of the session.
+            world.setEggGlow(accountId, false);
+            world.removeEgg(eggIndex);
+            world.setFinaleSpectator(accountId);
+            session.putParticipant(accountId, FinaleParticipantState.SPECTATING_FINALE);
+            try {
+                repository.upsertParticipant(
+                        session.sessionId(), accountId, FinaleParticipantState.SPECTATING_FINALE);
+            } catch (SQLException exception) {
+                errorLogger.accept("Failed to persist finale spectator " + accountId + ": "
+                        + exception.getMessage());
+            }
+            awaitingRespawn.remove(accountId);
+            session.setEggDelivered();
+            // Keep the carrier recorded until the reward settles (needed for the team lookup on retry);
+            // state NONE marks "between eggs". eggIndex stays = the delivered egg for the settlement id.
+            session.loadEggState(eggIndex, FinaleEggState.NONE, accountId,
+                    null, session.eggDeliveredCount(), true);
+            persist(session);
+            world.broadcast("[LarpSMP] " + nameOf(accountId) + " delivered egg " + eggIndex + " of "
+                    + FinaleRules.EGG_COUNT + "! They now spectate the finale.");
+            tryEggPayoutAndAdvance(session);
+        }
+    }
+
+    /** True when this account is currently carrying the active egg (cheap gate for move events). */
+    public boolean isEggCarrier(UUID accountId) {
+        synchronized (lock) {
+            return activeSession != null
+                    && activeSession.phase() == FinalePhase.EGG_ESCAPE
+                    && activeSession.eggState() == FinaleEggState.CARRIED
+                    && accountId.equals(activeSession.eggCarrier());
+        }
+    }
+
+    /** Server-authoritative portal overlap: delivers when the carrier is inside the portal volume. */
+    public void onCarrierMove(UUID accountId, String worldName, double x, double y, double z) {
+        synchronized (lock) {
+            if (!isEggCarrier(accountId)) {
+                return;
+            }
+            if (config.portal().containsLocation(worldName, x, y, z)) {
+                deliverEgg(accountId);
+            }
+        }
+    }
+
+    /** Admin forces the active egg back to its spawn without penalty. */
+    public AdminResult adminReturnEgg() {
+        synchronized (lock) {
+            if (activeSession == null || activeSession.phase() != FinalePhase.EGG_ESCAPE) {
+                return AdminResult.error("The egg escape is not running.");
+            }
+            FinaleSession session = activeSession;
+            if (session.eggState() != FinaleEggState.CARRIED) {
+                return AdminResult.error("No egg is currently carried.");
+            }
+            returnEgg(session, "an admin returned it");
+            return AdminResult.ok("Egg " + session.eggIndex() + " returned to its spawn.");
+        }
+    }
+
+    /** Admin voids the current egg with no payout and advances to the next egg (or ends). Logged. */
+    public AdminResult adminSkipEgg() {
+        synchronized (lock) {
+            if (activeSession == null || activeSession.phase() != FinalePhase.EGG_ESCAPE) {
+                return AdminResult.error("The egg escape is not running.");
+            }
+            FinaleSession session = activeSession;
+            int eggIndex = session.eggIndex();
+            if (eggIndex < 1) {
+                return AdminResult.error("No egg is active to skip.");
+            }
+            UUID carrier = session.eggCarrier();
+            if (carrier != null) {
+                world.setEggGlow(carrier, false);
+            }
+            world.removeEgg(eggIndex);
+            errorLogger.accept("Finale admin skipped egg " + eggIndex + " (no payout)"
+                    + (carrier != null ? " from carrier " + carrier : "") + ".");
+            session.setEggDelivered(); // counts as consumed so the sequence still ends after five
+            session.clearEgg();
+            persist(session);
+            world.broadcast("[LarpSMP] Egg " + eggIndex + " was voided by an admin (no reward).");
+            if (session.eggDeliveredCount() >= FinaleRules.EGG_COUNT) {
+                endAndRestore(session, clock.instant(), true);
+            } else {
+                spawnNextEgg(session, session.eggDeliveredCount() + 1);
+            }
+            return AdminResult.ok("Egg " + eggIndex + " skipped; advanced to the next egg.");
+        }
+    }
+
+    /** Egg-stage view for the boss bar, if the egg escape is running. */
+    public Optional<EggStatus> eggStatus() {
+        synchronized (lock) {
+            if (activeSession == null || activeSession.phase() != FinalePhase.EGG_ESCAPE) {
+                return Optional.empty();
+            }
+            FinaleSession session = activeSession;
+            boolean carried = session.eggState() == FinaleEggState.CARRIED;
+            String carrierName = carried && session.eggCarrier() != null
+                    ? nameOf(session.eggCarrier()) : null;
+            long secondsLeft = 0L;
+            float fraction = 0.0f;
+            if (carried && session.eggCarryDeadline() != null) {
+                long millis = session.eggCarryDeadline().toEpochMilli() - clock.instant().toEpochMilli();
+                secondsLeft = Math.max(0L, millis / 1000L);
+                fraction = Math.max(0.0f, Math.min(1.0f, (float) secondsLeft / Math.max(1, eggCarrySeconds)));
+            }
+            return Optional.of(new EggStatus(
+                    session.eggIndex(), session.eggDeliveredCount(), carried, carrierName,
+                    secondsLeft, fraction));
+        }
+    }
+
+    private void eggTickOnce(FinaleSession session) {
+        if (session.eggRewardPending()) {
+            tryEggPayoutAndAdvance(session);
+            return;
+        }
+        if (session.eggState() == FinaleEggState.CARRIED
+                && session.eggCarryDeadline() != null
+                && !clock.instant().isBefore(session.eggCarryDeadline())) {
+            returnEgg(session, "the carry timer expired");
+            return;
+        }
+        if (session.eggState() == FinaleEggState.NONE
+                && session.eggDeliveredCount() < FinaleRules.EGG_COUNT) {
+            // Defensive: no egg active and the run is unfinished (e.g. after an odd restart) → re-spawn.
+            spawnNextEgg(session, session.eggDeliveredCount() + 1);
+        }
+    }
+
+    private void returnEgg(FinaleSession session, String reason) {
+        int eggIndex = session.eggIndex();
+        UUID carrier = session.eggCarrier();
+        if (carrier != null) {
+            world.setEggGlow(carrier, false);
+        }
+        session.setEggAvailable(eggIndex);
+        persist(session);
+        world.spawnEgg(eggIndex, eggSpawn(eggIndex));
+        world.broadcast("[LarpSMP] Egg " + eggIndex + " returned to its spawn (" + reason + ").");
+    }
+
+    private void spawnNextEgg(FinaleSession session, int eggIndex) {
+        session.setEggAvailable(eggIndex);
+        persist(session);
+        world.spawnEgg(eggIndex, eggSpawn(eggIndex));
+        world.broadcast("[LarpSMP] Egg " + eggIndex + " of " + FinaleRules.EGG_COUNT
+                + " has appeared! Claim it and reach the portal.");
+    }
+
+    private void tryEggPayoutAndAdvance(FinaleSession session) {
+        int deliveredIndex = session.eggDeliveredCount();
+        UUID carrier = session.eggCarrier();
+        UUID teamId = carrier == null
+                ? null
+                : teams.teamOf(carrier).map(Team::id).orElse(null);
+        if (teamId != null) {
+            String externalId = "finale:" + session.sessionId() + ":egg:" + deliveredIndex;
+            boolean paid = eggReward.pay(externalId, teamId, eggTeamReward);
+            if (!paid) {
+                // Delivery stays committed; retry the same settlement id on the next tick.
+                persist(session);
+                return;
+            }
+            if (eggTeamReward > 0) {
+                world.broadcast("[LarpSMP] Egg " + deliveredIndex + " reward: $" + eggTeamReward
+                        + " to the carrier's team.");
+            }
+        } else {
+            errorLogger.accept("Finale egg " + deliveredIndex
+                    + " delivered by a carrier with no team; no reward paid.");
+        }
+        // Settled (or unrewardable): finish this egg and advance.
+        session.setEggRewardPending(false);
+        session.clearEgg();
+        if (deliveredIndex >= FinaleRules.EGG_COUNT) {
+            endAndRestore(session, clock.instant(), true);
+        } else {
+            spawnNextEgg(session, deliveredIndex + 1);
+        }
+    }
+
+    /** On restart: a carried egg returns to its spawn (no ghost carrier); a missing egg respawns. */
+    private void restoreEggEscape(FinaleSession session) {
+        if (session.eggRewardPending()) {
+            // A delivery committed before the crash; the next tick retries its payout.
+            return;
+        }
+        if (session.eggState() == FinaleEggState.CARRIED) {
+            UUID carrier = session.eggCarrier();
+            if (carrier != null) {
+                world.setEggGlow(carrier, false);
+            }
+            int eggIndex = session.eggIndex();
+            session.setEggAvailable(eggIndex);
+            persist(session);
+            world.spawnEgg(eggIndex, eggSpawn(eggIndex));
+            world.broadcast("[LarpSMP] Egg " + eggIndex + " returned to its spawn after a restart.");
+        } else if (session.eggState() == FinaleEggState.AVAILABLE) {
+            world.spawnEgg(session.eggIndex(), eggSpawn(session.eggIndex()));
+        } else if (session.eggDeliveredCount() < FinaleRules.EGG_COUNT) {
+            spawnNextEgg(session, session.eggDeliveredCount() + 1);
+        }
+    }
+
+    private FinaleSpawnPoint eggSpawn(int eggIndex) {
+        List<FinaleSpawnPoint> spawns = config.eggSpawns();
+        int zeroBased = eggIndex - 1;
+        if (zeroBased < 0 || zeroBased >= spawns.size()) {
+            return FinaleSpawnPoint.undefined();
+        }
+        return spawns.get(zeroBased);
+    }
+
+    private String nameOf(UUID accountId) {
+        String name = world.username(accountId);
+        return name != null ? name : accountId.toString();
+    }
+
     // --- internals ---
 
     private void advancePhase(FinaleSession session, Instant now) {
@@ -695,14 +1009,24 @@ public final class FinaleService {
             world.broadcast(config.messages().stageBegan());
             openCapturePoint(session, 0);
         } else {
-            // EGG_ESCAPE (FN-D) — no capture point active.
+            // EGG_ESCAPE (FN-D) — no capture point; the five-egg run begins.
+            session.setStage(0);
             session.clearCapture();
+            session.clearEgg();
             persist(session);
             world.broadcast(config.messages().stageBegan());
+            spawnNextEgg(session, 1);
         }
     }
 
     private boolean endAndRestore(FinaleSession session, Instant now, boolean broadcast) {
+        // Clear any live egg artifact/glow before bodies are restored.
+        if (session.eggCarrier() != null) {
+            world.setEggGlow(session.eggCarrier(), false);
+        }
+        if (session.eggIndex() > 0) {
+            world.removeEgg(session.eggIndex());
+        }
         boolean allRestored = restoreAll(session);
         session.end(now);
         persist(session);
@@ -803,6 +1127,11 @@ public final class FinaleService {
     public record CaptureStatus(int pointNumber, int percent, @Nullable UUID owningTeamId) {
     }
 
+    public record EggStatus(
+            int eggIndex, int deliveredCount, boolean carried,
+            @Nullable String carrierName, long secondsLeft, float timerFraction) {
+    }
+
     public record KitPurchaseOutcome(boolean success, String message) {
         public static KitPurchaseOutcome purchased(String message) {
             return new KitPurchaseOutcome(true, message);
@@ -810,6 +1139,16 @@ public final class FinaleService {
 
         public static KitPurchaseOutcome refused(String message) {
             return new KitPurchaseOutcome(false, message);
+        }
+    }
+
+    public record EggPickupOutcome(boolean success, String message) {
+        public static EggPickupOutcome carried(String message) {
+            return new EggPickupOutcome(true, message);
+        }
+
+        public static EggPickupOutcome refused(String message) {
+            return new EggPickupOutcome(false, message);
         }
     }
 }

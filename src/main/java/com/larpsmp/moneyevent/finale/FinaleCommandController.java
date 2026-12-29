@@ -63,6 +63,7 @@ public final class FinaleCommandController {
             case "status" -> status(source);
             case "define" -> define(source, arguments);
             case "kit" -> kit(source, arguments);
+            case "egg" -> egg(source, arguments);
             case "reload" -> reload(source);
             default -> usage(source);
         }
@@ -81,11 +82,15 @@ public final class FinaleCommandController {
         }
         if (arguments.length == 2) {
             return filterPrefix(List.of(
-                    "start", "stop", "pause", "resume", "skip-stage", "status", "define", "kit", "reload"),
+                    "start", "stop", "pause", "resume", "skip-stage", "status", "define", "kit", "egg",
+                    "reload"),
                     arguments[1]);
         }
         if (arguments[1].equalsIgnoreCase("kit") && arguments.length == 3) {
             return filterPrefix(List.of("save"), arguments[2]);
+        }
+        if (arguments[1].equalsIgnoreCase("egg") && arguments.length == 3) {
+            return filterPrefix(List.of("return", "skip"), arguments[2]);
         }
         if (arguments[1].equalsIgnoreCase("define")) {
             if (arguments.length == 3) {
@@ -269,6 +274,18 @@ public final class FinaleCommandController {
                 .append(" participants=").append(session.participantCount());
         service.intermissionSecondsRemaining().ifPresent(seconds ->
                 line.append(" intermission=").append(seconds).append("s left"));
+        if (session.phase() == FinalePhase.EGG_ESCAPE) {
+            line.append(" eggs=").append(session.eggDeliveredCount()).append('/')
+                    .append(FinaleRules.EGG_COUNT)
+                    .append(" active=").append(session.eggIndex())
+                    .append(" state=").append(session.eggState());
+            if (session.eggCarrier() != null) {
+                line.append(" carrier=").append(session.eggCarrier());
+            }
+        }
+        service.captureStatus().ifPresent(status ->
+                line.append(" point=").append(status.pointNumber())
+                        .append(" (").append(status.percent()).append("%)"));
         source.send(line.toString(), MessageKind.INFO);
         if (!session.restoreFailures().isEmpty()) {
             List<String> ids = new ArrayList<>();
@@ -292,6 +309,18 @@ public final class FinaleCommandController {
             return;
         }
         respond(source, service.saveKit(accountId.get()));
+    }
+
+    private void egg(CommandSource source, String[] arguments) {
+        if (arguments.length < 3) {
+            source.send("Usage: /larp finale egg <return|skip>", MessageKind.ERROR);
+            return;
+        }
+        switch (arguments[2].toLowerCase(Locale.ROOT)) {
+            case "return" -> respond(source, service.adminReturnEgg());
+            case "skip" -> respond(source, service.adminSkipEgg());
+            default -> source.send("Usage: /larp finale egg <return|skip>", MessageKind.ERROR);
+        }
     }
 
     private void reload(CommandSource source) {

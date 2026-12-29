@@ -616,6 +616,18 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     },
                     (externalId, teamId) ->
                             moneyService.processCaptureReward(externalId, teamId).successful());
+            // FN-D egg escape: carry window + idempotent team reward (read at enable, like the speed).
+            int finaleEggCarrySeconds = getConfig().getInt(
+                    "finale.egg-carry-seconds",
+                    com.larpsmp.moneyevent.finale.FinaleRules.DEFAULT_EGG_CARRY_SECONDS);
+            long finaleEggTeamReward = getConfig().getLong(
+                    "finale.egg-team-reward",
+                    com.larpsmp.moneyevent.finale.FinaleRules.DEFAULT_EGG_TEAM_REWARD);
+            finaleService.setEggSupport(
+                    finaleEggCarrySeconds,
+                    finaleEggTeamReward,
+                    (externalId, teamId, amount) ->
+                            moneyService.processFinaleEggReward(externalId, teamId, amount).successful());
 
             // Mutually exclusive events. Finale blocks (and is blocked by) capture, Ace Hunt and
             // Gladiators; Ace Hunt/Gladiators additionally block each other as before.
@@ -691,6 +703,9 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     finaleService, accountSessionManager, this);
             FinaleCombatListener finaleCombatListener = new FinaleCombatListener(
                     finaleService, accountSessionManager);
+            com.larpsmp.moneyevent.finale.FinaleEggListener finaleEggListener =
+                    new com.larpsmp.moneyevent.finale.FinaleEggListener(
+                            finaleService, accountSessionManager);
             finaleService.restoreFromDatabase();
             finaleService.loadKit();
 
@@ -807,6 +822,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
 
             getServer().getPluginManager().registerEvents(finaleListener, this);
             getServer().getPluginManager().registerEvents(finaleCombatListener, this);
+            getServer().getPluginManager().registerEvents(finaleEggListener, this);
             finaleTickTask = new FinaleTickTask(finaleService, finBossBar);
             finaleTickTask.start(this);
 

@@ -26,6 +26,12 @@ public final class FinaleRules {
     /** Kit id under which the single finale kit is stored. */
     public static final String KIT_ID = "finale";
 
+    /** Default egg carry window in seconds, overridable via {@code finale.egg-carry-seconds} (FN-D). */
+    public static final int DEFAULT_EGG_CARRY_SECONDS = 120;
+
+    /** Default egg-delivery team reward, overridable via {@code finale.egg-team-reward} (FN-D). */
+    public static final long DEFAULT_EGG_TEAM_REWARD = 50L;
+
     private FinaleRules() {
     }
 }

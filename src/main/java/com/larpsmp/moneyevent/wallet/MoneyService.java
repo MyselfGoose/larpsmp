@@ -713,7 +713,8 @@ public final class MoneyService implements AutoCloseable {
         if (type != TransactionType.TEAM_REWARD
                 && type != TransactionType.CAPTURE_REWARD
                 && type != TransactionType.EVENT_REWARD
-                && type != TransactionType.RESCUE_PAYMENT) {
+                && type != TransactionType.RESCUE_PAYMENT
+                && type != TransactionType.FINALE_EGG) {
             return new SplitRewardResult(TransactionStatus.INVALID_REASON, "", amount, null,
                     List.of(), 0, 0, "Unsupported split reward type: " + type);
         }
@@ -951,6 +952,53 @@ public final class MoneyService implements AutoCloseable {
             logStorageFailure("processFinaleKitPurchase " + externalId, exception);
             return FinaleKitPurchaseResult.storageFailure(exception.getMessage());
         }
+    }
+
+    /**
+     * Idempotent finale egg-delivery reward for the carrier's team.
+     * External id is {@code finale:<sessionId>:egg:<eggIndex>}; {@code amount == 0} records a no-op
+     * settlement so a reward-disabled delivery still completes exactly once.
+     */
+    public synchronized SplitRewardResult processFinaleEggReward(
+            String externalId, UUID teamId, long amount) {
+        Objects.requireNonNull(externalId, "externalId");
+        Objects.requireNonNull(teamId, "teamId");
+        if (externalId.isBlank()) {
+            return new SplitRewardResult(TransactionStatus.INVALID_REASON, "", 0, null,
+                    List.of(), 0, 0, "externalId cannot be blank");
+        }
+        if (amount < 0) {
+            return new SplitRewardResult(TransactionStatus.INVALID_AMOUNT, "", amount, null,
+                    List.of(), 0, 0, "Amount cannot be negative");
+        }
+        if (amount == 0) {
+            ensureOpenUnchecked();
+            try {
+                Optional<JdbcMoneyRepository.SettlementRow> existing =
+                        money.findSettlement(EconomyRules.SETTLEMENT_KIND_FINALE_EGG, externalId);
+                if (existing.isPresent()) {
+                    return new SplitRewardResult(TransactionStatus.SUCCESS, existing.get().outcome(),
+                            0, existing.get().parentTransactionId(), List.of(), 0,
+                            money.loadSettings().rewardRotationIndex(), "");
+                }
+                money.insertSettlementNoOp(
+                        EconomyRules.SETTLEMENT_KIND_FINALE_EGG, externalId,
+                        EconomyRules.OUTCOME_NO_OP, "Finale egg delivery ($0)");
+                return new SplitRewardResult(TransactionStatus.SUCCESS, EconomyRules.OUTCOME_NO_OP,
+                        0, null, List.of(), 0, money.loadSettings().rewardRotationIndex(), "");
+            } catch (SQLException exception) {
+                logStorageFailure("processFinaleEggReward " + externalId, exception);
+                return new SplitRewardResult(TransactionStatus.STORAGE_FAILURE, "", 0, null,
+                        List.of(), 0, 0, exception.getMessage());
+            }
+        }
+        return splitReward(
+                teamId,
+                amount,
+                TransactionType.FINALE_EGG,
+                "Finale egg delivery reward",
+                EconomyRules.SETTLEMENT_KIND_FINALE_EGG,
+                externalId);
     }
 
     public synchronized DeathPaymentResult processDeathPayment(DeathPaymentRequest request) {
