@@ -39,7 +39,7 @@ Source template: `src/main/resources/config.yml`. Live copy after first run: `de
 
 Major sections:
 
-- `spawn` — protection seconds after respawn, AABB region (`/larp spawn define`)
+- `spawn` — AABB region that is safe from player damage (`/larp spawn define`)
 - `capture` — tick rate, heights, durations, named points, messages
 - `auction` — default `payment-username` (install default; runtime authority is Postgres via `/larp auction payee`)
 - `player-state` — autosave seconds, default spawn
