@@ -15,6 +15,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Applies account-keyed bodies and universal account identity around join/quit.
@@ -25,6 +26,7 @@ public final class PlayerStateListener implements Listener {
     private final AccountSessionManager sessions;
     private final PlayerStateService playerStates;
     private final AccountIdentityBinder identityBinder;
+    private final @Nullable String autoLoginNotice;
     private final Logger logger;
 
     public PlayerStateListener(
@@ -34,10 +36,22 @@ public final class PlayerStateListener implements Listener {
             AccountIdentityBinder identityBinder,
             Logger logger
     ) {
+        this(plugin, sessions, playerStates, identityBinder, null, logger);
+    }
+
+    public PlayerStateListener(
+            Plugin plugin,
+            AccountSessionManager sessions,
+            PlayerStateService playerStates,
+            AccountIdentityBinder identityBinder,
+            @Nullable String autoLoginNotice,
+            Logger logger
+    ) {
         this.plugin = plugin;
         this.sessions = sessions;
         this.playerStates = playerStates;
         this.identityBinder = identityBinder;
+        this.autoLoginNotice = autoLoginNotice;
         this.logger = logger;
     }
 
@@ -96,6 +110,10 @@ public final class PlayerStateListener implements Listener {
             });
             event.joinMessage(AccountIdentityBinder.joinMessage(session.username()));
             sessions.activate(player.getUniqueId());
+            if (session.isAutoLogin() && autoLoginNotice != null && !autoLoginNotice.isBlank()) {
+                player.sendMessage(Component.text(
+                        autoLoginNotice.replace("{username}", session.username()), NamedTextColor.GRAY));
+            }
             logger.info("Applied account body for '" + session.username()
                     + "' (minecraftUuid=" + player.getUniqueId() + ")");
         } catch (Exception exception) {

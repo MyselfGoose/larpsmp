@@ -2,7 +2,7 @@
 
 Merged from the former `docs/AUTH_AND_DATABASE.md`, verified against current code. Schema tables beyond wallets are also listed in [Persistence and schema](persistence-and-schema.md).
 
-**Status:** Pre-join Postgres auth **Implemented**.
+**Status:** Pre-join Postgres auth **Implemented**. Remember-me sessions **Implemented** (see below).
 
 ## Model
 
@@ -16,7 +16,7 @@ Gameplay body state is stored **per account**, not in vanilla UUID `playerdata` 
 
 - Sign up creates an **unverified** account, binds the connecting UUID, and emails a verification code (Resend).
 - Player must enter the code before joining the world.
-- Every reconnect requires explicit **Log in** (`auth.auto-login-bound-uuid: false`).
+- After one verified login, reconnects are **auto-admitted** without the password dialog until `/logout` or revocation (`auth.auto-login-bound-uuid: true`, now the default — see Remember-me sessions).
 - Logging in on an unverified account re-opens verify-email (with resend).
 - **Forgot password** supports password reset and username recovery via email codes.
 - A Minecraft UUID links to at most one account; **successful login or signup moves that link**.
@@ -90,9 +90,19 @@ Client / launcher nicknames remain bind metadata on `AccountSession.launcherName
 
 Compose pre-registers the `larpsmp` server (`docker/pgadmin/servers.json`). Browse `Servers → larpsmp → Databases → larpsmp → Schemas → public → Tables`.
 
-Inspect after signup: `accounts`, `auth_email_challenges`, `account_minecraft_identities`, `wallets`, `wallet_transactions`, `account_player_states`, and (on teams branch) `teams`, `team_memberships`, `competitor_tiers`, `schema_migrations`.
+Inspect after signup: `accounts`, `auth_email_challenges`, `account_minecraft_identities`, `wallets`, `wallet_transactions`, `account_player_states`, `auth_remember_sessions`, and (on teams branch) `teams`, `team_memberships`, `competitor_tiers`, `schema_migrations`.
 
-Migrations applied today: **001–015**.
+Migrations applied today: **001–018**.
+
+## Remember-me sessions (Implemented)
+
+After a verified player logs in once, trust persists across disconnects and Paper restarts until they `/logout` or trust is revoked — the web-style "remember me" model. See the feature spec: [PL-01](../06-roadmap/categories/01-persistent-login/fs-01-remember-me-sessions.md).
+
+- **Table `auth_remember_sessions`** (migration V018): `account_id`, `minecraft_uuid`, `created_at`, `last_used_at`, `revoked_at`, `revoke_reason` (`logout` / `password_reset` / `admin` / `rebind` / `replaced`). A partial unique index keeps at most one active row per Minecraft profile. **No passwords, hashes, or emails** — the connecting Minecraft UUID is the sole presenter.
+- **Config `auth.auto-login-bound-uuid`** (default **`true`**): when true, a connecting profile with an unrevoked session for a verified, not-already-online account is admitted without the login dialog; set `false` to always ask (sessions are still written so re-enabling takes effect immediately).
+- **Created/replaced** on every successful verified login and signup-admit. **Portable login** from a new Minecraft UUID revokes the previous profile's trust (`rebind`). **Concurrent-login rejection stays authoritative** — auto-login never bypasses it.
+- **Revocation:** `/logout` (this profile), password reset (all profiles), and admin `/larp auth revoke-sessions <username>` (all profiles).
+- **Offline-mode caveat:** as with password rebind, a forged offline-mode UUID could present a stolen profile's trust. This is the documented limit of the offline competition stack; remember-me does not widen it beyond what first-bind already allows.
 
 ## Reset local data
 

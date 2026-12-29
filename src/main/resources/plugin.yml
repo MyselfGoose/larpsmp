@@ -25,6 +25,9 @@ commands:
     description: Lists LarpSMP player commands.
     usage: /help
     aliases: [larphelp]
+  logout:
+    description: Ends your remembered session so the next join asks for your password again.
+    usage: /logout
   bid:
     description: Place a bid on the open auction lot (representatives only).
     usage: /bid <amount>
@@ -36,4 +39,4 @@ commands:
     usage: /gladiator [ban <kit>]
   larp:
     description: Protected LarpSMP administration commands (money, kill money, visibility, account ops, capture, spawn, auction, ace hunt, gladiators, teams).
-    usage: /larp <money|killmoney|killreward|visibility|op|deop|ops|serverop|serverdeop|serverops|capture|spawn|auction|acehunt|gladiators|teams|team|captain|tier|role> ...
+    usage: /larp <money|killmoney|killreward|visibility|op|deop|ops|serverop|serverdeop|serverops|auth|capture|spawn|auction|acehunt|gladiators|teams|team|captain|tier|role> ...

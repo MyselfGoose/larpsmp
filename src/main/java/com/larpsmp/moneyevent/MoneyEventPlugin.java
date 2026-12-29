@@ -31,6 +31,8 @@ import com.larpsmp.moneyevent.auth.AccountAdminService;
 import com.larpsmp.moneyevent.auth.AccountRepository;
 import com.larpsmp.moneyevent.auth.AuthConfig;
 import com.larpsmp.moneyevent.auth.AuthConnectionListener;
+import com.larpsmp.moneyevent.auth.LogoutCommandController;
+import com.larpsmp.moneyevent.auth.RememberSessionRepository;
 import com.larpsmp.moneyevent.auth.AuthDialogFactory;
 import com.larpsmp.moneyevent.auth.AuthRateLimiter;
 import com.larpsmp.moneyevent.auth.AuthService;
@@ -153,6 +155,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
 
         AuthService authService = null;
         AccountRepository accountRepository = null;
+        RememberSessionRepository rememberSessions = null;
         playerStateService = null;
         databaseReady = false;
 
@@ -166,6 +169,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
 
                 PasswordHasher passwordHasher = new PasswordHasher();
                 accountRepository = new AccountRepository(dataSource);
+                rememberSessions = new RememberSessionRepository(dataSource);
                 EmailChallengeRepository challengeRepository = new EmailChallengeRepository(dataSource);
                 AuthRateLimiter rateLimiter = new AuthRateLimiter(authConfig.rateLimit());
 
@@ -211,6 +215,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         emailChallengeService,
                         authConfig.signup(),
                         authConfig.messages(),
+                        rememberSessions,
                         getLogger()
                 );
 
@@ -256,6 +261,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                 databaseReady = false;
                 authService = null;
                 accountRepository = null;
+                rememberSessions = null;
                 playerStateService = null;
             }
         } else {
@@ -283,6 +289,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                 accountSessionManager,
                 playerStateService,
                 identityBinder,
+                rememberSessions,
                 dialogFactory,
                 listenerExecutor,
                 databaseReady,
@@ -309,7 +316,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
         try {
             getServer().getPluginManager().registerEvents(
                     new PlayerStateListener(
-                            this, accountSessionManager, playerStateService, identityBinder, getLogger()),
+                            this, accountSessionManager, playerStateService, identityBinder,
+                            authConfig.messages().autoLoginNotice(), getLogger()),
                     this
             );
             startAutosave(playerStateService, playerStateConfig);
@@ -628,6 +636,16 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         "Command missing from plugin.yml: " + commandName);
                 command.setExecutor(commands);
                 command.setTabCompleter(commands);
+            }
+
+            // Remember-me: admin revoke via /larp auth revoke-sessions, and player /logout.
+            if (rememberSessions != null) {
+                controller.setRememberSessions(rememberSessions);
+                var logoutCommand = getCommand("logout");
+                if (logoutCommand != null) {
+                    logoutCommand.setExecutor(new LogoutCommandController(
+                            this, accountSessionManager, rememberSessions, authExecutor, getLogger()));
+                }
             }
             getServer().getPluginManager().registerEvents(
                     new MoneyJoinListener(

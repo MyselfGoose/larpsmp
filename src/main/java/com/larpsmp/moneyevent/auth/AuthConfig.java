@@ -128,7 +128,8 @@ public record AuthConfig(
             String disconnectTimeout,
             String disconnectDenied,
             String disconnectMissingProfile,
-            String disconnectDatabaseUnavailable
+            String disconnectDatabaseUnavailable,
+            String autoLoginNotice
     ) {
     }
 
@@ -183,7 +184,7 @@ public record AuthConfig(
         return new AuthConfig(
                 config.getBoolean("auth.enabled", true),
                 timeoutSeconds,
-                config.getBoolean("auth.auto-login-bound-uuid", false),
+                config.getBoolean("auth.auto-login-bound-uuid", true),
                 database,
                 signup,
                 rateLimit,
@@ -300,7 +301,9 @@ public record AuthConfig(
                 config.getString("auth.messages.disconnect-missing-profile",
                         "Unable to authenticate: missing player profile."),
                 config.getString("auth.messages.disconnect-database-unavailable",
-                        "Authentication is unavailable. Please try again later.")
+                        "Authentication is unavailable. Please try again later."),
+                config.getString("auth.messages.auto-login-notice",
+                        "Signed in as {username}. Use /logout to end this session.")
         );
     }
 }

@@ -16,6 +16,7 @@ public final class AccountSession {
     private volatile @Nullable AccountPlayerState preloadedState;
     private final AtomicBoolean active = new AtomicBoolean(false);
     private final AtomicBoolean applied = new AtomicBoolean(false);
+    private final AtomicBoolean autoLogin = new AtomicBoolean(false);
 
     public AccountSession(UUID accountId, String username, UUID minecraftUuid) {
         this.accountId = accountId;
@@ -72,5 +73,16 @@ public final class AccountSession {
 
     public boolean markApplied() {
         return applied.compareAndSet(false, true);
+    }
+
+    /**
+     * Whether this session was admitted via a remember-me auto-login (no password dialog this join).
+     */
+    public boolean isAutoLogin() {
+        return autoLogin.get();
+    }
+
+    public void markAutoLogin() {
+        autoLogin.set(true);
     }
 }

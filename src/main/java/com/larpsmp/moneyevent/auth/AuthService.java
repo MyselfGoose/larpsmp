@@ -29,6 +29,7 @@ public final class AuthService {
     private final EmailChallengeService emailChallengeService;
     private final AuthConfig.SignupConfig signupConfig;
     private final AuthConfig.Messages messages;
+    private final @Nullable RememberSessionRepository rememberSessions;
     private final Logger logger;
 
     public AuthService(
@@ -40,12 +41,26 @@ public final class AuthService {
             AuthConfig.Messages messages,
             Logger logger
     ) {
+        this(repository, passwordHasher, rateLimiter, emailChallengeService, signupConfig, messages, null, logger);
+    }
+
+    public AuthService(
+            AccountRepository repository,
+            PasswordHasher passwordHasher,
+            AuthRateLimiter rateLimiter,
+            EmailChallengeService emailChallengeService,
+            AuthConfig.SignupConfig signupConfig,
+            AuthConfig.Messages messages,
+            @Nullable RememberSessionRepository rememberSessions,
+            Logger logger
+    ) {
         this.repository = repository;
         this.passwordHasher = passwordHasher;
         this.rateLimiter = rateLimiter;
         this.emailChallengeService = emailChallengeService;
         this.signupConfig = signupConfig;
         this.messages = messages;
+        this.rememberSessions = rememberSessions;
         this.logger = logger;
     }
 
@@ -331,6 +346,16 @@ public final class AuthService {
             }
             String hash = passwordHasher.hash(newPassword);
             repository.updatePasswordHash(accountId, hash);
+            // A password change ends all remembered trust; the player must log in again.
+            if (rememberSessions != null) {
+                try {
+                    rememberSessions.revokeAllForAccount(accountId, RememberSessionRepository.REASON_PASSWORD_RESET);
+                } catch (SQLException revokeFailure) {
+                    logger.log(Level.SEVERE,
+                            "Password reset succeeded but remember-me revoke failed for account " + accountId,
+                            revokeFailure);
+                }
+            }
             logger.info("Password reset for account '" + account.get().username() + "'");
             return new ResetPasswordResult.Success();
         } catch (SQLException | RuntimeException exception) {

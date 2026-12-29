@@ -10,6 +10,7 @@ import com.larpsmp.moneyevent.auth.AccountRepository;
 import com.larpsmp.moneyevent.auth.AccountServerOperatorRepository;
 import com.larpsmp.moneyevent.auth.MoneyAdminAction;
 import com.larpsmp.moneyevent.auth.MoneyAdminAuthorizer;
+import com.larpsmp.moneyevent.auth.RememberSessionRepository;
 import com.larpsmp.moneyevent.capture.CaptureCommandController;
 import com.larpsmp.moneyevent.combat.JdbcCombatKillRepository;
 import com.larpsmp.moneyevent.display.BalanceDisplayControl;
@@ -57,6 +58,7 @@ public final class MoneyCommandController {
     private final @Nullable GladiatorCommandController gladiatorCommands;
     private final @Nullable JdbcCombatKillRepository killRepository;
     private final @Nullable AccountRepository accounts;
+    private @Nullable RememberSessionRepository rememberSessions;
 
     public MoneyCommandController(
             MoneyService money,
@@ -371,6 +373,14 @@ public final class MoneyCommandController {
         }
     }
 
+    /**
+     * Supplies the remember-me repository after construction (optional admin revoke support).
+     * Kept out of the telescoping constructor set to avoid growing every overload.
+     */
+    public void setRememberSessions(@Nullable RememberSessionRepository rememberSessions) {
+        this.rememberSessions = rememberSessions;
+    }
+
     public void larp(CommandSource source, String[] arguments) {
         if (arguments.length >= 1 && captureCommands != null && captureCommands.handle(source, arguments)) {
             return;
@@ -408,9 +418,45 @@ public final class MoneyCommandController {
             case "serverop" -> larpServerOp(source, arguments);
             case "serverdeop" -> larpServerDeop(source, arguments);
             case "serverops" -> larpServerOps(source);
+            case "auth" -> larpAuth(source, arguments);
             default -> source.send(
-                    "Usage: /larp <money|killmoney|killreward|visibility|op|deop|ops|serverop|serverdeop|serverops|capture|spawn|auction|acehunt|gladiators|teams|team|captain|tier|role> ...",
+                    "Usage: /larp <money|killmoney|killreward|visibility|op|deop|ops|serverop|serverdeop|serverops|auth|capture|spawn|auction|acehunt|gladiators|teams|team|captain|tier|role> ...",
                     MessageKind.ERROR);
+        }
+    }
+
+    private void larpAuth(CommandSource source, String[] arguments) {
+        if (!allowedPluginAdminManage(source)) {
+            return;
+        }
+        if (arguments.length < 2 || !arguments[1].equalsIgnoreCase("revoke-sessions")) {
+            source.send("Usage: /larp auth revoke-sessions <larpsmp-username>", MessageKind.ERROR);
+            return;
+        }
+        if (arguments.length < 3) {
+            source.send("Usage: /larp auth revoke-sessions <larpsmp-username>", MessageKind.ERROR);
+            return;
+        }
+        if (accounts == null || rememberSessions == null) {
+            source.send("Remember-me sessions are unavailable.", MessageKind.ERROR);
+            return;
+        }
+        String username = arguments[2].trim();
+        try {
+            Optional<Account> account = accounts.findByUsernameIgnoreCase(username);
+            if (account.isEmpty()) {
+                source.send("No LarpSMP account named '" + username + "'.", MessageKind.ERROR);
+                return;
+            }
+            int revoked = rememberSessions.revokeAllForAccount(
+                    account.get().id(), RememberSessionRepository.REASON_ADMIN);
+            source.send("Revoked " + revoked + " remember-me session(s) for '"
+                    + account.get().username() + "'. They must log in again next connection.",
+                    MessageKind.SUCCESS);
+        } catch (Exception exception) {
+            errorLogger.accept("Failed to revoke remember-me sessions for '" + username + "': "
+                    + exception.getMessage());
+            source.send("Could not revoke sessions: a database error occurred.", MessageKind.ERROR);
         }
     }
 

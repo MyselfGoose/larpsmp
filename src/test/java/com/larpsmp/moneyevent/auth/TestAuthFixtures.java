@@ -22,7 +22,8 @@ final class TestAuthFixtures {
                 "Reset", "reset body", "New pw", "Confirm", "Update",
                 "reset ok", "mismatch", "bad pw", "reset internal",
                 "Username", "username is {username}", "Back login",
-                "uuid bound", "Back to menu", "cancelled", "timeout", "denied", "missing", "db down"
+                "uuid bound", "Back to menu", "cancelled", "timeout", "denied", "missing", "db down",
+                "Signed in as {username}. Use /logout to end this session."
         );
     }
 

@@ -34,6 +34,7 @@ public final class AuthConnectionListener implements Listener {
     private final AccountSessionManager accountSessions;
     private final @Nullable PlayerStateService playerStates;
     private final @Nullable AccountIdentityBinder identityBinder;
+    private final @Nullable RememberSessionRepository rememberSessions;
     private final AuthDialogFactory dialogFactory;
     private final ExecutorService authExecutor;
     private final Logger logger;
@@ -50,7 +51,7 @@ public final class AuthConnectionListener implements Listener {
             boolean databaseReady,
             Logger logger
     ) {
-        this(config, authService, sessionManager, accountSessions, playerStates, null, dialogFactory,
+        this(config, authService, sessionManager, accountSessions, playerStates, null, null, dialogFactory,
                 authExecutor, databaseReady, logger);
     }
 
@@ -61,6 +62,7 @@ public final class AuthConnectionListener implements Listener {
             AccountSessionManager accountSessions,
             @Nullable PlayerStateService playerStates,
             @Nullable AccountIdentityBinder identityBinder,
+            @Nullable RememberSessionRepository rememberSessions,
             AuthDialogFactory dialogFactory,
             ExecutorService authExecutor,
             boolean databaseReady,
@@ -72,6 +74,7 @@ public final class AuthConnectionListener implements Listener {
         this.accountSessions = accountSessions;
         this.playerStates = playerStates;
         this.identityBinder = identityBinder;
+        this.rememberSessions = rememberSessions;
         this.dialogFactory = dialogFactory;
         this.authExecutor = authExecutor;
         this.databaseReady = databaseReady;
@@ -96,6 +99,13 @@ public final class AuthConnectionListener implements Listener {
                     config.messages().disconnectDatabaseUnavailable(),
                     NamedTextColor.RED
             ));
+            return;
+        }
+
+        // Remember-me: a verified, not-already-online account with an unrevoked session for this
+        // Minecraft profile is admitted without the password dialog. Any failure falls through to
+        // the normal login flow below.
+        if (tryAutoLogin(connection, profileId)) {
             return;
         }
 
@@ -773,12 +783,103 @@ public final class AuthConnectionListener implements Listener {
 
         if (sessionManager.complete(profileId, AuthResult.ALLOWED)) {
             audience.closeDialog();
+            // Create or replace the remember-me session so the next reconnect skips the dialog.
+            // Portable-rebind revocation of other profiles happens inside recordSession.
+            recordRememberSession(account.id(), profileId);
             logger.info("Admitted account '" + account.username()
                     + "' (minecraftUuid=" + profileId
                     + ", launcher='" + (launcherName == null ? "" : launcherName) + "')");
         } else {
             accountSessions.endByMinecraftUuid(profileId);
         }
+    }
+
+    private void recordRememberSession(UUID accountId, UUID profileId) {
+        if (rememberSessions == null) {
+            return;
+        }
+        // Sessions are written on every successful admit even when auto-login is disabled, so that
+        // flipping auth.auto-login-bound-uuid on later takes effect immediately. Only the auto-admit
+        // path in tryAutoLogin is gated on the flag.
+        try {
+            rememberSessions.recordSession(accountId, profileId);
+        } catch (Exception exception) {
+            logger.log(Level.WARNING,
+                    "Failed to record remember-me session for account " + accountId
+                            + " (minecraftUuid=" + profileId + "); login still succeeded",
+                    exception);
+        }
+    }
+
+    /**
+     * Attempts a dialog-free admit from a stored remember-me session.
+     *
+     * @return true if the player was admitted (caller should allow join); false to fall through
+     *         to the normal login/verify/signup dialog flow
+     */
+    private boolean tryAutoLogin(PlayerConfigurationConnection connection, UUID profileId) {
+        if (!config.autoLoginBoundUuid() || rememberSessions == null
+                || authService == null || playerStates == null) {
+            return false;
+        }
+
+        RememberSession remembered;
+        Account account;
+        try {
+            Optional<RememberSession> found = rememberSessions.findActiveByMinecraftUuid(profileId);
+            if (found.isEmpty()) {
+                return false;
+            }
+            remembered = found.get();
+            Optional<Account> accountOpt = authService.findAccount(remembered.accountId());
+            if (accountOpt.isEmpty()) {
+                // Session row orphaned (account deleted): treat as no trust.
+                return false;
+            }
+            account = accountOpt.get();
+        } catch (Exception exception) {
+            logger.log(Level.WARNING, "Auto-login lookup failed for profile " + profileId
+                    + "; falling back to login dialog", exception);
+            return false;
+        }
+
+        if (!account.emailVerified()) {
+            return false;
+        }
+
+        // Concurrent-login rejection stays authoritative: if the account is already online, do not
+        // auto-admit; the login dialog will reject a second connection with the usual message.
+        Optional<AccountSession> begun = accountSessions.tryBegin(account.id(), profileId, account.username());
+        if (begun.isEmpty()) {
+            return false;
+        }
+
+        AccountSession accountSession = begun.get();
+        try {
+            accountSession.setPreloadedState(playerStates.preload(account.id()));
+        } catch (Exception exception) {
+            accountSessions.endByMinecraftUuid(profileId);
+            logger.log(Level.SEVERE, "Auto-login body preload failed for account '" + account.username()
+                    + "'; falling back to login dialog", exception);
+            return false;
+        }
+
+        accountSession.setLauncherName(connection.getProfile().getName());
+        accountSession.markAutoLogin();
+        if (identityBinder != null) {
+            identityBinder.bindConfigurationProfile(connection, account.username());
+        }
+
+        try {
+            rememberSessions.touchLastUsed(remembered.id());
+        } catch (Exception exception) {
+            logger.log(Level.WARNING, "Failed to update remember-me last_used_at for account "
+                    + account.id(), exception);
+        }
+
+        logger.info("Auto-admitted account '" + account.username()
+                + "' via remember-me (minecraftUuid=" + profileId + ")");
+        return true;
     }
 
     private void showAuthFailure(

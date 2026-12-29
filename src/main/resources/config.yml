@@ -137,8 +137,9 @@ auth:
   enabled: true
   # Longer default so players can check email during the configuration-phase gate.
   timeout-seconds: 600
-  # v1 default: require explicit login every connection (bound UUID is still enforced).
-  auto-login-bound-uuid: false
+  # Remember-me: when true, a verified player who logged in once is auto-admitted on reconnect
+  # (no password dialog) until they /logout or trust is revoked. Set false to always ask.
+  auto-login-bound-uuid: true
   database:
     jdbc-url: "jdbc:postgresql://127.0.0.1:5433/larpsmp"
     username: "larpsmp"
@@ -236,3 +237,5 @@ auth:
     disconnect-denied: "Authentication required to join this server."
     disconnect-missing-profile: "Unable to authenticate: missing player profile."
     disconnect-database-unavailable: "Authentication is unavailable. Please try again later."
+    # Shown once in chat after a remember-me auto-login. {username} is the LarpSMP account name.
+    auto-login-notice: "Signed in as {username}. Use /logout to end this session."

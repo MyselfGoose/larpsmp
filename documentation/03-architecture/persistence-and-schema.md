@@ -1,6 +1,6 @@
 # Persistence and schema
 
-**Status:** Migrations **V001–V015 Implemented** on `main`.
+**Status:** Migrations **V001–V018 Implemented** on `main`.
 
 Migrations live under `src/main/resources/db/migrations/` and run via `MigrationRunner` on plugin enable when auth/DB is available.
 
@@ -23,6 +23,9 @@ Migrations live under `src/main/resources/db/migrations/` and run via `Migration
 | 013 | `V013__ace_hunt.sql` | Ace Hunt sessions, aces, assignments, scored deaths, lockouts, snapshots, spectators, runtime |
 | 014 | `V014__gladiators.sql` | Gladiators sessions, schedule, fights, quota, kits, body snapshots, barriers, runtime |
 | 015 | `V015__account_roles.sql` | `account_participation` (competitor/spectator); `account_server_operators`; backfill |
+| 016 | `V016__capture_cycles.sql` | capture daily-cycle support |
+| 017 | `V017__player_balance_visibility.sql` | per-player balance visibility |
+| 018 | `V018__auth_remember_sessions.sql` | `auth_remember_sessions` (remember-me; no secrets) |
 
 Also: `schema_migrations` tracks applied versions.
 
@@ -47,6 +50,7 @@ Also: `schema_migrations` tracks applied versions.
 | `account_plugin_admins` | LarpSMP-account plugin admins (`/larp op`) |
 | `account_participation` | Competitor / spectator flags (mutually exclusive) |
 | `account_server_operators` | Full server operators (`/larp serverop`; Bukkit op sync) |
+| `auth_remember_sessions` | Remember-me trust per Minecraft profile (no passwords/hashes/emails) |
 | `combat_kills` | Attributed deaths (`death_id`, cause, `event_kill`, settlement outcome) |
 | `capture_sessions` | Active/historical capture activations (`capture_id`, progress, status) |
 | `capture_day_completions` | Completed captures per UTC day key (a point can appear more than once) |
