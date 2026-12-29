@@ -28,6 +28,8 @@ public final class FinaleSession {
 
     private final Map<UUID, FinaleBodySnapshot> bodySnapshots = new LinkedHashMap<>();
     private final Map<UUID, FinaleParticipantState> participants = new LinkedHashMap<>();
+    /** Current life id per participant; a new id each respawn gates the once-per-life kit (FN-B). */
+    private final Map<UUID, UUID> currentLives = new LinkedHashMap<>();
     /** Accounts whose live body could not be restored on end; in-memory, for {@code status}. */
     private final Set<UUID> restoreFailures = new LinkedHashSet<>();
 
@@ -117,6 +119,14 @@ public final class FinaleSession {
         return participants.getOrDefault(accountId, FinaleParticipantState.ACTIVE);
     }
 
+    public Optional<UUID> currentLife(UUID accountId) {
+        return Optional.ofNullable(currentLives.get(accountId));
+    }
+
+    public Map<UUID, UUID> currentLives() {
+        return Map.copyOf(currentLives);
+    }
+
     public Set<UUID> restoreFailures() {
         return Set.copyOf(restoreFailures);
     }
@@ -160,6 +170,10 @@ public final class FinaleSession {
         participants.put(accountId, Objects.requireNonNull(state, "state"));
     }
 
+    void setCurrentLife(UUID accountId, UUID lifeId) {
+        currentLives.put(accountId, Objects.requireNonNull(lifeId, "lifeId"));
+    }
+
     void recordRestoreFailure(UUID accountId) {
         restoreFailures.add(accountId);
     }
@@ -185,5 +199,10 @@ public final class FinaleSession {
     void loadParticipants(Map<UUID, FinaleParticipantState> values) {
         participants.clear();
         participants.putAll(values);
+    }
+
+    void loadCurrentLives(Map<UUID, UUID> values) {
+        currentLives.clear();
+        currentLives.putAll(values);
     }
 }

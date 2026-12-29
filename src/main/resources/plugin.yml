@@ -37,6 +37,9 @@ commands:
   gladiator:
     description: Shows Gladiators fight quota and team points; ban kits during 1v1s.
     usage: /gladiator [ban <kit>]
+  finale:
+    description: Buy the finale kit for your current life during the Day 5 finale.
+    usage: /finale kit
   larp:
     description: Protected LarpSMP administration commands (money, kill money, visibility, account ops, capture, spawn, auction, ace hunt, gladiators, teams).
     usage: /larp <money|killmoney|killreward|visibility|op|deop|ops|serverop|serverdeop|serverops|auth|capture|spawn|auction|acehunt|gladiators|teams|team|captain|tier|role> ...

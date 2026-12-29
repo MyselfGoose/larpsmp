@@ -158,6 +158,46 @@ public final class BukkitFinaleWorldActions implements FinaleWorldActions {
     }
 
     @Override
+    public Optional<FinaleKit> captureKit(UUID accountId) {
+        Optional<AccountSession> session = sessions.findByAccountId(accountId);
+        if (session.isEmpty()) {
+            return Optional.empty();
+        }
+        Player player = Bukkit.getPlayer(session.get().minecraftUuid());
+        if (player == null || !player.isOnline()) {
+            return Optional.empty();
+        }
+        try {
+            PlayerInventory inventory = player.getInventory();
+            FinaleKit kit = new FinaleKit(
+                    PlayerStateCodec.encodeItemArray(inventory.getContents()),
+                    PlayerStateCodec.encodeItemArray(inventory.getArmorContents()),
+                    PlayerStateCodec.encodeSingleItem(inventory.getItemInOffHand()),
+                    Instant.now());
+            return kit.isEmpty() ? Optional.empty() : Optional.of(kit);
+        } catch (IOException exception) {
+            errorLogger.accept("Failed to capture finale kit: " + exception.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void applyKit(UUID accountId, FinaleKit kit) {
+        runForPlayer(accountId, player -> {
+            try {
+                PlayerInventory inventory = player.getInventory();
+                inventory.clear();
+                inventory.setContents(pad(PlayerStateCodec.decodeItemArray(kit.inventoryData()), 36));
+                inventory.setArmorContents(pad(PlayerStateCodec.decodeItemArray(kit.armorData()), 4));
+                ItemStack offhand = PlayerStateCodec.decodeSingleItem(kit.offhandData());
+                inventory.setItemInOffHand(offhand == null ? ItemStack.empty() : offhand);
+            } catch (IOException exception) {
+                errorLogger.accept("Failed to apply finale kit: " + exception.getMessage());
+            }
+        });
+    }
+
+    @Override
     public boolean isOnline(UUID accountId) {
         Optional<AccountSession> session = sessions.findByAccountId(accountId);
         if (session.isEmpty()) {

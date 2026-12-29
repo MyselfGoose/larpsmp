@@ -10,7 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -24,17 +26,20 @@ public final class FinaleCommandController {
     private final FinaleService service;
     private final Consumer<FinaleConfig> configPersister;
     private final Runnable configReloader;
+    private final Function<CommandSource, Optional<UUID>> accountResolver;
     private final Object defineLock = new Object();
     private final Map<String, PendingCorners> pendingCorners = new HashMap<>();
 
     public FinaleCommandController(
             FinaleService service,
             Consumer<FinaleConfig> configPersister,
-            Runnable configReloader
+            Runnable configReloader,
+            Function<CommandSource, Optional<UUID>> accountResolver
     ) {
         this.service = Objects.requireNonNull(service, "service");
         this.configPersister = Objects.requireNonNull(configPersister, "configPersister");
         this.configReloader = Objects.requireNonNull(configReloader, "configReloader");
+        this.accountResolver = Objects.requireNonNull(accountResolver, "accountResolver");
     }
 
     public boolean handle(CommandSource source, String[] arguments) {
@@ -57,6 +62,7 @@ public final class FinaleCommandController {
             case "skip-stage", "skipstage", "skip" -> respond(source, service.skipStage());
             case "status" -> status(source);
             case "define" -> define(source, arguments);
+            case "kit" -> kit(source, arguments);
             case "reload" -> reload(source);
             default -> usage(source);
         }
@@ -75,8 +81,11 @@ public final class FinaleCommandController {
         }
         if (arguments.length == 2) {
             return filterPrefix(List.of(
-                    "start", "stop", "pause", "resume", "skip-stage", "status", "define", "reload"),
+                    "start", "stop", "pause", "resume", "skip-stage", "status", "define", "kit", "reload"),
                     arguments[1]);
+        }
+        if (arguments[1].equalsIgnoreCase("kit") && arguments.length == 3) {
+            return filterPrefix(List.of("save"), arguments[2]);
         }
         if (arguments[1].equalsIgnoreCase("define")) {
             if (arguments.length == 3) {
@@ -271,6 +280,20 @@ public final class FinaleCommandController {
         }
     }
 
+    private void kit(CommandSource source, String[] arguments) {
+        if (arguments.length < 3 || !arguments[2].equalsIgnoreCase("save")) {
+            source.send("Usage: /larp finale kit save (saves your inventory as the finale kit)",
+                    MessageKind.ERROR);
+            return;
+        }
+        Optional<UUID> accountId = accountResolver.apply(source);
+        if (accountId.isEmpty()) {
+            source.send("Kit save requires an in-game authenticated player.", MessageKind.ERROR);
+            return;
+        }
+        respond(source, service.saveKit(accountId.get()));
+    }
+
     private void reload(CommandSource source) {
         configReloader.run();
         source.send("Finale config reloaded.", MessageKind.SUCCESS);
@@ -281,7 +304,7 @@ public final class FinaleCommandController {
     }
 
     private void usage(CommandSource source) {
-        source.send("Usage: /larp finale <start|stop|pause|resume|skip-stage|status|define|reload> ...",
+        source.send("Usage: /larp finale <start|stop|pause|resume|skip-stage|status|define|kit|reload> ...",
                 MessageKind.ERROR);
     }
 

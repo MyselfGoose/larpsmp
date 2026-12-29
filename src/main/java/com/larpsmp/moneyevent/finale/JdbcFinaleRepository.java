@@ -83,6 +83,63 @@ public final class JdbcFinaleRepository {
         }
     }
 
+    /** Records the participant's current life id (minted on entry and on each respawn, FN-B). */
+    public void updateParticipantLife(UUID sessionId, UUID accountId, UUID lifeId) throws SQLException {
+        String sql = "UPDATE finale_participants SET current_life_id = ? "
+                + "WHERE session_id = ? AND account_id = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (lifeId == null) {
+                statement.setNull(1, Types.OTHER);
+            } else {
+                statement.setObject(1, lifeId);
+            }
+            statement.setObject(2, sessionId);
+            statement.setObject(3, accountId);
+            statement.executeUpdate();
+        }
+    }
+
+    public void upsertKit(FinaleKit kit) throws SQLException {
+        String sql = """
+                INSERT INTO finale_kits (kit_id, inventory_data, armor_data, offhand_data, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (kit_id) DO UPDATE SET
+                    inventory_data = EXCLUDED.inventory_data,
+                    armor_data = EXCLUDED.armor_data,
+                    offhand_data = EXCLUDED.offhand_data,
+                    updated_at = EXCLUDED.updated_at
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, FinaleRules.KIT_ID);
+            statement.setBytes(2, kit.inventoryData());
+            statement.setBytes(3, kit.armorData());
+            statement.setBytes(4, kit.offhandData());
+            statement.setTimestamp(5, Timestamp.from(kit.updatedAt()));
+            statement.executeUpdate();
+        }
+    }
+
+    public Optional<FinaleKit> findKit() throws SQLException {
+        String sql = "SELECT inventory_data, armor_data, offhand_data, updated_at "
+                + "FROM finale_kits WHERE kit_id = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, FinaleRules.KIT_ID);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new FinaleKit(
+                        resultSet.getBytes("inventory_data"),
+                        resultSet.getBytes("armor_data"),
+                        resultSet.getBytes("offhand_data"),
+                        resultSet.getTimestamp("updated_at").toInstant()));
+            }
+        }
+    }
+
     public void upsertBodySnapshot(UUID sessionId, FinaleBodySnapshot snapshot) throws SQLException {
         String sql = """
                 INSERT INTO finale_body_snapshots (
@@ -190,6 +247,7 @@ public final class JdbcFinaleRepository {
                 }
                 FinaleSession session = mapSession(resultSet);
                 session.loadParticipants(loadParticipants(sessionId));
+                session.loadCurrentLives(loadCurrentLives(sessionId));
                 session.loadBodySnapshots(loadBodySnapshots(sessionId));
                 return Optional.of(session);
             }
@@ -208,6 +266,23 @@ public final class JdbcFinaleRepository {
                     participants.put(accountId, parseState(resultSet.getString("state")));
                 }
                 return participants;
+            }
+        }
+    }
+
+    private Map<UUID, UUID> loadCurrentLives(UUID sessionId) throws SQLException {
+        String sql = "SELECT account_id, current_life_id FROM finale_participants "
+                + "WHERE session_id = ? AND current_life_id IS NOT NULL";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                Map<UUID, UUID> lives = new LinkedHashMap<>();
+                while (resultSet.next()) {
+                    lives.put((UUID) resultSet.getObject("account_id"),
+                            (UUID) resultSet.getObject("current_life_id"));
+                }
+                return lives;
             }
         }
     }

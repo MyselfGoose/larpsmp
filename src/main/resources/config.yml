@@ -96,6 +96,10 @@ ace-hunt:
 finale:
   world: ""
   intermission-seconds: 180
+  # Price of the optional per-life kit, and the respawn-only protection window (seconds).
+  kit-price: 10
+  spawn-protection-seconds: 10
+  # Kit contents are saved in-game from an admin's inventory with: /larp finale kit save
   competitor-spawn: {}
   capture-points: {}
   egg-spawns: {}

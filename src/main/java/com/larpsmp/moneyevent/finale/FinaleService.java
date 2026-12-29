@@ -3,10 +3,12 @@ package com.larpsmp.moneyevent.finale;
 import com.larpsmp.moneyevent.team.Team;
 import com.larpsmp.moneyevent.team.TeamMember;
 import com.larpsmp.moneyevent.team.TeamService;
+import com.larpsmp.moneyevent.wallet.FinaleKitPurchaseResult;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -34,9 +36,21 @@ public final class FinaleService {
     private final Consumer<String> errorLogger;
     private FinaleWorldActions world = FinaleWorldActions.NOOP;
     private BooleanSupplier otherEventLive = () -> false;
+    private KitDebit kitDebit = (sessionId, accountId, lifeId, price) ->
+            FinaleKitPurchaseResult.storageFailure("Kit debit not wired.");
 
     private FinaleConfig config;
     private @Nullable FinaleSession activeSession;
+    /** Participants between death and respawn this session; in-memory, main-thread only. */
+    private final Set<UUID> awaitingRespawn = new HashSet<>();
+    private @Nullable FinaleKit cachedKit;
+    private boolean kitLoaded;
+
+    /** Seam for the idempotent kit debit so the service stays unit-testable without a live economy. */
+    @FunctionalInterface
+    public interface KitDebit {
+        FinaleKitPurchaseResult debit(String sessionId, UUID accountId, UUID lifeId, long price);
+    }
 
     public FinaleService(
             FinaleConfig config,
@@ -67,6 +81,10 @@ public final class FinaleService {
 
     public void setOtherEventLiveGuard(BooleanSupplier otherEventLive) {
         this.otherEventLive = Objects.requireNonNull(otherEventLive, "otherEventLive");
+    }
+
+    public void setKitDebit(KitDebit kitDebit) {
+        this.kitDebit = Objects.requireNonNull(kitDebit, "kitDebit");
     }
 
     public FinaleConfig config() {
@@ -159,6 +177,7 @@ public final class FinaleService {
             }
 
             activeSession = null;
+            awaitingRespawn.clear();
             Instant now = clock.instant();
             FinaleSession session = FinaleSession.create(UUID.randomUUID(), now);
             List<UUID> competitors = allCompetitors();
@@ -182,6 +201,7 @@ public final class FinaleService {
             for (UUID accountId : competitors) {
                 if (world.isOnline(accountId) && ensureSnapshot(session, accountId)) {
                     pullIn(accountId);
+                    beginLife(session, accountId);
                     pulled++;
                 }
             }
@@ -310,6 +330,9 @@ public final class FinaleService {
             // First sighting this session: snapshot once, then pull in.
             if (ensureSnapshot(session, accountId)) {
                 pullIn(accountId);
+                if (session.currentLife(accountId).isEmpty()) {
+                    beginLife(session, accountId);
+                }
             }
         }
     }
@@ -330,6 +353,165 @@ public final class FinaleService {
             }
             return Optional.empty();
         }
+    }
+
+    // --- FN-B: combat, respawn, kits ---
+
+    /** Primes the saved-kit cache from the database (called once at enable). */
+    public void loadKit() {
+        synchronized (lock) {
+            ensureKitLoaded();
+        }
+    }
+
+    /** True when there is a saved finale kit to sell. */
+    public boolean hasKit() {
+        synchronized (lock) {
+            ensureKitLoaded();
+            return cachedKit != null && !cachedKit.isEmpty();
+        }
+    }
+
+    public FinaleSpawnPoint competitorSpawn() {
+        return config.competitorSpawn();
+    }
+
+    public int spawnProtectionSeconds() {
+        return config.spawnProtectionSeconds();
+    }
+
+    /** True when this account is a live, non-spectator finale fighter who is not awaiting respawn. */
+    public boolean isActiveFighter(UUID accountId) {
+        synchronized (lock) {
+            return activeSession != null
+                    && activeSession.phase().isLive()
+                    && activeSession.isParticipant(accountId)
+                    && activeSession.participantState(accountId) == FinaleParticipantState.ACTIVE
+                    && !awaitingRespawn.contains(accountId);
+        }
+    }
+
+    /** Admin saves the finale kit from their own inventory. */
+    public AdminResult saveKit(UUID adminAccountId) {
+        Optional<FinaleKit> captured = world.captureKit(adminAccountId);
+        if (captured.isEmpty()) {
+            return AdminResult.error(
+                    "Your inventory is empty (or you are offline); nothing to save as the finale kit.");
+        }
+        try {
+            repository.upsertKit(captured.get());
+        } catch (SQLException exception) {
+            errorLogger.accept("Failed to save finale kit: " + exception.getMessage());
+            return AdminResult.error("Failed to save finale kit: " + exception.getMessage());
+        }
+        synchronized (lock) {
+            cachedKit = captured.get();
+            kitLoaded = true;
+        }
+        return AdminResult.ok("Finale kit saved from your inventory.");
+    }
+
+    /** Records that a live fighter has died; blocks kit purchase until they respawn. */
+    public void onDeath(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession != null && activeSession.phase().isLive()
+                    && activeSession.isParticipant(accountId)
+                    && activeSession.participantState(accountId) == FinaleParticipantState.ACTIVE) {
+                awaitingRespawn.add(accountId);
+            }
+        }
+    }
+
+    /**
+     * Handles a live fighter's respawn: mints a fresh life (re-enabling one kit purchase) and returns
+     * the finale spawn for the caller to apply. Empty when the account is not an active fighter.
+     */
+    public Optional<FinaleSpawnPoint> onRespawn(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession == null || !activeSession.phase().isLive()) {
+                return Optional.empty();
+            }
+            FinaleSession session = activeSession;
+            if (!session.isParticipant(accountId)
+                    || session.participantState(accountId) != FinaleParticipantState.ACTIVE) {
+                return Optional.empty();
+            }
+            awaitingRespawn.remove(accountId);
+            beginLife(session, accountId);
+            return Optional.of(config.competitorSpawn());
+        }
+    }
+
+    /** Buys the finale kit for the current life, once. */
+    public KitPurchaseOutcome purchaseKit(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession == null || !activeSession.phase().isLive()) {
+                return KitPurchaseOutcome.refused("No finale is running.");
+            }
+            FinaleSession session = activeSession;
+            if (!session.isParticipant(accountId)
+                    || session.participantState(accountId) != FinaleParticipantState.ACTIVE) {
+                return KitPurchaseOutcome.refused("Only active finale fighters can buy the kit.");
+            }
+            if (awaitingRespawn.contains(accountId)) {
+                return KitPurchaseOutcome.refused("Respawn before buying the kit.");
+            }
+            Optional<UUID> life = session.currentLife(accountId);
+            if (life.isEmpty()) {
+                return KitPurchaseOutcome.refused("No active life yet — rejoin the finale.");
+            }
+            ensureKitLoaded();
+            if (cachedKit == null || cachedKit.isEmpty()) {
+                return KitPurchaseOutcome.refused("No finale kit has been configured.");
+            }
+            FinaleKitPurchaseResult result = kitDebit.debit(
+                    session.sessionId().toString(), accountId, life.get(), config.kitPrice());
+            return switch (result.status()) {
+                case PURCHASED -> {
+                    world.applyKit(accountId, cachedKit);
+                    yield KitPurchaseOutcome.purchased(
+                            "Finale kit purchased. Balance: $" + result.balanceAfter() + ".");
+                }
+                case ALREADY_PURCHASED -> KitPurchaseOutcome.refused("You already bought the kit this life.");
+                case INSUFFICIENT_FUNDS -> KitPurchaseOutcome.refused(result.message());
+                case WALLET_NOT_FOUND -> KitPurchaseOutcome.refused("No wallet found for your account.");
+                default -> KitPurchaseOutcome.refused("Kit purchase failed. Try again.");
+            };
+        }
+    }
+
+    private void beginLife(FinaleSession session, UUID accountId) {
+        UUID lifeId = UUID.randomUUID();
+        session.setCurrentLife(accountId, lifeId);
+        try {
+            repository.updateParticipantLife(session.sessionId(), accountId, lifeId);
+        } catch (SQLException exception) {
+            errorLogger.accept("Failed to persist finale life for " + accountId + ": "
+                    + exception.getMessage());
+        }
+        offerKit(accountId);
+    }
+
+    private void offerKit(UUID accountId) {
+        ensureKitLoaded();
+        if (cachedKit == null || cachedKit.isEmpty()) {
+            return;
+        }
+        world.send(accountId,
+                "Finale kit available for $" + config.kitPrice() + " — buy it with /finale kit");
+    }
+
+    private void ensureKitLoaded() {
+        if (kitLoaded) {
+            return;
+        }
+        try {
+            cachedKit = repository.findKit().orElse(null);
+        } catch (SQLException exception) {
+            errorLogger.accept("Failed to load finale kit: " + exception.getMessage());
+            cachedKit = null;
+        }
+        kitLoaded = true;
     }
 
     // --- internals ---
@@ -376,6 +558,7 @@ public final class FinaleService {
         if (broadcast) {
             world.broadcast(config.messages().stopped());
         }
+        awaitingRespawn.clear();
         activeSession = allRestored ? null : session;
         return allRestored;
     }
@@ -455,6 +638,16 @@ public final class FinaleService {
 
         public static AdminResult error(String message) {
             return new AdminResult(false, message);
+        }
+    }
+
+    public record KitPurchaseOutcome(boolean success, String message) {
+        public static KitPurchaseOutcome purchased(String message) {
+            return new KitPurchaseOutcome(true, message);
+        }
+
+        public static KitPurchaseOutcome refused(String message) {
+            return new KitPurchaseOutcome(false, message);
         }
     }
 }

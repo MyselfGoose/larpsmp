@@ -23,6 +23,8 @@ public final class FinaleConfig {
     private final List<FinaleSpawnPoint> eggSpawns;
     private final FinaleCuboid portal;
     private final int intermissionSeconds;
+    private final int kitPrice;
+    private final int spawnProtectionSeconds;
     private final Messages messages;
 
     public FinaleConfig(
@@ -32,6 +34,8 @@ public final class FinaleConfig {
             List<FinaleSpawnPoint> eggSpawns,
             FinaleCuboid portal,
             int intermissionSeconds,
+            int kitPrice,
+            int spawnProtectionSeconds,
             Messages messages
     ) {
         this.worldName = (worldName == null || worldName.isBlank()) ? null : worldName.trim();
@@ -42,6 +46,8 @@ public final class FinaleConfig {
         this.intermissionSeconds = intermissionSeconds <= 0
                 ? FinaleRules.DEFAULT_INTERMISSION_SECONDS
                 : intermissionSeconds;
+        this.kitPrice = Math.max(0, kitPrice);
+        this.spawnProtectionSeconds = Math.max(0, spawnProtectionSeconds);
         this.messages = Objects.requireNonNull(messages, "messages");
     }
 
@@ -73,6 +79,14 @@ public final class FinaleConfig {
         return intermissionSeconds;
     }
 
+    public int kitPrice() {
+        return kitPrice;
+    }
+
+    public int spawnProtectionSeconds() {
+        return spawnProtectionSeconds;
+    }
+
     public Duration intermissionDuration() {
         return Duration.ofSeconds(intermissionSeconds);
     }
@@ -82,13 +96,13 @@ public final class FinaleConfig {
     }
 
     public FinaleConfig withWorld(@Nullable String world) {
-        return new FinaleConfig(
-                world, competitorSpawn, capturePoints, eggSpawns, portal, intermissionSeconds, messages);
+        return new FinaleConfig(world, competitorSpawn, capturePoints, eggSpawns, portal,
+                intermissionSeconds, kitPrice, spawnProtectionSeconds, messages);
     }
 
     public FinaleConfig withCompetitorSpawn(FinaleSpawnPoint spawn) {
-        return new FinaleConfig(
-                worldName, spawn, capturePoints, eggSpawns, portal, intermissionSeconds, messages);
+        return new FinaleConfig(worldName, spawn, capturePoints, eggSpawns, portal,
+                intermissionSeconds, kitPrice, spawnProtectionSeconds, messages);
     }
 
     public FinaleConfig withCapturePoint(int oneBased, FinaleCuboid cuboid) {
@@ -97,8 +111,8 @@ public final class FinaleConfig {
         }
         List<FinaleCuboid> updated = new ArrayList<>(capturePoints);
         updated.set(oneBased - 1, cuboid);
-        return new FinaleConfig(
-                worldName, competitorSpawn, updated, eggSpawns, portal, intermissionSeconds, messages);
+        return new FinaleConfig(worldName, competitorSpawn, updated, eggSpawns, portal,
+                intermissionSeconds, kitPrice, spawnProtectionSeconds, messages);
     }
 
     public FinaleConfig withEggSpawn(int oneBased, FinaleSpawnPoint spawn) {
@@ -107,13 +121,13 @@ public final class FinaleConfig {
         }
         List<FinaleSpawnPoint> updated = new ArrayList<>(eggSpawns);
         updated.set(oneBased - 1, spawn);
-        return new FinaleConfig(
-                worldName, competitorSpawn, capturePoints, updated, portal, intermissionSeconds, messages);
+        return new FinaleConfig(worldName, competitorSpawn, capturePoints, updated, portal,
+                intermissionSeconds, kitPrice, spawnProtectionSeconds, messages);
     }
 
     public FinaleConfig withPortal(FinaleCuboid cuboid) {
-        return new FinaleConfig(
-                worldName, competitorSpawn, capturePoints, eggSpawns, cuboid, intermissionSeconds, messages);
+        return new FinaleConfig(worldName, competitorSpawn, capturePoints, eggSpawns, cuboid,
+                intermissionSeconds, kitPrice, spawnProtectionSeconds, messages);
     }
 
     public static FinaleConfig defaults() {
@@ -124,6 +138,8 @@ public final class FinaleConfig {
                 List.of(),
                 FinaleCuboid.undefined(),
                 FinaleRules.DEFAULT_INTERMISSION_SECONDS,
+                FinaleRules.DEFAULT_KIT_PRICE,
+                FinaleRules.DEFAULT_SPAWN_PROTECTION_SECONDS,
                 Messages.defaults());
     }
 
@@ -153,9 +169,13 @@ public final class FinaleConfig {
 
         FinaleCuboid portal = readCuboid(root.getConfigurationSection("portal"));
         int intermission = root.getInt("intermission-seconds", FinaleRules.DEFAULT_INTERMISSION_SECONDS);
+        int kitPrice = root.getInt("kit-price", FinaleRules.DEFAULT_KIT_PRICE);
+        int spawnProtection = root.getInt(
+                "spawn-protection-seconds", FinaleRules.DEFAULT_SPAWN_PROTECTION_SECONDS);
         Messages messages = Messages.from(root.getConfigurationSection("messages"));
 
-        return new FinaleConfig(world, competitorSpawn, points, eggs, portal, intermission, messages);
+        return new FinaleConfig(world, competitorSpawn, points, eggs, portal,
+                intermission, kitPrice, spawnProtection, messages);
     }
 
     private static List<FinaleCuboid> normalizeCuboids(@Nullable List<FinaleCuboid> source, int size) {

@@ -12,5 +12,6 @@ public enum TransactionType {
     EVENT_REWARD,
     RESCUE_PAYMENT,
     AUCTION_PAYMENT,
+    FINALE_KIT,
     REVERSAL
 }

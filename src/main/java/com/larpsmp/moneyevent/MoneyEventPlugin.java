@@ -21,7 +21,9 @@ import com.larpsmp.moneyevent.gladiator.GladiatorTickTask;
 import com.larpsmp.moneyevent.gladiator.JdbcGladiatorRepository;
 import com.larpsmp.moneyevent.finale.BukkitFinaleWorldActions;
 import com.larpsmp.moneyevent.finale.FinaleBossBar;
+import com.larpsmp.moneyevent.finale.FinaleCombatListener;
 import com.larpsmp.moneyevent.finale.FinaleCommandController;
+import com.larpsmp.moneyevent.finale.FinalePlayerCommandController;
 import com.larpsmp.moneyevent.finale.FinaleConfig;
 import com.larpsmp.moneyevent.finale.FinaleConfigWriter;
 import com.larpsmp.moneyevent.finale.FinaleListener;
@@ -111,6 +113,7 @@ import com.larpsmp.moneyevent.team.TeamCommandController;
 import com.larpsmp.moneyevent.team.TeamService;
 import com.larpsmp.moneyevent.wallet.JdbcMoneyRepository;
 import com.larpsmp.moneyevent.wallet.MoneyService;
+import com.larpsmp.moneyevent.wallet.WalletAccount;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.util.Objects;
@@ -589,6 +592,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
             FinaleConfigWriter.write(this, finaleService.config());
             finaleService.setWorldActions(new BukkitFinaleWorldActions(
                     this, accountSessionManager, message -> getLogger().severe(message)));
+            finaleService.setKitDebit(moneyService::processFinaleKitPurchase);
 
             // Mutually exclusive events. Finale blocks (and is blocked by) capture, Ace Hunt and
             // Gladiators; Ace Hunt/Gladiators additionally block each other as before.
@@ -639,18 +643,33 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     gladiatorService, teamService, accountSessionManager);
             gladiatorService.restoreFromDatabase();
 
+            java.util.function.Function<com.larpsmp.moneyevent.command.CommandSource,
+                    java.util.Optional<java.util.UUID>> finaleAccountResolver = source ->
+                    source.playerId().flatMap(minecraftUuid -> {
+                        try {
+                            return moneyService.account(minecraftUuid).map(WalletAccount::accountId);
+                        } catch (IOException exception) {
+                            return java.util.Optional.empty();
+                        }
+                    });
             FinaleCommandController finaleCommands = new FinaleCommandController(
                     finaleService,
                     updated -> FinaleConfigWriter.write(this, updated),
                     () -> {
                         reloadConfig();
                         finaleService.replaceConfig(FinaleConfig.from(getConfig()));
-                    });
+                    },
+                    finaleAccountResolver);
+            FinalePlayerCommandController finalePlayerCommands = new FinalePlayerCommandController(
+                    finaleService, finaleAccountResolver);
             FinaleBossBar finBossBar = new FinaleBossBar(finaleService);
             finaleBossBar = finBossBar;
             FinaleListener finaleListener = new FinaleListener(
                     finaleService, accountSessionManager, this);
+            FinaleCombatListener finaleCombatListener = new FinaleCombatListener(
+                    finaleService, accountSessionManager);
             finaleService.restoreFromDatabase();
+            finaleService.loadKit();
 
             MoneyCommandController controller = new MoneyCommandController(
                     moneyService,
@@ -681,9 +700,10 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     accountAdmins,
                     bidCommands,
                     auctionPayCommands,
-                    gladiatorPlayerCommands);
+                    gladiatorPlayerCommands,
+                    finalePlayerCommands);
             for (String commandName : new String[] {
-                    "balance", "pay", "top", "team", "help", "bid", "auction", "gladiator", "larp"}) {
+                    "balance", "pay", "top", "team", "help", "bid", "auction", "gladiator", "finale", "larp"}) {
                 var command = Objects.requireNonNull(getCommand(commandName),
                         "Command missing from plugin.yml: " + commandName);
                 command.setExecutor(commands);
@@ -763,6 +783,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
             gladiatorTickTask.start(this);
 
             getServer().getPluginManager().registerEvents(finaleListener, this);
+            getServer().getPluginManager().registerEvents(finaleCombatListener, this);
             finaleTickTask = new FinaleTickTask(finaleService, finBossBar);
             finaleTickTask.start(this);
 

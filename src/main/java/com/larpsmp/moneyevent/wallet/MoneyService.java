@@ -898,6 +898,61 @@ public final class MoneyService implements AutoCloseable {
                 externalId);
     }
 
+    /**
+     * Idempotent finale kit debit for one participant life.
+     *
+     * <p>External id is {@code finale:<sessionId>:<accountId>:<lifeId>} under the
+     * {@code FINALE_KIT} settlement kind, so a double-click (or retry) never double-charges and a
+     * second purchase in the same life is reported as already-bought without a new debit. A
+     * {@code price} of 0 records a no-op settlement (free kit).
+     */
+    public synchronized FinaleKitPurchaseResult processFinaleKitPurchase(
+            String sessionId, UUID accountId, UUID lifeId, long price) {
+        ensureOpenUnchecked();
+        if (sessionId == null || sessionId.isBlank() || accountId == null || lifeId == null) {
+            return FinaleKitPurchaseResult.invalid("sessionId, accountId and lifeId are required.");
+        }
+        if (price < 0) {
+            return FinaleKitPurchaseResult.invalid("Price cannot be negative.");
+        }
+        String externalId = "finale:" + sessionId + ":" + accountId + ":" + lifeId;
+        Instant now = Instant.now();
+        try {
+            if (money.findSettlement(EconomyRules.SETTLEMENT_KIND_FINALE_KIT, externalId).isPresent()) {
+                return FinaleKitPurchaseResult.alreadyPurchased();
+            }
+            JdbcMoneyRepository.WalletRow wallet = money.findWalletByAccountId(accountId).orElse(null);
+            if (wallet == null) {
+                return FinaleKitPurchaseResult.walletNotFound();
+            }
+            long before = wallet.balance();
+            if (price == 0) {
+                money.insertSettlementNoOp(
+                        EconomyRules.SETTLEMENT_KIND_FINALE_KIT, externalId,
+                        EconomyRules.OUTCOME_NO_OP, "Finale kit (free)");
+                return FinaleKitPurchaseResult.purchased(before);
+            }
+            if (before < price) {
+                return FinaleKitPurchaseResult.insufficientFunds(before, price);
+            }
+            long after = before - price;
+            UUID transactionId = UUID.randomUUID();
+            TransactionRecord record = new TransactionRecord(
+                    transactionId, now, TransactionType.FINALE_KIT, TransactionStatus.SUCCESS,
+                    price, "Finale kit purchase", null, accountId, null, before, after, null, null, "");
+            JdbcMoneyRepository.SettlementRow settlement = new JdbcMoneyRepository.SettlementRow(
+                    EconomyRules.SETTLEMENT_KIND_FINALE_KIT, externalId,
+                    EconomyRules.OUTCOME_APPLIED, transactionId, price, "Finale kit purchase", now);
+            money.commitSettlement(JdbcMoneyRepository.SettlementCommit.of(
+                    Map.of(accountId, after), List.of(record), settlement));
+            notifyBalanceChanged(wallet.minecraftUuid(), after);
+            return FinaleKitPurchaseResult.purchased(after);
+        } catch (SQLException exception) {
+            logStorageFailure("processFinaleKitPurchase " + externalId, exception);
+            return FinaleKitPurchaseResult.storageFailure(exception.getMessage());
+        }
+    }
+
     public synchronized DeathPaymentResult processDeathPayment(DeathPaymentRequest request) {
         ensureOpenUnchecked();
         ensureTeams();

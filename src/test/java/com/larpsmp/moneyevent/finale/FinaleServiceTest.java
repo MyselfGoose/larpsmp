@@ -194,6 +194,81 @@ class FinaleServiceTest {
         }
     }
 
+    @Test
+    void kitPurchaseDebitsOnceAndIsIdempotentPerLife() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.saveKit(a).success());
+            assertTrue(fixture.service.start().success());
+            long before = fixture.balanceOf(a);
+
+            FinaleService.KitPurchaseOutcome first = fixture.service.purchaseKit(a);
+            assertTrue(first.success(), first.message());
+            assertTrue(fixture.world.calls.contains("applykit " + a));
+            assertEquals(before - 10, fixture.balanceOf(a));
+
+            // Second buy, same life: refused, no second debit.
+            fixture.world.calls.clear();
+            FinaleService.KitPurchaseOutcome second = fixture.service.purchaseKit(a);
+            assertFalse(second.success());
+            assertTrue(second.message().toLowerCase().contains("already"), second.message());
+            assertFalse(fixture.world.calls.contains("applykit " + a));
+            assertEquals(before - 10, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void kitPurchaseRefusedWhenInsufficientFunds() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.saveKit(a).success());
+            assertTrue(fixture.service.start().success());
+            fixture.setBalance(a, 3);
+
+            FinaleService.KitPurchaseOutcome outcome = fixture.service.purchaseKit(a);
+            assertFalse(outcome.success());
+            assertTrue(outcome.message().contains("Need $10"), outcome.message());
+            assertEquals(3, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void newLifeAfterRespawnReenablesKitPurchase() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.saveKit(a).success());
+            assertTrue(fixture.service.start().success());
+            long before = fixture.balanceOf(a);
+
+            assertTrue(fixture.service.purchaseKit(a).success());
+            // Dead → refused until respawn.
+            fixture.service.onDeath(a);
+            assertFalse(fixture.service.purchaseKit(a).success());
+
+            // Respawn mints a new life; one more purchase is allowed.
+            assertTrue(fixture.service.onRespawn(a).isPresent());
+            FinaleService.KitPurchaseOutcome secondLife = fixture.service.purchaseKit(a);
+            assertTrue(secondLife.success(), secondLife.message());
+            assertEquals(before - 20, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void kitPurchaseRefusedWhenNoKitConfigured() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.start().success());
+
+            FinaleService.KitPurchaseOutcome outcome = fixture.service.purchaseKit(a);
+            assertFalse(outcome.success());
+            assertTrue(outcome.message().toLowerCase().contains("no finale kit"), outcome.message());
+        }
+    }
+
     // --- fixture ---
 
     private static Fixture open() throws Exception {
@@ -251,7 +326,17 @@ class FinaleServiceTest {
                     .withCompetitorSpawn(FinaleSpawnPoint.undefined().at("finale", 0.5, 65, 0.5, 0, 0));
             this.service = new FinaleService(config, repository, teams, clock, errors::add);
             this.service.setWorldActions(world);
+            this.service.setKitDebit(fixture.money()::processFinaleKitPurchase);
             scrub();
+        }
+
+        long balanceOf(UUID accountId) throws Exception {
+            return fixture.money().accountByAccountId(accountId).orElseThrow().balance();
+        }
+
+        void setBalance(UUID accountId, long balance) throws Exception {
+            UUID minecraftUuid = fixture.money().accountByAccountId(accountId).orElseThrow().minecraftUuid();
+            fixture.money().set(minecraftUuid, balance, "test", null);
         }
 
         void advance(Duration duration) {
@@ -261,6 +346,7 @@ class FinaleServiceTest {
         FinaleService reopenService() {
             this.service = new FinaleService(config, repository, teams, clock, errors::add);
             this.service.setWorldActions(world);
+            this.service.setKitDebit(fixture.money()::processFinaleKitPurchase);
             return service;
         }
 
@@ -289,6 +375,7 @@ class FinaleServiceTest {
             try (var connection = fixture.dataSource().getConnection();
                  var statement = connection.createStatement()) {
                 statement.executeUpdate("DELETE FROM finale_body_snapshots");
+                statement.executeUpdate("DELETE FROM finale_kits");
                 statement.executeUpdate("DELETE FROM finale_participants");
                 statement.executeUpdate("UPDATE finale_runtime SET active_session_id = NULL");
                 statement.executeUpdate("DELETE FROM finale_sessions");
@@ -356,6 +443,25 @@ class FinaleServiceTest {
         public boolean restoreBody(FinaleBodySnapshot snapshot) {
             calls.add("restore " + snapshot.accountId());
             return true;
+        }
+
+        @Override
+        public Optional<FinaleKit> captureKit(UUID accountId) {
+            if (!online.contains(accountId)) {
+                return Optional.empty();
+            }
+            return Optional.of(new FinaleKit(
+                    new byte[] {1}, new byte[] {2}, new byte[0], Instant.parse("2026-12-05T18:00:00Z")));
+        }
+
+        @Override
+        public void applyKit(UUID accountId, FinaleKit kit) {
+            calls.add("applykit " + accountId);
+        }
+
+        @Override
+        public void send(UUID accountId, String message) {
+            calls.add("send " + accountId);
         }
 
         @Override

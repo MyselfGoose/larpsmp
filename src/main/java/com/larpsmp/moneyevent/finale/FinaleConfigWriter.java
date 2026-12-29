@@ -29,6 +29,8 @@ public final class FinaleConfigWriter {
 
         writeCuboid(plugin, "finale.portal", config.portal());
         plugin.getConfig().set("finale.intermission-seconds", config.intermissionSeconds());
+        plugin.getConfig().set("finale.kit-price", config.kitPrice());
+        plugin.getConfig().set("finale.spawn-protection-seconds", config.spawnProtectionSeconds());
 
         FinaleConfig.Messages messages = config.messages();
         plugin.getConfig().set("finale.messages.started", messages.started());

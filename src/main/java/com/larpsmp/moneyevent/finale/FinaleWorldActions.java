@@ -32,6 +32,15 @@ public interface FinaleWorldActions {
         return Optional.empty();
     }
 
+    /** Captures the admin's current inventory as the saved finale kit, or empty if offline. */
+    default Optional<FinaleKit> captureKit(UUID accountId) {
+        return Optional.empty();
+    }
+
+    /** Replaces the player's inventory/armor/offhand with the saved kit (main thread). */
+    default void applyKit(UUID accountId, FinaleKit kit) {
+    }
+
     /**
      * Restores a participant's pre-finale body.
      *
