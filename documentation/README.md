@@ -12,6 +12,7 @@ Older paths under [`docs/`](../docs/) redirect here. Prefer these pages when rea
 | Gameplay rules | [Competition rules](02-competition-rules/economy.md) |
 | How the plugin is built | [System overview](03-architecture/system-overview.md) |
 | Running a local server | [Getting started](04-development/getting-started.md) |
+| Next features to build | [Development roadmap](06-roadmap/roadmap.md) |
 
 ## Status legend
 
@@ -45,6 +46,7 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
   - [Mystery shulker auctions](02-competition-rules/events/auctions.md)
   - [Gladiators](02-competition-rules/events/gladiators.md)
   - [Ace Hunt](02-competition-rules/events/ace-hunt.md)
+  - Day 5 finale — **Planned** ([roadmap](06-roadmap/categories/02-day-five-finale/README.md))
 - [Ending and schedule](02-competition-rules/ending-and-schedule.md)
 
 ### 03 — Architecture
@@ -67,6 +69,15 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 ### User guide (testing handbook)
 
 - [LarpSMP Testing Handbook](user-guide/README.md) — player / host / tester PDF and editable HTML source (`user-guide/dist/LarpSMP-Testing-Handbook.pdf`)
+
+### 06 — Development roadmap
+
+Same branch-by-branch format as the original plan. Sections 1–13 are **DONE** on `main`; §15+ is the next work.
+
+- [**Working roadmap (start here)**](06-roadmap/roadmap.md) — DONE / NEXT / QUEUED, progress glance, must-ship tables
+- [Folder index + detailed specs](06-roadmap/README.md)
+- [Stakeholder traceability](06-roadmap/traceability.md)
+- Specs: [Persistent login](06-roadmap/categories/01-persistent-login/README.md) · [Day 5 finale](06-roadmap/categories/02-day-five-finale/README.md) · [Public website](06-roadmap/categories/03-public-website/README.md)
 
 ### Assets
 
