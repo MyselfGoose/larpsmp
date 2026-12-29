@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,6 +33,7 @@ public final class CaptureService {
     private final Clock clock;
     private final Consumer<String> errorLogger;
     private final List<CaptureEventListener> listeners = new ArrayList<>();
+    private BooleanSupplier otherEventLive = () -> false;
 
     private CaptureConfig config;
     private CaptureProgressEngine engine;
@@ -64,6 +66,18 @@ public final class CaptureService {
 
     public void addListener(CaptureEventListener listener) {
         listeners.add(Objects.requireNonNull(listener, "listener"));
+    }
+
+    /** Guard that is true while a mutually exclusive event (Ace Hunt, Gladiators, finale) is live. */
+    public void setOtherEventLiveGuard(BooleanSupplier otherEventLive) {
+        this.otherEventLive = Objects.requireNonNull(otherEventLive, "otherEventLive");
+    }
+
+    /** True while a non-terminal capture session is running; blocks the finale and vice versa. */
+    public boolean isLive() {
+        synchronized (lock) {
+            return activeSession != null && !activeSession.isTerminal();
+        }
     }
 
     public CaptureConfig config() {
@@ -128,6 +142,10 @@ public final class CaptureService {
         synchronized (lock) {
             if (activeSession != null && !activeSession.isTerminal()) {
                 return StartResult.alreadyActive(activeSession);
+            }
+            if (otherEventLive.getAsBoolean()) {
+                return StartResult.failed(
+                        "Another event (Ace Hunt, Gladiators, or the finale) is live. Stop it first.");
             }
             Instant now = clock.instant();
             String dayKey = dayKey(now);

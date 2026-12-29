@@ -2,6 +2,7 @@ package com.larpsmp.moneyevent.command;
 
 import com.larpsmp.moneyevent.acehunt.AceHuntCommandController;
 import com.larpsmp.moneyevent.auction.AuctionCommandController;
+import com.larpsmp.moneyevent.finale.FinaleCommandController;
 import com.larpsmp.moneyevent.gladiator.GladiatorCommandController;
 import com.larpsmp.moneyevent.auth.Account;
 import com.larpsmp.moneyevent.auth.AccountAdminRepository;
@@ -56,6 +57,7 @@ public final class MoneyCommandController {
     private final @Nullable AuctionCommandController auctionCommands;
     private final @Nullable AceHuntCommandController aceHuntCommands;
     private final @Nullable GladiatorCommandController gladiatorCommands;
+    private final @Nullable FinaleCommandController finaleCommands;
     private final @Nullable JdbcCombatKillRepository killRepository;
     private final @Nullable AccountRepository accounts;
     private @Nullable RememberSessionRepository rememberSessions;
@@ -68,7 +70,7 @@ public final class MoneyCommandController {
             Consumer<String> errorLogger,
             MoneyAdminAuthorizer authorizer) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, null, null, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -80,7 +82,7 @@ public final class MoneyCommandController {
             MoneyAdminAuthorizer authorizer,
             @Nullable TeamCommandController teamCommands) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, null, null, null,
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -94,7 +96,7 @@ public final class MoneyCommandController {
             @Nullable TeamService teams,
             @Nullable BalanceDisplayControl balanceDisplay) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, null, null, null, null, null, null, null, null);
+                balanceDisplay, null, null, null, null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -109,7 +111,7 @@ public final class MoneyCommandController {
             @Nullable BalanceDisplayControl balanceDisplay,
             @Nullable AccountAdminService accountAdmins) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, accountAdmins, null, null, null, null, null, null, null);
+                balanceDisplay, accountAdmins, null, null, null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -125,7 +127,7 @@ public final class MoneyCommandController {
             @Nullable AccountAdminService accountAdmins,
             @Nullable CaptureCommandController captureCommands) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, accountAdmins, captureCommands, null, null, null, null, null, null);
+                balanceDisplay, accountAdmins, captureCommands, null, null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -142,7 +144,7 @@ public final class MoneyCommandController {
             @Nullable CaptureCommandController captureCommands,
             @Nullable SpawnCommandController spawnCommands) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, accountAdmins, captureCommands, spawnCommands, null, null, null, null, null);
+                balanceDisplay, accountAdmins, captureCommands, spawnCommands, null, null, null, null, null, null);
     }
 
     public MoneyCommandController(
@@ -161,7 +163,7 @@ public final class MoneyCommandController {
             @Nullable JdbcCombatKillRepository killRepository,
             @Nullable AccountRepository accounts) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, accountAdmins, captureCommands, spawnCommands, null, null, null,
+                balanceDisplay, accountAdmins, captureCommands, spawnCommands, null, null, null, null,
                 killRepository, accounts);
     }
 
@@ -182,7 +184,7 @@ public final class MoneyCommandController {
             @Nullable JdbcCombatKillRepository killRepository,
             @Nullable AccountRepository accounts) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
-                balanceDisplay, accountAdmins, captureCommands, spawnCommands, auctionCommands, null, null,
+                balanceDisplay, accountAdmins, captureCommands, spawnCommands, auctionCommands, null, null, null,
                 killRepository, accounts);
     }
 
@@ -205,7 +207,7 @@ public final class MoneyCommandController {
             @Nullable AccountRepository accounts) {
         this(money, lookup, onlinePlayers, notifications, errorLogger, authorizer, teamCommands, teams,
                 balanceDisplay, accountAdmins, captureCommands, spawnCommands, auctionCommands, aceHuntCommands,
-                null, killRepository, accounts);
+                null, null, killRepository, accounts);
     }
 
     public MoneyCommandController(
@@ -224,6 +226,7 @@ public final class MoneyCommandController {
             @Nullable AuctionCommandController auctionCommands,
             @Nullable AceHuntCommandController aceHuntCommands,
             @Nullable GladiatorCommandController gladiatorCommands,
+            @Nullable FinaleCommandController finaleCommands,
             @Nullable JdbcCombatKillRepository killRepository,
             @Nullable AccountRepository accounts) {
         this.money = money;
@@ -241,6 +244,7 @@ public final class MoneyCommandController {
         this.auctionCommands = auctionCommands;
         this.aceHuntCommands = aceHuntCommands;
         this.gladiatorCommands = gladiatorCommands;
+        this.finaleCommands = finaleCommands;
         this.killRepository = killRepository;
         this.accounts = accounts;
     }
@@ -395,6 +399,9 @@ public final class MoneyCommandController {
             return;
         }
         if (arguments.length >= 1 && gladiatorCommands != null && gladiatorCommands.handle(source, arguments)) {
+            return;
+        }
+        if (arguments.length >= 1 && finaleCommands != null && finaleCommands.handle(source, arguments)) {
             return;
         }
         if (arguments.length >= 1 && teamCommands != null && teamCommands.handle(source, arguments)) {
@@ -1049,6 +1056,7 @@ public final class MoneyCommandController {
                     candidates.add("auction");
                     candidates.add("acehunt");
                     candidates.add("gladiators");
+                    candidates.add("finale");
                 }
                 if (source.isConsole() || source.isServerOperator()) {
                     candidates.add("serverop");
@@ -1068,6 +1076,8 @@ public final class MoneyCommandController {
                 return aceHuntCommands.tabComplete(source, arguments);
             } else if (arguments[0].equalsIgnoreCase("gladiators") && gladiatorCommands != null) {
                 return gladiatorCommands.tabComplete(source, arguments);
+            } else if (arguments[0].equalsIgnoreCase("finale") && finaleCommands != null) {
+                return finaleCommands.tabComplete(source, arguments);
             } else if (arguments[0].equalsIgnoreCase("op")
                     || arguments[0].equalsIgnoreCase("deop")
                     || arguments[0].equalsIgnoreCase("serverop")

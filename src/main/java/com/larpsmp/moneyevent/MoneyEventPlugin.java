@@ -19,6 +19,15 @@ import com.larpsmp.moneyevent.gladiator.GladiatorPlayerCommandController;
 import com.larpsmp.moneyevent.gladiator.GladiatorService;
 import com.larpsmp.moneyevent.gladiator.GladiatorTickTask;
 import com.larpsmp.moneyevent.gladiator.JdbcGladiatorRepository;
+import com.larpsmp.moneyevent.finale.BukkitFinaleWorldActions;
+import com.larpsmp.moneyevent.finale.FinaleBossBar;
+import com.larpsmp.moneyevent.finale.FinaleCommandController;
+import com.larpsmp.moneyevent.finale.FinaleConfig;
+import com.larpsmp.moneyevent.finale.FinaleConfigWriter;
+import com.larpsmp.moneyevent.finale.FinaleListener;
+import com.larpsmp.moneyevent.finale.FinaleService;
+import com.larpsmp.moneyevent.finale.FinaleTickTask;
+import com.larpsmp.moneyevent.finale.JdbcFinaleRepository;
 import com.larpsmp.moneyevent.auction.AuctionCommandController;
 import com.larpsmp.moneyevent.auction.AuctionConfig;
 import com.larpsmp.moneyevent.auction.AuctionConfigWriter;
@@ -126,6 +135,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
     private AceHuntBossBar aceHuntBossBar;
     private GladiatorService gladiatorService;
     private GladiatorBossBar gladiatorBossBar;
+    private FinaleService finaleService;
+    private FinaleBossBar finaleBossBar;
     private BalanceDisplayControl balanceDisplay;
     private AuthSessionManager authSessionManager;
     private AccountSessionManager accountSessionManager;
@@ -137,6 +148,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
     private CaptureTickTask captureTickTask;
     private AceHuntTickTask aceHuntTickTask;
     private GladiatorTickTask gladiatorTickTask;
+    private FinaleTickTask finaleTickTask;
     private boolean databaseReady;
 
     @Override
@@ -567,15 +579,41 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     accountSessionManager,
                     teamService,
                     message -> getLogger().severe(message)));
-            aceHuntService.setOtherEventLiveGuard(gladiatorService::isLive);
-            gladiatorService.setOtherEventLiveGuard(aceHuntService::isLive);
+            FinaleConfig finaleConfig = FinaleConfig.from(getConfig());
+            JdbcFinaleRepository finaleRepository = new JdbcFinaleRepository(dataSource);
+            finaleService = new FinaleService(
+                    finaleConfig,
+                    finaleRepository,
+                    teamService,
+                    message -> getLogger().severe(message));
+            FinaleConfigWriter.write(this, finaleService.config());
+            finaleService.setWorldActions(new BukkitFinaleWorldActions(
+                    this, accountSessionManager, message -> getLogger().severe(message)));
+
+            // Mutually exclusive events. Finale blocks (and is blocked by) capture, Ace Hunt and
+            // Gladiators; Ace Hunt/Gladiators additionally block each other as before.
+            aceHuntService.setOtherEventLiveGuard(
+                    () -> gladiatorService.isLive() || finaleService.isLive());
+            gladiatorService.setOtherEventLiveGuard(
+                    () -> aceHuntService.isLive() || finaleService.isLive());
+            captureService.setOtherEventLiveGuard(() -> finaleService.isLive());
+            finaleService.setOtherEventLiveGuard(
+                    () -> captureService.isLive() || aceHuntService.isLive() || gladiatorService.isLive());
+
             playerStateService.setFrozenBodySource(accountId -> {
-                GladiatorService service = gladiatorService;
-                if (service == null) {
-                    return java.util.Optional.empty();
+                GladiatorService glad = gladiatorService;
+                if (glad != null) {
+                    java.util.Optional<com.larpsmp.moneyevent.playerstate.AccountPlayerState> gladBody =
+                            glad.frozenBody(accountId).map(BukkitGladiatorWorldActions::toAccountState);
+                    if (gladBody.isPresent()) {
+                        return gladBody;
+                    }
                 }
-                return service.frozenBody(accountId)
-                        .map(BukkitGladiatorWorldActions::toAccountState);
+                FinaleService fin = finaleService;
+                if (fin != null) {
+                    return fin.frozenBody(accountId).map(BukkitFinaleWorldActions::toAccountState);
+                }
+                return java.util.Optional.empty();
             });
             teamService.addRosterChangeListener((teamIds, accountIds) -> {
                 GladiatorService service = gladiatorService;
@@ -601,6 +639,19 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     gladiatorService, teamService, accountSessionManager);
             gladiatorService.restoreFromDatabase();
 
+            FinaleCommandController finaleCommands = new FinaleCommandController(
+                    finaleService,
+                    updated -> FinaleConfigWriter.write(this, updated),
+                    () -> {
+                        reloadConfig();
+                        finaleService.replaceConfig(FinaleConfig.from(getConfig()));
+                    });
+            FinaleBossBar finBossBar = new FinaleBossBar(finaleService);
+            finaleBossBar = finBossBar;
+            FinaleListener finaleListener = new FinaleListener(
+                    finaleService, accountSessionManager, this);
+            finaleService.restoreFromDatabase();
+
             MoneyCommandController controller = new MoneyCommandController(
                     moneyService,
                     walletLookup,
@@ -617,6 +668,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     auctionCommands,
                     aceHuntCommands,
                     gladiatorCommands,
+                    finaleCommands,
                     killRepository,
                     moneyAccounts);
             TeamInfoCommandController teamInfoCommands = new TeamInfoCommandController(
@@ -696,6 +748,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
                             aceBossBar.showTo(event.getPlayer());
                             gladBossBar.showTo(event.getPlayer());
+                            finBossBar.showTo(event.getPlayer());
                         }
                     }, this);
             captureTickTask = new CaptureTickTask(captureService, occupancy, bossBar, tempBlocks);
@@ -708,6 +761,10 @@ public final class MoneyEventPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(gladiatorListener, this);
             gladiatorTickTask = new GladiatorTickTask(gladiatorService, gladBossBar);
             gladiatorTickTask.start(this);
+
+            getServer().getPluginManager().registerEvents(finaleListener, this);
+            finaleTickTask = new FinaleTickTask(finaleService, finBossBar);
+            finaleTickTask.start(this);
 
             getServer().getPluginManager().registerEvents(new SpawnProtectionListener(spawnService), this);
             getServer().getPluginManager().registerEvents(new SpawnBlockListener(spawnService), this);
@@ -756,6 +813,10 @@ public final class MoneyEventPlugin extends JavaPlugin {
             gladiatorTickTask.cancel();
             gladiatorTickTask = null;
         }
+        if (finaleTickTask != null) {
+            finaleTickTask.cancel();
+            finaleTickTask = null;
+        }
         if (captureService != null) {
             captureService.flush();
             captureService = null;
@@ -772,8 +833,13 @@ public final class MoneyEventPlugin extends JavaPlugin {
             gladiatorBossBar.clear();
             gladiatorBossBar = null;
         }
+        if (finaleBossBar != null) {
+            finaleBossBar.clear();
+            finaleBossBar = null;
+        }
         aceHuntService = null;
         gladiatorService = null;
+        finaleService = null;
 
         if (playerStateService != null && accountSessionManager != null) {
             for (Player player : getServer().getOnlinePlayers()) {

@@ -1,0 +1,284 @@
+package com.larpsmp.moneyevent.finale;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import javax.sql.DataSource;
+
+/**
+ * JDBC persistence for finale sessions, participants, body snapshots, and the runtime singleton.
+ */
+public final class JdbcFinaleRepository {
+
+    private final DataSource dataSource;
+
+    public JdbcFinaleRepository(DataSource dataSource) {
+        this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
+    }
+
+    public void upsertSession(FinaleSession session) throws SQLException {
+        String sql = """
+                INSERT INTO finale_sessions (
+                    session_id, phase, stage, paused, intermission_deadline,
+                    intermission_remaining_millis, created_at, updated_at, ended_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (session_id) DO UPDATE SET
+                    phase = EXCLUDED.phase,
+                    stage = EXCLUDED.stage,
+                    paused = EXCLUDED.paused,
+                    intermission_deadline = EXCLUDED.intermission_deadline,
+                    intermission_remaining_millis = EXCLUDED.intermission_remaining_millis,
+                    updated_at = EXCLUDED.updated_at,
+                    ended_at = EXCLUDED.ended_at
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, session.sessionId());
+            statement.setString(2, session.phase().name());
+            statement.setInt(3, session.stage());
+            statement.setBoolean(4, session.paused());
+            if (session.intermissionDeadline() == null) {
+                statement.setNull(5, Types.TIMESTAMP);
+            } else {
+                statement.setTimestamp(5, Timestamp.from(session.intermissionDeadline()));
+            }
+            if (session.intermissionRemainingMillis() == null) {
+                statement.setNull(6, Types.BIGINT);
+            } else {
+                statement.setLong(6, session.intermissionRemainingMillis());
+            }
+            statement.setTimestamp(7, Timestamp.from(session.createdAt()));
+            statement.setTimestamp(8, Timestamp.from(session.updatedAt()));
+            if (session.endedAt() == null) {
+                statement.setNull(9, Types.TIMESTAMP);
+            } else {
+                statement.setTimestamp(9, Timestamp.from(session.endedAt()));
+            }
+            statement.executeUpdate();
+        }
+    }
+
+    public void upsertParticipant(UUID sessionId, UUID accountId, FinaleParticipantState state)
+            throws SQLException {
+        String sql = """
+                INSERT INTO finale_participants (session_id, account_id, state)
+                VALUES (?, ?, ?)
+                ON CONFLICT (session_id, account_id) DO UPDATE SET state = EXCLUDED.state
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            statement.setObject(2, accountId);
+            statement.setString(3, state.name());
+            statement.executeUpdate();
+        }
+    }
+
+    public void upsertBodySnapshot(UUID sessionId, FinaleBodySnapshot snapshot) throws SQLException {
+        String sql = """
+                INSERT INTO finale_body_snapshots (
+                    session_id, account_id, world_name, x, y, z, yaw, pitch,
+                    inventory_data, armor_data, offhand_data, ender_chest_data,
+                    health, food_level, saturation, exhaustion, level, total_experience, exp,
+                    game_mode, potion_effects_data
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (session_id, account_id) DO UPDATE SET
+                    world_name = EXCLUDED.world_name,
+                    x = EXCLUDED.x,
+                    y = EXCLUDED.y,
+                    z = EXCLUDED.z,
+                    yaw = EXCLUDED.yaw,
+                    pitch = EXCLUDED.pitch,
+                    inventory_data = EXCLUDED.inventory_data,
+                    armor_data = EXCLUDED.armor_data,
+                    offhand_data = EXCLUDED.offhand_data,
+                    ender_chest_data = EXCLUDED.ender_chest_data,
+                    health = EXCLUDED.health,
+                    food_level = EXCLUDED.food_level,
+                    saturation = EXCLUDED.saturation,
+                    exhaustion = EXCLUDED.exhaustion,
+                    level = EXCLUDED.level,
+                    total_experience = EXCLUDED.total_experience,
+                    exp = EXCLUDED.exp,
+                    game_mode = EXCLUDED.game_mode,
+                    potion_effects_data = EXCLUDED.potion_effects_data
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            statement.setObject(2, snapshot.accountId());
+            statement.setString(3, snapshot.worldName());
+            statement.setDouble(4, snapshot.x());
+            statement.setDouble(5, snapshot.y());
+            statement.setDouble(6, snapshot.z());
+            statement.setFloat(7, snapshot.yaw());
+            statement.setFloat(8, snapshot.pitch());
+            statement.setBytes(9, snapshot.inventoryData());
+            statement.setBytes(10, snapshot.armorData());
+            statement.setBytes(11, snapshot.offhandData());
+            statement.setBytes(12, snapshot.enderChestData());
+            statement.setDouble(13, snapshot.health());
+            statement.setInt(14, snapshot.foodLevel());
+            statement.setFloat(15, snapshot.saturation());
+            statement.setFloat(16, snapshot.exhaustion());
+            statement.setInt(17, snapshot.level());
+            statement.setInt(18, snapshot.totalExperience());
+            statement.setFloat(19, snapshot.exp());
+            statement.setString(20, snapshot.gameMode());
+            statement.setBytes(21, snapshot.potionEffectsData());
+            statement.executeUpdate();
+        }
+    }
+
+    public void setRuntime(UUID sessionId, Instant now) throws SQLException {
+        String sql = """
+                INSERT INTO finale_runtime (singleton_key, active_session_id, updated_at)
+                VALUES ('default', ?, ?)
+                ON CONFLICT (singleton_key) DO UPDATE SET
+                    active_session_id = EXCLUDED.active_session_id,
+                    updated_at = EXCLUDED.updated_at
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (sessionId == null) {
+                statement.setNull(1, Types.OTHER);
+            } else {
+                statement.setObject(1, sessionId);
+            }
+            statement.setTimestamp(2, Timestamp.from(now));
+            statement.executeUpdate();
+        }
+    }
+
+    public Optional<UUID> loadActiveSessionId() throws SQLException {
+        String sql = "SELECT active_session_id FROM finale_runtime WHERE singleton_key = 'default'";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            if (!resultSet.next()) {
+                return Optional.empty();
+            }
+            Object value = resultSet.getObject("active_session_id");
+            if (value == null) {
+                return Optional.empty();
+            }
+            return Optional.of((UUID) value);
+        }
+    }
+
+    public Optional<FinaleSession> findSession(UUID sessionId) throws SQLException {
+        String sql = """
+                SELECT session_id, phase, stage, paused, intermission_deadline,
+                       intermission_remaining_millis, created_at, updated_at, ended_at
+                FROM finale_sessions WHERE session_id = ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return Optional.empty();
+                }
+                FinaleSession session = mapSession(resultSet);
+                session.loadParticipants(loadParticipants(sessionId));
+                session.loadBodySnapshots(loadBodySnapshots(sessionId));
+                return Optional.of(session);
+            }
+        }
+    }
+
+    private Map<UUID, FinaleParticipantState> loadParticipants(UUID sessionId) throws SQLException {
+        String sql = "SELECT account_id, state FROM finale_participants WHERE session_id = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                Map<UUID, FinaleParticipantState> participants = new LinkedHashMap<>();
+                while (resultSet.next()) {
+                    UUID accountId = (UUID) resultSet.getObject("account_id");
+                    participants.put(accountId, parseState(resultSet.getString("state")));
+                }
+                return participants;
+            }
+        }
+    }
+
+    private Map<UUID, FinaleBodySnapshot> loadBodySnapshots(UUID sessionId) throws SQLException {
+        String sql = """
+                SELECT account_id, world_name, x, y, z, yaw, pitch,
+                       inventory_data, armor_data, offhand_data, ender_chest_data,
+                       health, food_level, saturation, exhaustion, level, total_experience, exp,
+                       game_mode, potion_effects_data
+                FROM finale_body_snapshots
+                WHERE session_id = ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, sessionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                Map<UUID, FinaleBodySnapshot> snapshots = new LinkedHashMap<>();
+                while (resultSet.next()) {
+                    UUID accountId = (UUID) resultSet.getObject("account_id");
+                    snapshots.put(accountId, new FinaleBodySnapshot(
+                            accountId,
+                            resultSet.getString("world_name"),
+                            resultSet.getDouble("x"),
+                            resultSet.getDouble("y"),
+                            resultSet.getDouble("z"),
+                            resultSet.getFloat("yaw"),
+                            resultSet.getFloat("pitch"),
+                            resultSet.getBytes("inventory_data"),
+                            resultSet.getBytes("armor_data"),
+                            resultSet.getBytes("offhand_data"),
+                            resultSet.getBytes("ender_chest_data"),
+                            resultSet.getDouble("health"),
+                            resultSet.getInt("food_level"),
+                            resultSet.getFloat("saturation"),
+                            resultSet.getFloat("exhaustion"),
+                            resultSet.getInt("level"),
+                            resultSet.getInt("total_experience"),
+                            resultSet.getFloat("exp"),
+                            resultSet.getString("game_mode"),
+                            resultSet.getBytes("potion_effects_data")
+                    ));
+                }
+                return snapshots;
+            }
+        }
+    }
+
+    private static FinaleSession mapSession(ResultSet resultSet) throws SQLException {
+        Timestamp deadline = resultSet.getTimestamp("intermission_deadline");
+        long remaining = resultSet.getLong("intermission_remaining_millis");
+        boolean remainingNull = resultSet.wasNull();
+        Timestamp ended = resultSet.getTimestamp("ended_at");
+        return new FinaleSession(
+                (UUID) resultSet.getObject("session_id"),
+                FinalePhase.valueOf(resultSet.getString("phase")),
+                resultSet.getInt("stage"),
+                resultSet.getBoolean("paused"),
+                deadline == null ? null : deadline.toInstant(),
+                remainingNull ? null : remaining,
+                resultSet.getTimestamp("created_at").toInstant(),
+                resultSet.getTimestamp("updated_at").toInstant(),
+                ended == null ? null : ended.toInstant()
+        );
+    }
+
+    private static FinaleParticipantState parseState(String value) {
+        try {
+            return FinaleParticipantState.valueOf(value);
+        } catch (IllegalArgumentException exception) {
+            return FinaleParticipantState.ACTIVE;
+        }
+    }
+}

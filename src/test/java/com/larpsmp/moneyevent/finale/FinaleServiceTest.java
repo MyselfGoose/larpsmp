@@ -1,0 +1,371 @@
+package com.larpsmp.moneyevent.finale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import com.larpsmp.moneyevent.auth.Account;
+import com.larpsmp.moneyevent.team.JdbcTeamRepository;
+import com.larpsmp.moneyevent.team.Team;
+import com.larpsmp.moneyevent.team.TeamColor;
+import com.larpsmp.moneyevent.team.TeamService;
+import com.larpsmp.moneyevent.wallet.TestDatabaseSupport;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+
+class FinaleServiceTest {
+
+    @Test
+    void startRefusesIncompleteConfig() throws Exception {
+        try (Fixture fixture = open()) {
+            fixture.seedTeam("FA", "F1");
+            fixture.service.replaceConfig(FinaleConfig.defaults().withWorld("finale"));
+            FinaleService.AdminResult result = fixture.service.start();
+            assertFalse(result.success());
+            assertTrue(result.message().toLowerCase().contains("competitor spawn"), result.message());
+            assertFalse(fixture.service.isLive());
+        }
+    }
+
+    @Test
+    void startRefusesWhenAnotherEventLive() throws Exception {
+        try (Fixture fixture = open()) {
+            fixture.seedTeam("FA", "F1");
+            fixture.service.setOtherEventLiveGuard(() -> true);
+            FinaleService.AdminResult result = fixture.service.start();
+            assertFalse(result.success());
+            assertTrue(result.message().contains("Another event"), result.message());
+        }
+    }
+
+    @Test
+    void startSnapshotsClearsAndTeleportsOnlineCompetitors() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+
+            assertTrue(fixture.service.start().success());
+            assertTrue(fixture.service.isLive());
+            assertEquals(FinalePhase.STAGE_ONE, fixture.service.activeSession().orElseThrow().phase());
+            assertTrue(fixture.service.frozenBody(a).isPresent());
+            // Snapshot was captured before the inventory was cleared.
+            assertTrue(fixture.world.calls.indexOf("capture " + a) < fixture.world.calls.indexOf("clear " + a));
+            assertTrue(fixture.world.calls.contains("teleport " + a));
+            // Durable: survives a restart.
+            UUID sessionId = fixture.service.activeSession().orElseThrow().sessionId();
+            assertTrue(fixture.repository.findSession(sessionId).orElseThrow().hasSnapshot(a));
+        }
+    }
+
+    @Test
+    void lateJoinSnapshotsOnceAndNeverOverwrites() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            // Offline at start → not snapshotted yet.
+            assertTrue(fixture.service.start().success());
+            assertTrue(fixture.service.frozenBody(a).isEmpty());
+
+            fixture.world.online.add(a);
+            fixture.world.calls.clear();
+            fixture.service.onPlayerJoin(a);
+            assertTrue(fixture.service.frozenBody(a).isPresent());
+            assertTrue(fixture.world.calls.contains("capture " + a));
+
+            // Reconnect: no second capture, cleared shell, teleported back to finale spawn.
+            fixture.world.calls.clear();
+            fixture.service.onPlayerJoin(a);
+            assertFalse(fixture.world.calls.contains("capture " + a));
+            assertTrue(fixture.world.calls.contains("teleport " + a));
+        }
+    }
+
+    @Test
+    void intermissionAdvancesAfterDeadline() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.start().success());
+
+            // STAGE_ONE → INTERMISSION_ONE (starts the timer).
+            assertTrue(fixture.service.skipStage().success());
+            assertEquals(FinalePhase.INTERMISSION_ONE, fixture.service.activeSession().orElseThrow().phase());
+            assertTrue(fixture.service.intermissionSecondsRemaining().orElseThrow() > 0);
+
+            // Before the deadline: no advance.
+            fixture.advance(Duration.ofSeconds(179));
+            fixture.service.tick();
+            assertEquals(FinalePhase.INTERMISSION_ONE, fixture.service.activeSession().orElseThrow().phase());
+
+            // Past the deadline: advance to STAGE_TWO.
+            fixture.advance(Duration.ofSeconds(2));
+            fixture.service.tick();
+            assertEquals(FinalePhase.STAGE_TWO, fixture.service.activeSession().orElseThrow().phase());
+            assertEquals(2, fixture.service.activeSession().orElseThrow().stage());
+        }
+    }
+
+    @Test
+    void pauseFreezesIntermissionAndResumeContinuesRemaining() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.start().success());
+            assertTrue(fixture.service.skipStage().success());
+
+            fixture.advance(Duration.ofSeconds(60));
+            assertTrue(fixture.service.pause().success());
+            long remaining = fixture.service.intermissionSecondsRemaining().orElseThrow();
+            assertEquals(120, remaining);
+
+            // Time passes while paused; the timer does not run and does not expire.
+            fixture.advance(Duration.ofSeconds(1000));
+            fixture.service.tick();
+            assertEquals(FinalePhase.INTERMISSION_ONE, fixture.service.activeSession().orElseThrow().phase());
+            assertEquals(120, fixture.service.intermissionSecondsRemaining().orElseThrow());
+
+            assertTrue(fixture.service.resume().success());
+            fixture.advance(Duration.ofSeconds(119));
+            fixture.service.tick();
+            assertEquals(FinalePhase.INTERMISSION_ONE, fixture.service.activeSession().orElseThrow().phase());
+            fixture.advance(Duration.ofSeconds(2));
+            fixture.service.tick();
+            assertEquals(FinalePhase.STAGE_TWO, fixture.service.activeSession().orElseThrow().phase());
+        }
+    }
+
+    @Test
+    void stopRestoresBodiesEndsAndClearsRuntime() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.start().success());
+            fixture.world.calls.clear();
+
+            assertTrue(fixture.service.stop().success());
+            assertTrue(fixture.world.calls.contains("restore " + a));
+            assertFalse(fixture.service.isLive());
+            assertTrue(fixture.service.activeSession().isEmpty());
+            assertTrue(fixture.repository.loadActiveSessionId().isEmpty());
+        }
+    }
+
+    @Test
+    void restartResumesPhaseAndSnapshots() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.start().success());
+            assertTrue(fixture.service.skipStage().success());
+            UUID sessionId = fixture.service.activeSession().orElseThrow().sessionId();
+
+            FinaleService restored = fixture.reopenService();
+            restored.restoreFromDatabase();
+            FinaleSession loaded = restored.activeSession().orElseThrow(
+                    () -> new AssertionError("restore failed: " + fixture.errors));
+            assertEquals(sessionId, loaded.sessionId());
+            assertEquals(FinalePhase.INTERMISSION_ONE, loaded.phase());
+            assertTrue(loaded.hasSnapshot(a));
+            assertTrue(restored.isLive());
+        }
+    }
+
+    @Test
+    void isLiveTogglesForMutex() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertFalse(fixture.service.isLive());
+            assertTrue(fixture.service.start().success());
+            assertTrue(fixture.service.isLive());
+            assertTrue(fixture.service.stop().success());
+            assertFalse(fixture.service.isLive());
+        }
+    }
+
+    // --- fixture ---
+
+    private static Fixture open() throws Exception {
+        TestDatabaseSupport.Fixture moneyFixture = TestDatabaseSupport.open("FinaleServiceTest");
+        assumeTrue(moneyFixture != null, "Postgres unavailable");
+        return new Fixture(moneyFixture);
+    }
+
+    private static final class Fixture implements AutoCloseable {
+        private final TestDatabaseSupport.Fixture fixture;
+        private final TeamService teams;
+        private final JdbcFinaleRepository repository;
+        private final AtomicReference<Instant> now;
+        private final Clock clock;
+        private final FakeWorld world = new FakeWorld();
+        private final List<String> errors = new ArrayList<>();
+        private final List<UUID> createdTeams = new ArrayList<>();
+        private FinaleConfig config;
+        private FinaleService service;
+
+        Fixture(TestDatabaseSupport.Fixture fixture) throws Exception {
+            this.fixture = fixture;
+            this.teams = new TeamService(
+                    new JdbcTeamRepository(fixture.dataSource()),
+                    fixture.accounts(),
+                    message -> { });
+            fixture.money().setTeamService(teams);
+            teams.setCompetitorEnrollmentListener(accountId -> {
+                try {
+                    fixture.money().grantCompetitorStartingBalanceIfNeeded(accountId);
+                } catch (Exception exception) {
+                    throw new RuntimeException(exception);
+                }
+            });
+            this.repository = new JdbcFinaleRepository(fixture.dataSource());
+            this.now = new AtomicReference<>(Instant.parse("2026-12-05T18:00:00Z"));
+            this.clock = new Clock() {
+                @Override
+                public ZoneId getZone() {
+                    return ZoneOffset.UTC;
+                }
+
+                @Override
+                public Clock withZone(ZoneId zone) {
+                    return this;
+                }
+
+                @Override
+                public Instant instant() {
+                    return now.get();
+                }
+            };
+            this.config = FinaleConfig.defaults()
+                    .withWorld("finale")
+                    .withCompetitorSpawn(FinaleSpawnPoint.undefined().at("finale", 0.5, 65, 0.5, 0, 0));
+            this.service = new FinaleService(config, repository, teams, clock, errors::add);
+            this.service.setWorldActions(world);
+            scrub();
+        }
+
+        void advance(Duration duration) {
+            now.updateAndGet(current -> current.plus(duration));
+        }
+
+        FinaleService reopenService() {
+            this.service = new FinaleService(config, repository, teams, clock, errors::add);
+            this.service.setWorldActions(world);
+            return service;
+        }
+
+        UUID seedTeam(String teamName, String memberPrefix) throws Exception {
+            Team team = createTeam(teamName);
+            return fillMember(team, memberPrefix);
+        }
+
+        private Team createTeam(String name) {
+            var result = teams.createTeam(name + "-" + UUID.randomUUID().toString().substring(0, 6),
+                    TeamColor.BLUE);
+            assertTrue(result.success(), result.error());
+            createdTeams.add(result.team().id());
+            return result.team();
+        }
+
+        private UUID fillMember(Team team, String prefix) throws Exception {
+            TestDatabaseSupport.RegisteredPlayer player =
+                    fixture.register(prefix + UUID.randomUUID().toString().substring(0, 4));
+            Account account = fixture.accounts().findByUsername(player.username()).orElseThrow();
+            assertTrue(teams.assignMember(account.id(), team.id()).success());
+            return account.id();
+        }
+
+        private void scrub() throws Exception {
+            try (var connection = fixture.dataSource().getConnection();
+                 var statement = connection.createStatement()) {
+                statement.executeUpdate("DELETE FROM finale_body_snapshots");
+                statement.executeUpdate("DELETE FROM finale_participants");
+                statement.executeUpdate("UPDATE finale_runtime SET active_session_id = NULL");
+                statement.executeUpdate("DELETE FROM finale_sessions");
+                statement.executeUpdate("DELETE FROM team_memberships");
+                statement.executeUpdate("DELETE FROM account_participation");
+                statement.executeUpdate("DELETE FROM competitor_tiers");
+            }
+        }
+
+        @Override
+        public void close() throws Exception {
+            scrub();
+            for (UUID teamId : createdTeams) {
+                for (var member : teams.membersOf(teamId)) {
+                    teams.removeMember(member.accountId());
+                }
+                teams.deleteTeam(teamId);
+            }
+            fixture.close();
+        }
+    }
+
+    private static final class FakeWorld implements FinaleWorldActions {
+        private final Set<UUID> online = new HashSet<>();
+        private final List<String> calls = new ArrayList<>();
+
+        @Override
+        public void teleport(UUID accountId, FinaleSpawnPoint spawn) {
+            calls.add("teleport " + accountId);
+        }
+
+        @Override
+        public void clearInventory(UUID accountId) {
+            calls.add("clear " + accountId);
+        }
+
+        @Override
+        public void setSurvival(UUID accountId) {
+            calls.add("survival " + accountId);
+        }
+
+        @Override
+        public void healFully(UUID accountId) {
+            calls.add("heal " + accountId);
+        }
+
+        @Override
+        public void clearFinaleEffects(UUID accountId) {
+            calls.add("cleareffects " + accountId);
+        }
+
+        @Override
+        public Optional<FinaleBodySnapshot> captureBody(UUID accountId) {
+            if (!online.contains(accountId)) {
+                return Optional.empty();
+            }
+            calls.add("capture " + accountId);
+            return Optional.of(new FinaleBodySnapshot(
+                    accountId, "world", 1, 64, 2, 0, 0,
+                    new byte[0], new byte[0], new byte[0], new byte[0],
+                    20, 20, 5, 0, 0, 0, 0, "SURVIVAL", new byte[0]));
+        }
+
+        @Override
+        public boolean restoreBody(FinaleBodySnapshot snapshot) {
+            calls.add("restore " + snapshot.accountId());
+            return true;
+        }
+
+        @Override
+        public boolean isOnline(UUID accountId) {
+            return online.contains(accountId);
+        }
+
+        @Override
+        public boolean isWorldLoaded(String worldName) {
+            return true;
+        }
+    }
+}
