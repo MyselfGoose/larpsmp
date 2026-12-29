@@ -45,6 +45,7 @@ Ledger columns (migrations `V003` + `V007`) include type, status, amount, reason
 | `/larp money give\|take\|set` | Implemented |
 | `/top money`, `/top teams`, `/top kills` | Implemented |
 | `/larp visibility teamtotals show\|hide` | Implemented |
+| `/larp visibility allplayers show\|hide`, `/larp visibility player <name> show\|hide` | Implemented |
 | `/larp killmoney …`, `/larp killreward set` | Implemented |
 | `/larp money history` | Planned |
 

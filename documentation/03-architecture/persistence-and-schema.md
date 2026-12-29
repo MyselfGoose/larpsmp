@@ -49,7 +49,7 @@ Also: `schema_migrations` tracks applied versions.
 | `account_server_operators` | Full server operators (`/larp serverop`; Bukkit op sync) |
 | `combat_kills` | Attributed deaths (`death_id`, cause, `event_kill`, settlement outcome) |
 | `capture_sessions` | Active/historical capture activations (`capture_id`, progress, status) |
-| `capture_day_completions` | Points already captured for a UTC day key |
+| `capture_day_completions` | Completed captures per UTC day key (a point can appear more than once) |
 | `capture_temp_blocks` | Temporary platform blocks with prior block data + expiry |
 | `capture_runtime` | Singleton active `capture_id` + paused flag |
 | `auction_sessions` | Auction event runs (`SETUP` / `ACTIVE` / `CLOSED`) |
