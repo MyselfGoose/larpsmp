@@ -1,12 +1,21 @@
 import "server-only";
 import { query } from "./db";
+import { assertNoForbiddenFields } from "./activity";
 import {
+  aceHuntResultSchema,
+  auctionLotSchema,
+  captureHistorySchema,
+  gladiatorResultSchema,
   killStandingSchema,
   parseRows,
   playerStandingSchema,
   recentActivitySchema,
   teamRosterRowSchema,
   teamStandingSchema,
+  type AceHuntResult,
+  type AuctionLot,
+  type CaptureHistory,
+  type GladiatorResult,
   type KillStanding,
   type PlayerStanding,
   type RecentActivity,
@@ -145,4 +154,88 @@ export async function getPlayerDetail(username: string): Promise<PlayerDetail | 
 export async function getPlayerIndex(): Promise<PlayerStanding[]> {
   // Reuse the standings ordering; the index lists every competitor.
   return getPlayerStandings();
+}
+
+// ---------------------------------------------------------------------------
+// WEB-G event history
+// ---------------------------------------------------------------------------
+
+export async function getCaptureHistory(limit = 200): Promise<CaptureHistory[]> {
+  const rows = await query(
+    `SELECT day_key, point_id, capture_id, winning_team_id, winning_team_slug,
+            winning_team_name, winning_team_color, completed_at
+       FROM public_capture_history
+      ORDER BY completed_at DESC
+      LIMIT $1`,
+    [limit],
+  );
+  return parseRows(captureHistorySchema, rows);
+}
+
+export async function getAceHuntResults(limit = 500): Promise<AceHuntResult[]> {
+  const rows = await query(
+    `SELECT session_id, session_phase, hunt_started_at, session_ended_at,
+            ace_account_id, ace_username, ace_team_name, ace_team_color,
+            killer_account_id, killer_username, killer_team_name, killer_team_color,
+            hunt_scored, death_order, died_at
+       FROM public_ace_hunt_results
+      ORDER BY died_at DESC
+      LIMIT $1`,
+    [limit],
+  );
+  return parseRows(aceHuntResultSchema, rows);
+}
+
+export async function getGladiatorResults(limit = 500): Promise<GladiatorResult[]> {
+  const rows = await query(
+    `SELECT session_id, fight_id, fight_kind, bout_index,
+            team_a_id, team_a_name, team_a_color,
+            team_b_id, team_b_name, team_b_color,
+            winning_team_id, winning_team_name, winning_team_color,
+            status, started_at, ended_at
+       FROM public_gladiator_results
+      ORDER BY session_id, bout_index
+      LIMIT $1`,
+    [limit],
+  );
+  return parseRows(gladiatorResultSchema, rows);
+}
+
+export async function getAuctionLots(limit = 500): Promise<AuctionLot[]> {
+  const rows = await query(
+    `SELECT lot_id, session_id, lot_number, theme, status, high_bid, owed_amount,
+            winner_account_id, winner_username, winner_team_slug, winner_team_name,
+            winner_team_color, opened_at, closed_at, paid_at, delivered_at
+       FROM public_auction_lots
+      ORDER BY session_id, lot_number
+      LIMIT $1`,
+    [limit],
+  );
+  return parseRows(auctionLotSchema, rows);
+}
+
+export interface ActivityPage {
+  rows: RecentActivity[];
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export async function getActivityFeed(offset = 0, limit = 50): Promise<ActivityPage> {
+  // Fetch one extra row to detect whether a next page exists, without a COUNT.
+  const raw = await query(
+    `SELECT transaction_id, type, amount, source_username, destination_username,
+            ref_kind, created_at
+       FROM public_recent_activity
+      ORDER BY created_at DESC
+      LIMIT $1 OFFSET $2`,
+    [limit + 1, offset],
+  );
+  // Defense in depth: fail loudly if a forbidden field ever appears in the view output.
+  for (const row of raw) {
+    assertNoForbiddenFields(row);
+  }
+  const hasMore = raw.length > limit;
+  const page = hasMore ? raw.slice(0, limit) : raw;
+  return { rows: parseRows(recentActivitySchema, page), offset, limit, hasMore };
 }

@@ -72,6 +72,80 @@ export const recentActivitySchema = z.object({
 });
 export type RecentActivity = z.infer<typeof recentActivitySchema>;
 
+const timestamp = z.coerce.date();
+const timestampNullable = z.coerce.date().nullable();
+
+export const captureHistorySchema = z.object({
+  day_key: z.string(),
+  point_id: z.string(),
+  capture_id: uuid,
+  winning_team_id: uuid.nullable(),
+  winning_team_slug: z.string().nullable(),
+  winning_team_name: z.string().nullable(),
+  winning_team_color: z.string().nullable(),
+  completed_at: timestamp,
+});
+export type CaptureHistory = z.infer<typeof captureHistorySchema>;
+
+export const aceHuntResultSchema = z.object({
+  session_id: uuid,
+  session_phase: z.string(),
+  hunt_started_at: timestampNullable,
+  session_ended_at: timestampNullable,
+  ace_account_id: uuid.nullable(),
+  ace_username: z.string().nullable(),
+  ace_team_name: z.string().nullable(),
+  ace_team_color: z.string().nullable(),
+  killer_account_id: uuid.nullable(),
+  killer_username: z.string().nullable(),
+  killer_team_name: z.string().nullable(),
+  killer_team_color: z.string().nullable(),
+  hunt_scored: z.boolean(),
+  death_order: z.number().int().nullable(),
+  died_at: timestamp,
+});
+export type AceHuntResult = z.infer<typeof aceHuntResultSchema>;
+
+export const gladiatorResultSchema = z.object({
+  session_id: uuid,
+  fight_id: uuid,
+  fight_kind: z.string(),
+  bout_index: z.number().int(),
+  team_a_id: uuid.nullable(),
+  team_a_name: z.string().nullable(),
+  team_a_color: z.string().nullable(),
+  team_b_id: uuid.nullable(),
+  team_b_name: z.string().nullable(),
+  team_b_color: z.string().nullable(),
+  winning_team_id: uuid.nullable(),
+  winning_team_name: z.string().nullable(),
+  winning_team_color: z.string().nullable(),
+  status: z.string(),
+  started_at: timestampNullable,
+  ended_at: timestampNullable,
+});
+export type GladiatorResult = z.infer<typeof gladiatorResultSchema>;
+
+export const auctionLotSchema = z.object({
+  lot_id: uuid,
+  session_id: uuid,
+  lot_number: z.number().int(),
+  theme: z.string().nullable(),
+  status: z.string(),
+  high_bid: money.nullable(),
+  owed_amount: money.nullable(),
+  winner_account_id: uuid.nullable(),
+  winner_username: z.string().nullable(),
+  winner_team_slug: z.string().nullable(),
+  winner_team_name: z.string().nullable(),
+  winner_team_color: z.string().nullable(),
+  opened_at: timestampNullable,
+  closed_at: timestampNullable,
+  paid_at: timestampNullable,
+  delivered_at: timestampNullable,
+});
+export type AuctionLot = z.infer<typeof auctionLotSchema>;
+
 /** Parse a batch of rows; throws a boundary error (logged server-side, never shown raw). */
 export function parseRows<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {
   return rows.map((row, index) => {

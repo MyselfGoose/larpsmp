@@ -60,6 +60,27 @@ export function timeAgo(when: Date, now: Date = new Date()): string {
   return `${days}d ago`;
 }
 
+/** Absolute UTC timestamp for tooltips, e.g. "1 May 2026, 10:00 UTC". */
+export function formatDateTime(when: Date): string {
+  const date = when.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const time = when.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  return `${date}, ${time} UTC`;
+}
+
+/** Title-case a raw status/phase token, e.g. "IN_PROGRESS" -> "In Progress". */
+export function humanizeToken(raw: string): string {
+  return titleCase(raw);
+}
+
 /** Human label for a wallet transaction type (public activity feed). Unknowns pass through. */
 export function activityLabel(type: string): string {
   const map: Record<string, string> = {

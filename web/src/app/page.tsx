@@ -79,7 +79,7 @@ export default async function HomePage() {
           <QuickLink href="/leaderboards/players" title="Player balances" sub="Who’s banking the most" />
           <QuickLink href="/leaderboards/kills" title="Kill leaders" sub="Top fighters" />
           <QuickLink href="/teams" title="Teams" sub="Rosters and tiers" />
-          <QuickLink href="/players" title="Players" sub="Everyone in the competition" />
+          <QuickLink href="/events" title="Events" sub="Captures, auctions, activity" />
         </div>
       </section>
     </>
