@@ -54,8 +54,10 @@ import com.larpsmp.moneyevent.auth.EmailChallengeRepository;
 import com.larpsmp.moneyevent.auth.EmailChallengeService;
 import com.larpsmp.moneyevent.auth.PasswordHasher;
 import com.larpsmp.moneyevent.auth.VerificationCodeHasher;
+import com.larpsmp.moneyevent.capture.CaptureAdvantage;
 import com.larpsmp.moneyevent.capture.CaptureBlockListener;
 import com.larpsmp.moneyevent.capture.CaptureBossBarPresenter;
+import com.larpsmp.moneyevent.capture.CapturePointDefinition;
 import com.larpsmp.moneyevent.capture.CaptureCommandController;
 import com.larpsmp.moneyevent.capture.CaptureConfig;
 import com.larpsmp.moneyevent.capture.CaptureConfigWriter;
@@ -593,6 +595,27 @@ public final class MoneyEventPlugin extends JavaPlugin {
             finaleService.setWorldActions(new BukkitFinaleWorldActions(
                     this, accountSessionManager, message -> getLogger().severe(message)));
             finaleService.setKitDebit(moneyService::processFinaleKitPurchase);
+            // FN-C capture stages: reuse the daily progress engine at a configurable speed multiplier.
+            int finaleCaptureMultiplier = getConfig().getInt("finale.capture-speed-multiplier", 3);
+            int finaleCaptureHeight = captureConfig.heightBlocks();
+            finaleService.setCaptureSupport(
+                    FinaleService.scaleCaptureConfig(captureConfig, finaleCaptureMultiplier),
+                    pointIndex -> {
+                        java.util.List<com.larpsmp.moneyevent.finale.FinaleCuboid> points =
+                                finaleService.config().capturePoints();
+                        if (pointIndex < 0 || pointIndex >= points.size()
+                                || !points.get(pointIndex).isDefined()) {
+                            return CaptureAdvantage.fromHeadcounts(java.util.Map.of());
+                        }
+                        com.larpsmp.moneyevent.finale.FinaleCuboid cuboid = points.get(pointIndex);
+                        CapturePointDefinition def = new CapturePointDefinition(
+                                "finale-p" + (pointIndex + 1), "Finale Point " + (pointIndex + 1),
+                                cuboid.world(), cuboid.minX(), cuboid.minY(), cuboid.minZ(),
+                                cuboid.maxX(), cuboid.maxY(), cuboid.maxZ());
+                        return occupancy.scan(def, finaleCaptureHeight);
+                    },
+                    (externalId, teamId) ->
+                            moneyService.processCaptureReward(externalId, teamId).successful());
 
             // Mutually exclusive events. Finale blocks (and is blocked by) capture, Ace Hunt and
             // Gladiators; Ace Hunt/Gladiators additionally block each other as before.

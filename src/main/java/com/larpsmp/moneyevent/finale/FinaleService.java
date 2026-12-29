@@ -1,16 +1,23 @@
 package com.larpsmp.moneyevent.finale;
 
+import com.larpsmp.moneyevent.capture.CaptureAdvantage;
+import com.larpsmp.moneyevent.capture.CaptureConfig;
+import com.larpsmp.moneyevent.capture.CaptureProgressEngine;
+import com.larpsmp.moneyevent.capture.CaptureProgressState;
 import com.larpsmp.moneyevent.team.Team;
 import com.larpsmp.moneyevent.team.TeamMember;
 import com.larpsmp.moneyevent.team.TeamService;
+import com.larpsmp.moneyevent.wallet.EconomyRules;
 import com.larpsmp.moneyevent.wallet.FinaleKitPurchaseResult;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +59,24 @@ public final class FinaleService {
         FinaleKitPurchaseResult debit(String sessionId, UUID accountId, UUID lifeId, long price);
     }
 
+    // FN-C capture stages. The daily capture progress engine is reused with a duration-scaled config.
+    private @Nullable CaptureProgressEngine captureEngine;
+    private long captureReferenceFullMillis = 1L;
+    private FinaleOccupancyScanner occupancy = pointIndex -> CaptureAdvantage.fromHeadcounts(Map.of());
+    private FinaleCaptureReward captureReward = (externalId, teamId) -> false;
+
+    /** Scan the active finale capture point; the Bukkit impl wraps {@code CaptureOccupancyScanner}. */
+    @FunctionalInterface
+    public interface FinaleOccupancyScanner {
+        CaptureAdvantage scan(int pointIndex);
+    }
+
+    /** Idempotent $50 capture payout; the Bukkit impl calls {@code MoneyService.processCaptureReward}. */
+    @FunctionalInterface
+    public interface FinaleCaptureReward {
+        boolean pay(String externalId, UUID winningTeamId);
+    }
+
     public FinaleService(
             FinaleConfig config,
             JdbcFinaleRepository repository,
@@ -85,6 +110,45 @@ public final class FinaleService {
 
     public void setKitDebit(KitDebit kitDebit) {
         this.kitDebit = Objects.requireNonNull(kitDebit, "kitDebit");
+    }
+
+    /**
+     * Wires the capture-stage engine (built from a duration-scaled capture config), the occupancy
+     * scanner, and the $50 payout. Required before capture stages can make progress.
+     */
+    public void setCaptureSupport(
+            CaptureConfig scaledConfig, FinaleOccupancyScanner occupancy, FinaleCaptureReward reward) {
+        Objects.requireNonNull(scaledConfig, "scaledConfig");
+        synchronized (lock) {
+            this.captureEngine = new CaptureProgressEngine(scaledConfig);
+            this.captureReferenceFullMillis = Math.max(1L, scaledConfig.fullCaptureMillis(1));
+            this.occupancy = Objects.requireNonNull(occupancy, "occupancy");
+            this.captureReward = Objects.requireNonNull(reward, "reward");
+        }
+    }
+
+    /**
+     * Scales a daily capture config's advantage durations by {@code multiplier} (finale runs faster),
+     * keeping decay/height semantics. Probes advantages 1..4 (teams are few) to rebuild the table.
+     */
+    public static CaptureConfig scaleCaptureConfig(CaptureConfig daily, int multiplier) {
+        Objects.requireNonNull(daily, "daily");
+        int factor = Math.max(1, multiplier);
+        Map<Integer, Integer> scaled = new LinkedHashMap<>();
+        for (int advantage = 1; advantage <= 4; advantage++) {
+            long fullSeconds = Math.round(daily.fullCaptureMillis(advantage) / 1000.0);
+            scaled.put(advantage, (int) Math.max(1, Math.round((double) fullSeconds / factor)));
+        }
+        return new CaptureConfig(
+                daily.tickSeconds(),
+                daily.heightBlocks(),
+                daily.tempBlockSeconds(),
+                daily.tempBlockDecaySeconds(),
+                daily.capturesPerDay(),
+                daily.decayMultiplier(),
+                scaled,
+                List.of(),
+                daily.messages());
     }
 
     public FinaleConfig config() {
@@ -145,8 +209,12 @@ public final class FinaleService {
                     return;
                 }
                 // Live session resumes in place. Intermission deadlines are absolute, so timers
-                // continue from wall-clock after a restart.
+                // continue from wall-clock after a restart; a capture stage resumes its point/progress.
                 activeSession = session;
+                if (session.phase().isCaptureStage() && session.capturePointIndex() < 0) {
+                    session.openCapturePoint(0);
+                    persist(session);
+                }
             } catch (SQLException exception) {
                 errorLogger.accept("Failed to restore finale: " + exception.getMessage());
                 activeSession = null;
@@ -206,6 +274,7 @@ public final class FinaleService {
                 }
             }
             world.broadcast(config.messages().started());
+            openCapturePoint(session, 0);
             int deferred = competitors.size() - pulled;
             return AdminResult.ok("Finale started (STAGE_ONE). " + pulled
                     + " online competitor(s) pulled in"
@@ -300,6 +369,8 @@ public final class FinaleService {
             if (session.phase().isIntermission() && session.intermissionDeadline() != null
                     && !clock.instant().isBefore(session.intermissionDeadline())) {
                 advancePhase(session, clock.instant());
+            } else if (session.phase().isCaptureStage() && captureEngine != null) {
+                captureTickOnce(session);
             }
         }
     }
@@ -514,6 +585,87 @@ public final class FinaleService {
         kitLoaded = true;
     }
 
+    // --- FN-C: capture stages ---
+
+    /** Active capture point view for the boss bar, if a point is open in a capture stage. */
+    public Optional<CaptureStatus> captureStatus() {
+        synchronized (lock) {
+            if (activeSession == null || !activeSession.phase().isCaptureStage()) {
+                return Optional.empty();
+            }
+            FinaleSession session = activeSession;
+            int idx = session.capturePointIndex();
+            if (idx < 0 || captureReferenceFullMillis < 1) {
+                return Optional.empty();
+            }
+            long progress = Math.min(session.captureProgressMillis(), captureReferenceFullMillis);
+            int percent = (int) Math.floor((progress * 100.0) / captureReferenceFullMillis);
+            return Optional.of(new CaptureStatus(idx + 1, percent, session.captureOwner()));
+        }
+    }
+
+    private void captureTickOnce(FinaleSession session) {
+        int idx = session.capturePointIndex();
+        if (idx < 0 || idx >= FinaleRules.CAPTURE_POINT_COUNT) {
+            return;
+        }
+        if (session.capturePending()) {
+            tryPayAndAdvance(session);
+            return;
+        }
+        CaptureAdvantage advantage = occupancy.scan(idx);
+        CaptureProgressState state = new CaptureProgressState(
+                session.captureOwner(),
+                session.captureProgressMillis(),
+                captureReferenceFullMillis,
+                CaptureProgressState.parseAnnouncedThresholds(session.captureThresholds()));
+        CaptureProgressEngine.TickResult result = captureEngine.tick(state, advantage, 1000L);
+        session.setCaptureProgress(
+                state.owningTeamId(), state.progressMillis(), state.announcedThresholdsCsv());
+        for (int threshold : result.newlyAnnouncedThresholds()) {
+            world.broadcast("[LarpSMP] Finale point " + (idx + 1) + ": " + threshold + "%");
+        }
+        if (result.completed()) {
+            session.setCapturePending(true);
+            tryPayAndAdvance(session);
+            return;
+        }
+        persist(session);
+    }
+
+    private void tryPayAndAdvance(FinaleSession session) {
+        UUID owner = session.captureOwner();
+        int idx = session.capturePointIndex();
+        if (owner == null) {
+            session.setCapturePending(false);
+            persist(session);
+            return;
+        }
+        String externalId = "finale:" + session.sessionId() + ":s" + session.stage() + ":p" + (idx + 1);
+        boolean paid = captureReward.pay(externalId, owner);
+        if (!paid) {
+            // Leave the point complete-pending at 100%; the next tick retries the same settlement id.
+            persist(session);
+            return;
+        }
+        world.broadcast("[LarpSMP] Finale point " + (idx + 1) + " captured — $"
+                + EconomyRules.CAPTURE_REWARD + " to the team.");
+        session.setCapturePending(false);
+        if (idx < FinaleRules.CAPTURE_POINT_COUNT - 1) {
+            openCapturePoint(session, idx + 1);
+        } else {
+            // Third point of the stage done → intermission (advancePhase clears capture state).
+            advancePhase(session, clock.instant());
+        }
+    }
+
+    private void openCapturePoint(FinaleSession session, int index) {
+        session.openCapturePoint(index);
+        persist(session);
+        world.broadcast("[LarpSMP] Finale point " + (index + 1) + " is open! Capture it for $"
+                + EconomyRules.CAPTURE_REWARD + ".");
+    }
+
     // --- internals ---
 
     private void advancePhase(FinaleSession session, Instant now) {
@@ -527,6 +679,7 @@ public final class FinaleService {
             session.setPaused(false);
             session.setIntermissionRemainingMillis(null);
             session.setIntermissionDeadline(now.plus(config.intermissionDuration()));
+            session.clearCapture();
             persist(session);
             world.broadcast(config.messages().intermissionBegan()
                     .replace("{seconds}", String.valueOf(config.intermissionSeconds())));
@@ -538,9 +691,15 @@ public final class FinaleService {
         session.setIntermissionRemainingMillis(null);
         if (next.isCaptureStage()) {
             session.setStage(next.stageNumber());
+            persist(session);
+            world.broadcast(config.messages().stageBegan());
+            openCapturePoint(session, 0);
+        } else {
+            // EGG_ESCAPE (FN-D) — no capture point active.
+            session.clearCapture();
+            persist(session);
+            world.broadcast(config.messages().stageBegan());
         }
-        persist(session);
-        world.broadcast(config.messages().stageBegan());
     }
 
     private boolean endAndRestore(FinaleSession session, Instant now, boolean broadcast) {
@@ -639,6 +798,9 @@ public final class FinaleService {
         public static AdminResult error(String message) {
             return new AdminResult(false, message);
         }
+    }
+
+    public record CaptureStatus(int pointNumber, int percent, @Nullable UUID owningTeamId) {
     }
 
     public record KitPurchaseOutcome(boolean success, String message) {

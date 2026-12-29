@@ -1,6 +1,6 @@
 # Persistence and schema
 
-**Status:** Migrations **V001–V022 Implemented** on `main`.
+**Status:** Migrations **V001–V023 Implemented** on `main`.
 
 Migrations live under `src/main/resources/db/migrations/` and run via `MigrationRunner` on plugin enable when auth/DB is available.
 
@@ -30,6 +30,7 @@ Migrations live under `src/main/resources/db/migrations/` and run via `Migration
 | 020 | `V020__public_team_wealth_bigint.sql` | recreate `public_team_standings` with `wealth` as `bigint` (WEB-F) |
 | 021 | `V021__finale.sql` | Day 5 finale: `finale_sessions`, `finale_participants`, `finale_body_snapshots`, `finale_runtime` singleton (FN-A) |
 | 022 | `V022__finale_kits.sql` | Finale per-life kit (`finale_kits`) + `finale_participants.current_life_id` (FN-B) |
+| 023 | `V023__finale_capture.sql` | Finale capture-stage state columns on `finale_sessions` (FN-C) |
 
 Also: `schema_migrations` tracks applied versions.
 

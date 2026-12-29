@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.larpsmp.moneyevent.auth.Account;
+import com.larpsmp.moneyevent.capture.CaptureAdvantage;
+import com.larpsmp.moneyevent.capture.CaptureConfig;
 import com.larpsmp.moneyevent.team.JdbcTeamRepository;
 import com.larpsmp.moneyevent.team.Team;
 import com.larpsmp.moneyevent.team.TeamColor;
@@ -20,8 +22,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
@@ -269,6 +273,105 @@ class FinaleServiceTest {
         }
     }
 
+    @Test
+    void scaleCaptureConfigDividesDurationsByMultiplier() {
+        CaptureConfig scaled = FinaleService.scaleCaptureConfig(CaptureConfig.defaults(), 3);
+        assertEquals(200_000L, scaled.fullCaptureMillis(1));
+        assertEquals(140_000L, scaled.fullCaptureMillis(2));
+        assertEquals(100_000L, scaled.fullCaptureMillis(3));
+        assertEquals(70_000L, scaled.fullCaptureMillis(4));
+    }
+
+    @Test
+    void captureCompletionPaysFiftyAndOpensNextPointInOrder() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireCapture(200);
+            fixture.leadTeam(fixture.teamIdOf(a));
+            assertTrue(fixture.service.start().success());
+            assertEquals(FinalePhase.STAGE_ONE, fixture.service.activeSession().orElseThrow().phase());
+            assertEquals(0, fixture.service.activeSession().orElseThrow().capturePointIndex());
+
+            long before = fixture.balanceOf(a);
+            fixture.tickUntilPointAdvances(0, 20);
+            assertEquals(1, fixture.service.activeSession().orElseThrow().capturePointIndex());
+            assertEquals(before + 50, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void stageTwoRepaysSamePointsWithDistinctSettlementIds() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireCapture(200);
+            fixture.leadTeam(fixture.teamIdOf(a));
+            assertTrue(fixture.service.start().success());
+            long before = fixture.balanceOf(a);
+
+            fixture.tickUntilPointAdvances(0, 20);
+            fixture.tickUntilPointAdvances(1, 20);
+            fixture.tickUntilPointAdvances(2, 20);
+            assertEquals(FinalePhase.INTERMISSION_ONE,
+                    fixture.service.activeSession().orElseThrow().phase());
+            assertEquals(before + 150, fixture.balanceOf(a)); // three $50 captures
+
+            // Stage 2 repeats the same three points with new (s2) settlement ids.
+            assertTrue(fixture.service.skipStage().success());
+            assertEquals(FinalePhase.STAGE_TWO, fixture.service.activeSession().orElseThrow().phase());
+            assertEquals(0, fixture.service.activeSession().orElseThrow().capturePointIndex());
+            long beforeStage2 = fixture.balanceOf(a);
+            fixture.tickUntilPointAdvances(0, 20);
+            assertEquals(1, fixture.service.activeSession().orElseThrow().capturePointIndex());
+            assertEquals(beforeStage2 + 50, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void failedPayoutLeavesPointPendingAndRetriesWithoutDoublePay() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireCapture(200);
+            fixture.leadTeam(fixture.teamIdOf(a));
+            assertTrue(fixture.service.start().success());
+            long before = fixture.balanceOf(a);
+
+            fixture.rewardSucceeds.set(false);
+            fixture.tickUntilPointAdvances(0, 20);
+            assertEquals(0, fixture.service.activeSession().orElseThrow().capturePointIndex());
+            assertTrue(fixture.service.activeSession().orElseThrow().capturePending());
+            assertEquals(before, fixture.balanceOf(a));
+
+            fixture.rewardSucceeds.set(true);
+            fixture.service.tick();
+            assertEquals(1, fixture.service.activeSession().orElseThrow().capturePointIndex());
+            assertEquals(before + 50, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void duplicateCaptureSettlementIdIsIdempotent() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireCapture(200);
+            UUID teamId = fixture.teamIdOf(a);
+            fixture.leadTeam(teamId);
+            assertTrue(fixture.service.start().success());
+            String ext = "finale:" + fixture.service.activeSession().orElseThrow().sessionId() + ":s1:p1";
+
+            long before = fixture.balanceOf(a);
+            assertTrue(fixture.money().processCaptureReward(ext, teamId).successful());
+            long afterFirst = fixture.balanceOf(a);
+            assertEquals(before + 50, afterFirst);
+
+            assertTrue(fixture.money().processCaptureReward(ext, teamId).successful());
+            assertEquals(afterFirst, fixture.balanceOf(a)); // no second credit
+        }
+    }
+
     // --- fixture ---
 
     private static Fixture open() throws Exception {
@@ -328,6 +431,43 @@ class FinaleServiceTest {
             this.service.setWorldActions(world);
             this.service.setKitDebit(fixture.money()::processFinaleKitPurchase);
             scrub();
+        }
+
+        private final AtomicReference<CaptureAdvantage> advantage =
+                new AtomicReference<>(CaptureAdvantage.fromHeadcounts(Map.of()));
+        private final AtomicBoolean rewardSucceeds = new AtomicBoolean(true);
+
+        /** Wires capture support with a controllable occupancy + the real idempotent payout. */
+        void wireCapture(int multiplier) {
+            service.setCaptureSupport(
+                    FinaleService.scaleCaptureConfig(CaptureConfig.defaults(), multiplier),
+                    pointIndex -> advantage.get(),
+                    (externalId, teamId) -> rewardSucceeds.get()
+                            && fixture.money().processCaptureReward(externalId, teamId).successful());
+        }
+
+        void leadTeam(UUID teamId) {
+            advantage.set(CaptureAdvantage.fromHeadcounts(Map.of(teamId, 1)));
+        }
+
+        UUID teamIdOf(UUID accountId) {
+            return teams.teamOf(accountId).orElseThrow().id();
+        }
+
+        /** Runs the finale tick until the active capture point advances or a tick budget is hit. */
+        void tickUntilPointAdvances(int fromIndex, int maxTicks) {
+            for (int i = 0; i < maxTicks; i++) {
+                service.tick();
+                if (service.activeSession().isEmpty()
+                        || service.activeSession().orElseThrow().capturePointIndex() != fromIndex
+                        || !service.activeSession().orElseThrow().phase().isCaptureStage()) {
+                    return;
+                }
+            }
+        }
+
+        com.larpsmp.moneyevent.wallet.MoneyService money() {
+            return fixture.money();
         }
 
         long balanceOf(UUID accountId) throws Exception {

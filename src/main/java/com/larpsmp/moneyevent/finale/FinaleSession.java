@@ -26,6 +26,13 @@ public final class FinaleSession {
     private Instant updatedAt;
     private @Nullable Instant endedAt;
 
+    // FN-C capture stage state (one point active at a time; -1 = none open).
+    private int capturePointIndex = -1;
+    private @Nullable UUID captureOwner;
+    private long captureProgressMillis;
+    private String captureThresholds = "";
+    private boolean capturePending;
+
     private final Map<UUID, FinaleBodySnapshot> bodySnapshots = new LinkedHashMap<>();
     private final Map<UUID, FinaleParticipantState> participants = new LinkedHashMap<>();
     /** Current life id per participant; a new id each respawn gates the once-per-life kit (FN-B). */
@@ -119,6 +126,26 @@ public final class FinaleSession {
         return participants.getOrDefault(accountId, FinaleParticipantState.ACTIVE);
     }
 
+    public int capturePointIndex() {
+        return capturePointIndex;
+    }
+
+    public @Nullable UUID captureOwner() {
+        return captureOwner;
+    }
+
+    public long captureProgressMillis() {
+        return captureProgressMillis;
+    }
+
+    public String captureThresholds() {
+        return captureThresholds;
+    }
+
+    public boolean capturePending() {
+        return capturePending;
+    }
+
     public Optional<UUID> currentLife(UUID accountId) {
         return Optional.ofNullable(currentLives.get(accountId));
     }
@@ -172,6 +199,37 @@ public final class FinaleSession {
 
     void setCurrentLife(UUID accountId, UUID lifeId) {
         currentLives.put(accountId, Objects.requireNonNull(lifeId, "lifeId"));
+    }
+
+    void openCapturePoint(int index) {
+        this.capturePointIndex = index;
+        this.captureOwner = null;
+        this.captureProgressMillis = 0;
+        this.captureThresholds = "";
+        this.capturePending = false;
+    }
+
+    void setCaptureProgress(@Nullable UUID owner, long progressMillis, String thresholdsCsv) {
+        this.captureOwner = owner;
+        this.captureProgressMillis = Math.max(0, progressMillis);
+        this.captureThresholds = thresholdsCsv == null ? "" : thresholdsCsv;
+    }
+
+    void setCapturePending(boolean pending) {
+        this.capturePending = pending;
+    }
+
+    void clearCapture() {
+        openCapturePoint(-1);
+    }
+
+    void loadCaptureState(
+            int index, @Nullable UUID owner, long progressMillis, String thresholdsCsv, boolean pending) {
+        this.capturePointIndex = index;
+        this.captureOwner = owner;
+        this.captureProgressMillis = Math.max(0, progressMillis);
+        this.captureThresholds = thresholdsCsv == null ? "" : thresholdsCsv;
+        this.capturePending = pending;
     }
 
     void recordRestoreFailure(UUID accountId) {

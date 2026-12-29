@@ -29,8 +29,10 @@ public final class JdbcFinaleRepository {
         String sql = """
                 INSERT INTO finale_sessions (
                     session_id, phase, stage, paused, intermission_deadline,
-                    intermission_remaining_millis, created_at, updated_at, ended_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    intermission_remaining_millis, created_at, updated_at, ended_at,
+                    capture_point_index, capture_owner, capture_progress_millis,
+                    capture_thresholds, capture_pending
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (session_id) DO UPDATE SET
                     phase = EXCLUDED.phase,
                     stage = EXCLUDED.stage,
@@ -38,7 +40,12 @@ public final class JdbcFinaleRepository {
                     intermission_deadline = EXCLUDED.intermission_deadline,
                     intermission_remaining_millis = EXCLUDED.intermission_remaining_millis,
                     updated_at = EXCLUDED.updated_at,
-                    ended_at = EXCLUDED.ended_at
+                    ended_at = EXCLUDED.ended_at,
+                    capture_point_index = EXCLUDED.capture_point_index,
+                    capture_owner = EXCLUDED.capture_owner,
+                    capture_progress_millis = EXCLUDED.capture_progress_millis,
+                    capture_thresholds = EXCLUDED.capture_thresholds,
+                    capture_pending = EXCLUDED.capture_pending
                 """;
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -63,6 +70,15 @@ public final class JdbcFinaleRepository {
             } else {
                 statement.setTimestamp(9, Timestamp.from(session.endedAt()));
             }
+            statement.setInt(10, session.capturePointIndex());
+            if (session.captureOwner() == null) {
+                statement.setNull(11, Types.OTHER);
+            } else {
+                statement.setObject(11, session.captureOwner());
+            }
+            statement.setLong(12, session.captureProgressMillis());
+            statement.setString(13, session.captureThresholds());
+            statement.setBoolean(14, session.capturePending());
             statement.executeUpdate();
         }
     }
@@ -235,7 +251,9 @@ public final class JdbcFinaleRepository {
     public Optional<FinaleSession> findSession(UUID sessionId) throws SQLException {
         String sql = """
                 SELECT session_id, phase, stage, paused, intermission_deadline,
-                       intermission_remaining_millis, created_at, updated_at, ended_at
+                       intermission_remaining_millis, created_at, updated_at, ended_at,
+                       capture_point_index, capture_owner, capture_progress_millis,
+                       capture_thresholds, capture_pending
                 FROM finale_sessions WHERE session_id = ?
                 """;
         try (Connection connection = dataSource.getConnection();
@@ -336,7 +354,7 @@ public final class JdbcFinaleRepository {
         long remaining = resultSet.getLong("intermission_remaining_millis");
         boolean remainingNull = resultSet.wasNull();
         Timestamp ended = resultSet.getTimestamp("ended_at");
-        return new FinaleSession(
+        FinaleSession session = new FinaleSession(
                 (UUID) resultSet.getObject("session_id"),
                 FinalePhase.valueOf(resultSet.getString("phase")),
                 resultSet.getInt("stage"),
@@ -347,6 +365,13 @@ public final class JdbcFinaleRepository {
                 resultSet.getTimestamp("updated_at").toInstant(),
                 ended == null ? null : ended.toInstant()
         );
+        session.loadCaptureState(
+                resultSet.getInt("capture_point_index"),
+                (UUID) resultSet.getObject("capture_owner"),
+                resultSet.getLong("capture_progress_millis"),
+                resultSet.getString("capture_thresholds"),
+                resultSet.getBoolean("capture_pending"));
+        return session;
     }
 
     private static FinaleParticipantState parseState(String value) {

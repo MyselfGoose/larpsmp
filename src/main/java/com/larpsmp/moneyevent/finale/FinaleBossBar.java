@@ -78,10 +78,20 @@ public final class FinaleBossBar {
         }
         service.intermissionSecondsRemaining().ifPresent(seconds ->
                 body.append(" — ").append(formatSeconds(seconds)));
+        service.captureStatus().ifPresent(status ->
+                body.append(" — Point ").append(status.pointNumber())
+                        .append(' ').append(status.percent()).append('%'));
         return Component.text(body.toString(), NamedTextColor.GOLD);
     }
 
     private float progressFor(FinaleSession session) {
+        if (session.phase().isCaptureStage()) {
+            Optional<FinaleService.CaptureStatus> status = service.captureStatus();
+            if (status.isPresent()) {
+                return Math.max(0.0f, Math.min(1.0f, status.get().percent() / 100.0f));
+            }
+            return 0.0f;
+        }
         if (!session.phase().isIntermission()) {
             return 1.0f;
         }
