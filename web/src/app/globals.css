@@ -1,0 +1,573 @@
+/* LarpSMP public standings — dark broadcast / esports scoreboard design system. */
+
+:root {
+  /* Surfaces */
+  --bg: #0a0b10;
+  --bg-grad-top: #10131d;
+  --surface: #151823;
+  --surface-2: #1b1f2e;
+  --surface-3: #232838;
+  --border: #2a3042;
+  --border-strong: #3a4258;
+
+  /* Text */
+  --text: #eef1f8;
+  --text-muted: #99a1b8;
+  --text-faint: #6b7288;
+
+  /* Accents */
+  --gold: #ffcf5c; /* money */
+  --gold-dim: #d9ab3f;
+  --accent: #6d8bff;
+  --accent-neutral: #7c86a0;
+
+  /* Team colors (WEB-F §C) */
+  --team-blue: #5555ff;
+  --team-red: #ff5555;
+  --team-yellow: #ffff55;
+
+  /* Rank medals */
+  --medal-1: #ffcf5c;
+  --medal-2: #cdd4e4;
+  --medal-3: #e0955a;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --maxw: 1120px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 50% -200px, var(--bg-grad-top), transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Tabular figures everywhere numbers line up */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.money {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout */
+.container {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.main {
+  padding: 32px 0 72px;
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 8px;
+  background: var(--surface-3);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 12px;
+}
+
+/* Header */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(10, 11, 16, 0.82);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.site-header .bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 62px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-size: 18px;
+}
+.brand .spark {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--team-blue), var(--team-red));
+  box-shadow: 0 0 14px rgba(109, 139, 255, 0.6);
+}
+.nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.nav a {
+  padding: 8px 13px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.nav a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.nav a[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+/* Footer */
+.site-footer {
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 26px 0;
+}
+.site-footer .container {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  padding: 34px 30px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(600px 180px at 85% 0%, rgba(109, 139, 255, 0.16), transparent 70%);
+  pointer-events: none;
+}
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 4vw, 40px);
+  letter-spacing: -0.01em;
+}
+.hero p {
+  margin: 0;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+/* Section headings */
+.section {
+  margin-top: 40px;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.section-head h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.section-head .link {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+.section-head .link:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+/* Standings: table on desktop, stacked cards on mobile */
+.board {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+table.standings {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.standings th,
+table.standings td {
+  padding: 13px 16px;
+  text-align: left;
+}
+table.standings thead th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+}
+table.standings tbody tr {
+  border-bottom: 1px solid var(--border);
+}
+table.standings tbody tr:last-child {
+  border-bottom: none;
+}
+table.standings tbody tr:hover {
+  background: var(--surface-2);
+}
+.right {
+  text-align: right !important;
+}
+
+/* Rank cell */
+.rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+.rank.r1 {
+  background: rgba(255, 207, 92, 0.16);
+  color: var(--medal-1);
+}
+.rank.r2 {
+  background: rgba(205, 212, 228, 0.14);
+  color: var(--medal-2);
+}
+.rank.r3 {
+  background: rgba(224, 149, 90, 0.16);
+  color: var(--medal-3);
+}
+
+/* Team chip */
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.team-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+}
+.name {
+  font-weight: 600;
+}
+.sub {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Stat tiles */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+}
+.stat .label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.stat .value {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pills / badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+.badge.captain {
+  background: rgba(255, 207, 92, 0.16);
+  color: var(--gold);
+}
+.badge.spectator {
+  background: rgba(124, 134, 160, 0.16);
+}
+
+/* Live indicator */
+.live-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #46d17e;
+  box-shadow: 0 0 0 0 rgba(70, 209, 126, 0.6);
+  animation: pulse 2s infinite;
+}
+.live-dot.stale {
+  background: var(--team-yellow);
+  animation: none;
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(70, 209, 126, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(70, 209, 126, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(70, 209, 126, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* States */
+.notice {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.notice h3 {
+  color: var(--text);
+  margin: 0 0 6px;
+}
+.notice.error {
+  border-color: rgba(255, 85, 85, 0.4);
+}
+.btn {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  font-size: 14px;
+}
+.btn:hover {
+  background: var(--border);
+}
+
+.stale-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--team-yellow);
+  margin-bottom: 10px;
+}
+
+/* Skeletons */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 6px;
+  height: 14px;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* Focus visibility */
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Breadcrumb / back */
+.back {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.back:hover {
+  color: var(--text);
+}
+
+.page-title {
+  font-size: clamp(24px, 3.4vw, 32px);
+  margin: 14px 0 4px;
+}
+.page-sub {
+  color: var(--text-muted);
+  margin: 0 0 8px;
+}
+
+/* How-winning-works */
+.how {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.how .card {
+  padding: 18px;
+}
+.how h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.how p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Mobile: collapse standings tables into stacked rows */
+@media (max-width: 640px) {
+  table.standings thead {
+    display: none;
+  }
+  table.standings,
+  table.standings tbody,
+  table.standings tr,
+  table.standings td {
+    display: block;
+    width: 100%;
+  }
+  table.standings tr {
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "rank name value"
+      "rank meta value";
+    align-items: center;
+    column-gap: 12px;
+  }
+  table.standings td {
+    padding: 2px 0;
+  }
+  td[data-area="rank"] {
+    grid-area: rank;
+  }
+  td[data-area="name"] {
+    grid-area: name;
+  }
+  td[data-area="meta"] {
+    grid-area: meta;
+  }
+  td[data-area="value"] {
+    grid-area: value;
+    align-self: center;
+    font-size: 17px;
+  }
+}
+
+.cell-strong {
+  font-weight: 700;
+}

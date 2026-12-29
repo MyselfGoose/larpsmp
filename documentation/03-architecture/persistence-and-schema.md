@@ -1,6 +1,6 @@
 # Persistence and schema
 
-**Status:** Migrations **V001–V019 Implemented** on `main`.
+**Status:** Migrations **V001–V020 Implemented** on `main`.
 
 Migrations live under `src/main/resources/db/migrations/` and run via `MigrationRunner` on plugin enable when auth/DB is available.
 
@@ -27,6 +27,7 @@ Migrations live under `src/main/resources/db/migrations/` and run via `Migration
 | 017 | `V017__player_balance_visibility.sql` | per-player balance visibility |
 | 018 | `V018__auth_remember_sessions.sql` | `auth_remember_sessions` (remember-me; no secrets) |
 | 019 | `V019__public_read_model.sql` | nine `public_*` read-only views for the website (WEB-E; no secrets) |
+| 020 | `V020__public_team_wealth_bigint.sql` | recreate `public_team_standings` with `wealth` as `bigint` (WEB-F) |
 
 Also: `schema_migrations` tracks applied versions.
 

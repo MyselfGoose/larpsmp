@@ -30,13 +30,15 @@ LarpSMP/
  src/main/resources/
  plugin.yml
  config.yml
- db/migrations/ # V001–V015
+ db/migrations/ # V001–V020
  src/test/java/… # JUnit 5 tests
  docker/
  docker-compose.yml # Postgres + pgAdmin
  pgadmin/
  scripts/dev-server.sh # Bootstrap
+ scripts/create-public-reader.sh # Read-only web reader role (WEB-E)
  dev-server/ # Local Paper runtime (mostly gitignored)
+ web/ # Public standings site — Next.js App Router, strict TS (WEB-F, Implemented)
 ```
 
 ## Important paths
@@ -48,5 +50,7 @@ LarpSMP/
 | `src/main/java/.../auth/AuthService.java` | Signup/login/verify |
 | `src/main/resources/db/migrations/` | Schema |
 | `docker/docker-compose.yml` | Dev database stack |
+| `scripts/create-public-reader.sh` | Create the read-only `larpsmp_public_reader` role |
+| `web/` | Public standings site (Next.js App Router); reads the `public_*` views only |
 
 Package responsibilities: [System overview](../03-architecture/system-overview.md).
