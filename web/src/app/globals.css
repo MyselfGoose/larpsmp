@@ -707,3 +707,57 @@ button:focus-visible {
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* ---- UI polish pass: motion, depth, focus, leader emphasis ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .card,
+  .nav a,
+  .rank,
+  .team-chip,
+  .finale-dot,
+  a.link {
+    transition:
+      transform 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      color 0.15s ease;
+  }
+}
+
+/* Cards that are links lift and brighten on hover. */
+a.card:hover,
+.card-grid a.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+a.card:hover .name {
+  color: var(--accent);
+}
+
+/* The overall leader gets a subtle gold ring so the #1 line reads at a glance. */
+table.standings tbody tr:first-child .rank.r1 {
+  box-shadow: 0 0 0 1px var(--gold-dim) inset, 0 0 12px rgba(255, 207, 92, 0.25);
+}
+
+/* Hero headline: a restrained light-to-cool gradient for a broadcast feel. */
+.hero h1 {
+  background: linear-gradient(180deg, #ffffff 0%, #c9d2ec 130%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Keyboard focus is always visible and on-brand. */
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Section rhythm: a touch more breathing room between major sections. */
+.section + .section {
+  margin-top: 30px;
+}
