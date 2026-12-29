@@ -20,6 +20,12 @@ MIN_JAVA_MAJOR=21
 PROJECT_JDK="${ROOT_DIR}/tools/jdk-25"
 PAPER_HOST_PORT=25565
 
+# Public website (Next.js in web/). Started in the background before Paper.
+WEB_DIR="${ROOT_DIR}/web"
+WEB_HOST_PORT=3000
+WEB_LOG="${DEV_SERVER_DIR}/web.log"
+WEB_PID_FILE="${DEV_SERVER_DIR}/web.pid"
+
 # Defaults — overridden by project-root .env after load_dotenv().
 POSTGRES_HOST_PORT=5433
 PGADMIN_HOST_PORT=5050
@@ -102,6 +108,7 @@ apply_env_settings() {
   DB_PASSWORD="${LARPSMP_DB_PASSWORD:-${LARPSMP_POSTGRES_PASSWORD:-${DB_PASSWORD}}}"
   POSTGRES_HOST_PORT="${LARPSMP_POSTGRES_PORT:-${POSTGRES_HOST_PORT}}"
   PGADMIN_HOST_PORT="${LARPSMP_PGADMIN_PORT:-${PGADMIN_HOST_PORT}}"
+  WEB_HOST_PORT="${LARPSMP_WEB_PORT:-${WEB_HOST_PORT}}"
   PGADMIN_EMAIL="${LARPSMP_PGADMIN_EMAIL:-${PGADMIN_EMAIL}}"
   PGADMIN_PASSWORD="${LARPSMP_PGADMIN_PASSWORD:-${PGADMIN_PASSWORD}}"
   JDBC_URL="${LARPSMP_JDBC_URL:-jdbc:postgresql://127.0.0.1:${POSTGRES_HOST_PORT}/${DB_NAME}}"
@@ -344,13 +351,29 @@ resolve_java() {
     "/usr/lib/jvm/java-25-openjdk"
     "${PROJECT_JDK}"
   )
-  local candidate
+  # Gradle auto-provisions the project JDK (21+) under ~/.gradle/jdks — discover it
+  # so the bootstrap does not demand a system-wide jdk install when one is present.
+  local g
+  for g in "${HOME}"/.gradle/jdks/*/ "${HOME}"/.gradle/jdks/*/*/; do
+    [[ -x "${g}bin/java" ]] && candidates+=("${g%/}")
+  done
+
+  local candidate first_existing="" major
+  # Prefer a JDK that already meets the minimum version (skips an old JAVA_HOME).
   for candidate in "${candidates[@]}"; do
-    if [[ -x "${candidate}/bin/java" ]]; then
+    [[ -x "${candidate}/bin/java" ]] || continue
+    [[ -z "${first_existing}" ]] && first_existing="${candidate}"
+    major="$(java_major_of "${candidate}")"
+    if [[ "${major}" =~ ^[0-9]+$ ]] && [[ "${major}" -ge "${MIN_JAVA_MAJOR}" ]]; then
       echo "${candidate}"
       return 0
     fi
   done
+  # Fall back to any JDK found so the caller can report/upgrade it.
+  if [[ -n "${first_existing}" ]]; then
+    echo "${first_existing}"
+    return 0
+  fi
   return 1
 }
 
@@ -378,14 +401,15 @@ phase_preflight() {
 LarpSMP development bootstrap
 ------------------------------
 This script will:
-  1. Audit and install host packages (Java, Docker, curl, python, git)
-  2. Stop any previous Paper / Postgres / pgAdmin from this project
+  1. Audit and install host packages (Java, Docker, Node, curl, python, git)
+  2. Stop any previous Paper / Postgres / pgAdmin / website from this project
   3. Start Postgres + pgAdmin via Docker Compose (credentials from .env)
-  4. Sync plugin DB config from .env
-  5. Build + test the plugin
-  6. Start Paper ${PAPER_VERSION} on localhost:${PAPER_HOST_PORT}
+  4. Start the public website (Next.js) on localhost:${WEB_HOST_PORT}
+  5. Sync plugin DB config from .env
+  6. Build + test the plugin
+  7. Start Paper ${PAPER_VERSION} on localhost:${PAPER_HOST_PORT}
 
-Target OS: CachyOS / Arch (pacman). Re-runs reclaim ports ${POSTGRES_HOST_PORT}/${PGADMIN_HOST_PORT}/${PAPER_HOST_PORT} automatically.
+Target OS: CachyOS / Arch (pacman). Re-runs reclaim ports ${POSTGRES_HOST_PORT}/${PGADMIN_HOST_PORT}/${WEB_HOST_PORT}/${PAPER_HOST_PORT} automatically.
 EOF
 
   [[ -f "${ROOT_DIR}/build.gradle.kts" ]] || die "Missing build.gradle.kts — run from a full git checkout."
@@ -417,6 +441,8 @@ phase_audit() {
   if have_cmd git; then log_ok "git present"; else log_warn "git missing"; NEED_PACKAGES+=("git"); fi
   if have_cmd curl; then log_ok "curl present"; else log_warn "curl missing"; NEED_PACKAGES+=("curl"); fi
   if have_cmd python3; then log_ok "python3 present"; else log_warn "python3 missing"; NEED_PACKAGES+=("python"); fi
+  if have_cmd node; then log_ok "node present ($(node -v 2>/dev/null))"; else log_warn "node missing"; NEED_PACKAGES+=("nodejs"); fi
+  if have_cmd npm; then log_ok "npm present"; else log_warn "npm missing"; NEED_PACKAGES+=("npm"); fi
 
   if JAVA_HOME_RESOLVED="$(resolve_java)"; then
     local major
@@ -469,6 +495,7 @@ phase_audit() {
   for port_spec in \
     "${POSTGRES_HOST_PORT}:postgres" \
     "${PGADMIN_HOST_PORT}:pgadmin" \
+    "${WEB_HOST_PORT}:web" \
     "${PAPER_HOST_PORT}:paper"
   do
     local port="${port_spec%%:*}"
@@ -603,6 +630,31 @@ stop_paper_processes() {
   log_ok "Previous Paper force-stopped."
 }
 
+stop_web_process() {
+  local stopped=0
+  if [[ -f "${WEB_PID_FILE}" ]]; then
+    local pid
+    pid="$(cat "${WEB_PID_FILE}" 2>/dev/null || true)"
+    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+      log_info "Stopping previous website (process group ${pid})..."
+      # Started with setsid, so the pid is its own group leader: kill the whole group.
+      kill -TERM -- "-${pid}" 2>/dev/null || kill -TERM "${pid}" 2>/dev/null || true
+      stopped=1
+    fi
+    rm -f "${WEB_PID_FILE}"
+  fi
+  # Belt and braces: clear any leftover Next.js dev server still holding the web port.
+  if port_in_use "${WEB_HOST_PORT}"; then
+    pkill -f "next-server|next dev" 2>/dev/null || true
+    sleep 1
+  fi
+  if [[ "${stopped}" -eq 1 ]]; then
+    log_ok "Previous website stopped."
+  else
+    log_ok "No previous website running."
+  fi
+}
+
 stop_larpsmp_stack() {
   if ! docker_available; then
     log_warn "Docker not available yet; cannot stop Compose containers this pass."
@@ -626,6 +678,7 @@ ensure_ports_free_or_die() {
   for port_spec in \
     "${POSTGRES_HOST_PORT}:Postgres" \
     "${PGADMIN_HOST_PORT}:pgAdmin" \
+    "${WEB_HOST_PORT}:Website" \
     "${PAPER_HOST_PORT}:Paper"
   do
     port="${port_spec%%:*}"
@@ -644,6 +697,7 @@ phase_reclaim() {
   log_phase "reclaim"
 
   stop_paper_processes
+  stop_web_process
   stop_larpsmp_stack
   ensure_ports_free_or_die
 }
@@ -845,6 +899,96 @@ phase_plugin_config() {
 }
 
 # ---------------------------------------------------------------------------
+# Phase 4b — Public website (Next.js)
+# ---------------------------------------------------------------------------
+
+wait_for_web_http() {
+  local i code
+  for i in $(seq 1 40); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${WEB_HOST_PORT}/" 2>/dev/null || echo 000)"
+    if [[ "${code}" == "200" || "${code}" == 3?? ]]; then
+      return 0
+    fi
+    # Bail early if the process died.
+    if [[ -f "${WEB_PID_FILE}" ]]; then
+      local pid
+      pid="$(cat "${WEB_PID_FILE}" 2>/dev/null || true)"
+      if [[ -n "${pid}" ]] && ! kill -0 "${pid}" 2>/dev/null; then
+        return 2
+      fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+phase_web() {
+  log_phase "website"
+
+  if [[ "${LARPSMP_BOOTSTRAP_SKIP_WEB:-}" == "1" ]]; then
+    log_info "LARPSMP_BOOTSTRAP_SKIP_WEB=1 set — not starting the website."
+    return 0
+  fi
+  if [[ ! -f "${WEB_DIR}/package.json" ]]; then
+    log_warn "No web/ project found — skipping website."
+    return 0
+  fi
+  if ! have_cmd npm; then
+    log_warn "npm missing — skipping website. Install nodejs + npm and re-run."
+    return 0
+  fi
+
+  # Dev convenience: if the site has no env file, point it at the dev database.
+  # The site enforces a read-only session, so the owner role is safe locally;
+  # production should instead use the least-privilege reader (create-public-reader.sh).
+  if [[ ! -f "${WEB_DIR}/.env.local" ]]; then
+    printf 'DATABASE_URL=postgresql://%s:%s@127.0.0.1:%s/%s\n' \
+      "${DB_USER}" "${DB_PASSWORD}" "${POSTGRES_HOST_PORT}" "${DB_NAME}" > "${WEB_DIR}/.env.local"
+    chmod 600 "${WEB_DIR}/.env.local" 2>/dev/null || true
+    log_info "Created web/.env.local pointing at the dev database."
+  else
+    log_ok "web/.env.local present."
+  fi
+
+  if [[ ! -d "${WEB_DIR}/node_modules" ]]; then
+    log_info "Installing website dependencies (npm install)..."
+    ( cd "${WEB_DIR}" && npm install --no-fund --no-audit )
+    log_ok "Website dependencies installed."
+  else
+    log_ok "Website dependencies present."
+  fi
+
+  log_info "Starting the website (Next.js dev) on http://localhost:${WEB_HOST_PORT}..."
+  : > "${WEB_LOG}"
+  rm -f "${WEB_PID_FILE}"
+  # setsid puts the dev server in its own session/process group so stop_web_process
+  # can kill the whole tree (npm -> next -> next-server) on the next run. The inner
+  # bash becomes the group leader and records its own PID (== PGID) before exec'ing
+  # npm, so the PID file always names the live group leader (not setsid's parent).
+  (
+    cd "${WEB_DIR}" || exit 1
+    WEB_PID_FILE="${WEB_PID_FILE}" PORT="${WEB_HOST_PORT}" \
+      setsid bash -c 'echo $$ > "$WEB_PID_FILE"; exec npm run dev' \
+      >"${WEB_LOG}" 2>&1 &
+  )
+
+  local status=0
+  wait_for_web_http || status=$?
+  case "${status}" in
+    0) log_ok "Website is up on http://localhost:${WEB_HOST_PORT}" ;;
+    2)
+      log_fail "Website process exited during startup. Last log lines:"
+      tail -n 20 "${WEB_LOG}" 2>/dev/null | sed 's/^/    /' >&2 || true
+      log_warn "Continuing without the website — fix web/ and re-run, or see ${WEB_LOG}"
+      ;;
+    *)
+      log_warn "Website started (pid $(cat "${WEB_PID_FILE}" 2>/dev/null || echo '?')) but has not answered yet."
+      log_warn "It may still be compiling — open http://localhost:${WEB_HOST_PORT} shortly, or see ${WEB_LOG}"
+      ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
 # Phase 5 — Build, test, Paper prep
 # ---------------------------------------------------------------------------
 
@@ -950,13 +1094,16 @@ Secrets:   ${ENV_FILE}
 Postgres:  127.0.0.1:${POSTGRES_HOST_PORT}  (user/db: ${DB_USER} / ${DB_NAME})
 pgAdmin:   http://localhost:${PGADMIN_HOST_PORT}
            login: ${PGADMIN_EMAIL} / ${PGADMIN_PASSWORD}
+Website:   http://localhost:${WEB_HOST_PORT}  (Next.js, log: ${WEB_LOG})
 Minecraft: localhost:${PAPER_HOST_PORT}  (Paper ${PAPER_VERSION}, offline-mode)
 JDBC:      ${JDBC_URL}
 
 Join with a Minecraft ${PAPER_VERSION} client.
 Use Sign up to create the first account (no seeded users).
 Type 'stop' in the Paper console to shut down the game server.
-Docker Postgres + pgAdmin keep running in the background.
+Docker Postgres + pgAdmin and the website keep running in the background.
+Re-run this script to restart everything (it reclaims the website too),
+or stop just the website with: kill -- -\$(cat "${WEB_PID_FILE}").
 Share/edit secrets in .env (template: .env.example).
 
 EOF
@@ -981,6 +1128,7 @@ main() {
   phase_remediate
   phase_reclaim
   phase_compose_stack
+  phase_web
   phase_plugin_config
   phase_build_and_paper
   print_ready_report

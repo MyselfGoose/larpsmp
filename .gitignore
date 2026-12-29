@@ -74,3 +74,4 @@ dev-server/pufferfish.yml
 dev-server/version_history.json
 dev-server/.console_history
 dev-server/crash-reports/
+dev-server/web.pid
