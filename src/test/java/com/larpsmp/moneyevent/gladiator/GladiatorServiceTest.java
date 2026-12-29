@@ -27,6 +27,96 @@ import org.junit.jupiter.api.Test;
 class GladiatorServiceTest {
 
     @Test
+    void latePlayerIsSnapshottedBeforeTheirInventoryIsCleared() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.saveTeamKit();
+            UUID late = setup.yellowFighters().getFirst();
+            fixture.world.online.remove(late);
+            assertTrue(fixture.service().open().success());
+            startBlueRedFight(fixture, setup);
+            assertTrue(fixture.service().frozenBody(late).isEmpty());
+            assertFalse(fixture.world.calls.contains("clear " + late));
+
+            fixture.world.online.add(late);
+            fixture.world.calls.clear();
+            fixture.service().onPlayerJoin(late);
+
+            assertTrue(fixture.service().frozenBody(late).isPresent());
+            assertTrue(fixture.world.calls.indexOf("capture " + late)
+                    < fixture.world.calls.indexOf("clear " + late));
+            // Survives a restart.
+            var sessionId = fixture.service().activeSession().orElseThrow().sessionId();
+            assertTrue(fixture.repository.findSession(sessionId).orElseThrow().bodySnapshot(late).isPresent());
+        }
+    }
+
+    @Test
+    void reconnectingFighterResumesAndRestartedFighterGetsKitAtTheirPad() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.saveTeamKit();
+            assertTrue(fixture.service().open().success());
+            startBlueRedFight(fixture, setup);
+            UUID fighter = setup.blueFighters().getFirst();
+
+            fixture.service().onPlayerQuit(fighter);
+            fixture.world.calls.clear();
+            fixture.service().onPlayerJoin(fighter);
+            assertTrue(fixture.world.calls.contains("restore " + fighter));
+            assertFalse(fixture.world.calls.contains("kit " + fighter));
+
+            // No remembered body, as after a server restart.
+            fixture.world.calls.clear();
+            fixture.service().onPlayerJoin(fighter);
+            assertTrue(fixture.world.calls.contains("kit " + fighter));
+            assertTrue(fixture.world.calls.contains("teleport " + fighter + " fighting=true"));
+        }
+    }
+
+    @Test
+    void survivorsAreSeatedAfterArenaConfinementEnds() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.saveTeamKit();
+            assertTrue(fixture.service().open().success());
+            startBlueRedFight(fixture, setup);
+            fixture.world.calls.clear();
+            for (UUID accountId : setup.blueFighters()) {
+                fixture.service().handleDeath(accountId);
+            }
+            assertTrue(fixture.world.calls.contains(
+                    "teleport " + setup.redFighters().getFirst() + " fighting=false"));
+        }
+    }
+
+    @Test
+    void duelNeedsPadsBeforeAnyKitIsBanned() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.saveAllKits();
+            fixture.service().replaceConfig(fixture.service().config().withDuelSpawns(
+                    GladiatorSpawnPoint.undefined(), GladiatorSpawnPoint.undefined()));
+            assertTrue(fixture.service().open().success());
+            for (int i = 0; i < 6; i++) {
+                assertTrue(fixture.service().skipFight().success());
+            }
+            GladiatorService.AdminResult result = fixture.service().nominateDuel(
+                    setup.blueFighters().getFirst(), setup.redFighters().getFirst());
+            assertFalse(result.success());
+            assertTrue(result.message().contains("duel spawn pads"));
+        }
+    }
+
+    private static void startBlueRedFight(GladiatorFixture fixture, TeamSetup setup) {
+        assertTrue(fixture.service().setLineup(setup.blue().id(), setup.blueFighters()).success());
+        assertTrue(fixture.service().setLineup(setup.red().id(), setup.redFighters()).success());
+        GladiatorService.AdminResult started = fixture.service().startFight();
+        assertTrue(started.success(), started.message());
+        fixture.world.service = fixture.service();
+    }
+
+    @Test
     void openBuildsSixBoutScheduleAndDisablesKillMoney() throws Exception {
         try (GladiatorFixture fixture = open()) {
             TeamSetup setup = fixture.seedThreeTeams();
@@ -404,6 +494,29 @@ class GladiatorServiceTest {
 
     private static final class OnlineWorld implements GladiatorWorldActions {
         private final java.util.Set<UUID> online = new java.util.HashSet<>();
+        private final List<String> calls = new ArrayList<>();
+        private GladiatorService service;
+
+        @Override
+        public void clearInventory(UUID accountId) {
+            calls.add("clear " + accountId);
+        }
+
+        @Override
+        public void applyKit(UUID accountId, GladiatorKit kit) {
+            calls.add("kit " + accountId);
+        }
+
+        @Override
+        public void restoreBody(GladiatorBodySnapshot snapshot) {
+            calls.add("restore " + snapshot.accountId());
+        }
+
+        @Override
+        public void teleport(UUID accountId, GladiatorSpawnPoint spawn) {
+            calls.add("teleport " + accountId + " fighting="
+                    + (service != null && service.shouldConfineToArena(accountId)));
+        }
 
         @Override
         public boolean isOnline(UUID accountId) {
@@ -412,6 +525,10 @@ class GladiatorServiceTest {
 
         @Override
         public java.util.Optional<GladiatorBodySnapshot> captureBody(UUID accountId) {
+            if (!isOnline(accountId)) {
+                return java.util.Optional.empty();
+            }
+            calls.add("capture " + accountId);
             return java.util.Optional.of(new GladiatorBodySnapshot(
                     accountId,
                     "world",

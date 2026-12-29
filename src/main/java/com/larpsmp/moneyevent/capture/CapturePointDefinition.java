@@ -33,6 +33,23 @@ public record CapturePointDefinition(
         }
     }
 
+    /** New point without a region; {@code old_mill} is shown as {@code Old Mill}. */
+    public static CapturePointDefinition named(String typedName) {
+        StringBuilder display = new StringBuilder();
+        for (String word : typedName.split("[_-]+")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (!display.isEmpty()) {
+                display.append(' ');
+            }
+            display.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return new CapturePointDefinition(
+                typedName, display.isEmpty() ? typedName : display.toString(),
+                null, null, null, null, null, null, null);
+    }
+
     public boolean isRegionDefined() {
         return world != null
                 && minX != null && minY != null && minZ != null
@@ -54,6 +71,18 @@ public record CapturePointDefinition(
         return x >= minX && x <= maxX
                 && y >= minY && y <= maxY
                 && z >= minZ && z <= maxZ;
+    }
+
+    /**
+     * Original floor of the point. Admins mark corners either by standing on the platform (minY is
+     * the air above the floor) or by typing the floor's coordinates (minY is the floor), so both
+     * layers are covered.
+     */
+    public boolean isPlatformBlock(int x, int y, int z) {
+        return isRegionDefined()
+                && x >= minX && x <= maxX
+                && z >= minZ && z <= maxZ
+                && (y == minY || y == minY - 1);
     }
 
     /**

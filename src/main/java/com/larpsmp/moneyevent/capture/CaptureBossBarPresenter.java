@@ -9,11 +9,13 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Server-wide boss bar for the active capture point.
+ * Boss bar for the active capture point, shown only to players standing on it. Everyone else
+ * follows the capture through the 25/50/75/100% chat announcements.
  */
 public final class CaptureBossBarPresenter {
 
@@ -24,7 +26,8 @@ public final class CaptureBossBarPresenter {
         this.teams = Objects.requireNonNull(teams, "teams");
     }
 
-    public void show(CaptureSession session, CapturePointDefinition point, CaptureAdvantage advantage) {
+    public void show(CaptureSession session, CapturePointDefinition point,
+            CaptureAdvantage advantage, int heightBlocks) {
         Objects.requireNonNull(session, "session");
         Objects.requireNonNull(point, "point");
         float progress = (float) Math.max(0.0, Math.min(1.0, session.progress().progressFraction()));
@@ -52,7 +55,11 @@ public final class CaptureBossBarPresenter {
             bossBar.color(color);
         }
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.showBossBar(bossBar);
+            if (isOnPoint(player, point, heightBlocks)) {
+                player.showBossBar(bossBar);
+            } else {
+                player.hideBossBar(bossBar);
+            }
         }
     }
 
@@ -66,10 +73,11 @@ public final class CaptureBossBarPresenter {
         bossBar = null;
     }
 
-    public void showTo(Player player) {
-        if (bossBar != null && player != null) {
-            player.showBossBar(bossBar);
-        }
+    private static boolean isOnPoint(Player player, CapturePointDefinition point, int heightBlocks) {
+        Location location = player.getLocation();
+        return point.world() != null
+                && point.world().equalsIgnoreCase(player.getWorld().getName())
+                && point.containsOccupant(location.getX(), location.getY(), location.getZ(), heightBlocks);
     }
 
     private String teamLabel(@Nullable UUID teamId) {

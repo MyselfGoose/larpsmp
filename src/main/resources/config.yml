@@ -2,10 +2,9 @@
 # See .env.example. Values below are local-dev fallbacks only; .env wins at runtime.
 
 # Spawn protection (region set in-game via /larp spawn define pos1|pos2).
-# Protects newly respawned players inside the region for protection-seconds.
-# Empty region.world means undefined (no protection grants / no block lock).
+# Nobody inside the region can hurt, or be hurt by, another player.
+# Empty region.world means undefined (no protection / no block lock).
 spawn:
-  protection-seconds: 10
   region:
     world: ""
     min-x: 0
@@ -87,11 +86,17 @@ ace-hunt:
     lockup-release: "[LarpSMP] Respawn lock ended. Hunt continues!"
 
 
-# Capture points (regions set in-game via /larp capture define <id> pos1|pos2).
+# Capture points. Add, move or remove them in-game:
+#   /larp capture define <id> pos1|pos2 [x y z]   (a new id creates a new point)
+#   /larp capture delete <id>
 capture:
   tick-seconds: 1
   height-blocks: 3
   temp-block-seconds: 30
+  # Placed blocks visibly crack for this many seconds before they vanish.
+  temp-block-decay-seconds: 15
+  # Points open in the order listed below, and the list repeats this many times per day.
+  captures-per-day: 2
   decay-multiplier: 2.0
   durations-seconds:
     "1": 600

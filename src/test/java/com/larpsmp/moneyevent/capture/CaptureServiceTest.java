@@ -57,7 +57,7 @@ class CaptureServiceTest {
             // Restart: reload service from DB — session terminal, runtime cleared.
             CaptureService reopened = fixture.reopenService();
             assertTrue(reopened.activeSession().isEmpty());
-            assertTrue(reopened.completedPointsToday().contains("quarry"));
+            assertTrue(reopened.completionsToday().containsKey("quarry"));
 
             SplitRewardResult second = fixture.money().processCaptureReward(captureId.toString(), blue.id());
             assertTrue(second.successful());
@@ -101,7 +101,7 @@ class CaptureServiceTest {
             CaptureSession pending = fixture.service().activeSession().orElseThrow();
             assertEquals(CaptureSessionStatus.ACTIVE, pending.status());
             assertTrue(pending.progress().progressMillis() >= pending.progress().referenceFullMillis());
-            assertTrue(fixture.service().completedPointsToday().isEmpty());
+            assertTrue(fixture.service().completionsToday().isEmpty());
             UUID captureId = pending.captureId();
 
             fixture.fillTeam(empty, "EmptyCapM", 4);
@@ -109,24 +109,32 @@ class CaptureServiceTest {
                     CaptureAdvantage.fromHeadcounts(Map.of(empty.id(), 1)),
                     1);
             assertEquals(CaptureService.TickOutcome.Kind.COMPLETED, retry.kind());
-            assertTrue(fixture.service().completedPointsToday().contains("quarry"));
+            assertTrue(fixture.service().completionsToday().containsKey("quarry"));
             assertTrue(fixture.money().processCaptureReward(captureId.toString(), empty.id()).successful());
         }
     }
 
     @Test
-    void dayCompletionPreventsReopeningSamePoint() throws Exception {
+    void pointsRotateInOrderForTwoCyclesPerDay() throws Exception {
         try (CaptureFixture fixture = open()) {
-            Team blue = fixture.createTeam("DayBlue", TeamColor.BLUE);
-            fixture.fillTeam(blue, "DayB", 4);
-            fixture.service().start("quarry");
+            Team blue = fixture.createTeam("CycleBlue", TeamColor.BLUE);
+            fixture.fillTeam(blue, "CycleB", 4);
             long full = fixture.config().fullCaptureMillis(1);
-            fixture.service().tick(CaptureAdvantage.fromHeadcounts(Map.of(blue.id(), 1)), full + 1);
-            // Completion auto-opens the next point; stop it so we can probe quarry again.
-            fixture.service().stop();
 
-            CaptureService.StartResult again = fixture.service().start("quarry");
-            assertInstanceOf(CaptureService.StartResult.AlreadyCompleted.class, again);
+            List<String> opened = new ArrayList<>();
+            fixture.service().start(null);
+            while (fixture.service().activeSession().isPresent()) {
+                opened.add(fixture.service().activeSession().get().pointId());
+                fixture.service().tick(CaptureAdvantage.fromHeadcounts(Map.of(blue.id(), 1)), full + 1);
+            }
+
+            assertEquals(List.of("quarry", "tower", "ruins", "quarry", "tower", "ruins"), opened);
+            assertEquals(Map.of("quarry", 2, "tower", 2, "ruins", 2), fixture.service().completionsToday());
+            assertInstanceOf(CaptureService.StartResult.NoEligiblePoints.class, fixture.service().start(null));
+            assertInstanceOf(CaptureService.StartResult.AlreadyCompleted.class,
+                    fixture.service().start("quarry"));
+            assertEquals(EconomyRules.CAPTURE_REWARD * 6 + MoneyService.STARTING_BALANCE * 4,
+                    fixture.teamBalance(blue));
         }
     }
 

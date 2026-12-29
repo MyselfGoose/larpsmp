@@ -38,6 +38,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 public final class MoneyCommandController {
+    private static final List<String> VISIBILITY_SCOPES = List.of("teamtotals", "allplayers", "player");
+
     private final MoneyService money;
     private final PlayerLookup lookup;
     private final OnlinePlayerAccess onlinePlayers;
@@ -266,6 +268,19 @@ public final class MoneyCommandController {
         WalletAccount account = account(resolved.player().playerId(), source);
         if (account == null) {
             return;
+        }
+        boolean own = source.playerId().filter(account.playerId()::equals).isPresent();
+        if (!own && !authorizer.isAllowed(source, MoneyAdminAction.VISIBILITY)) {
+            try {
+                if (!money.isBalanceVisible(account.accountId())) {
+                    source.send(account.lastKnownUsername() + "'s balance is hidden.", MessageKind.INFO);
+                    return;
+                }
+            } catch (IOException exception) {
+                errorLogger.accept("Could not check balance visibility: " + exception.getMessage());
+                source.send("The wallet could not be loaded. Please contact an admin.", MessageKind.ERROR);
+                return;
+            }
         }
         source.send(account.lastKnownUsername() + "'s balance: "
                 + MoneyFormats.currency(account.balance()), MessageKind.INFO);
@@ -577,6 +592,10 @@ public final class MoneyCommandController {
             source.send("Teams are not available.", MessageKind.ERROR);
             return;
         }
+        if (!authorizer.isAllowed(source, MoneyAdminAction.VISIBILITY) && !money.teamTotalsVisible()) {
+            source.send("Team totals are currently hidden.", MessageKind.INFO);
+            return;
+        }
         List<Team> teamList = new ArrayList<>(teams.listTeams());
         if (teamList.isEmpty()) {
             source.send("No teams registered.", MessageKind.INFO);
@@ -597,7 +616,14 @@ public final class MoneyCommandController {
     }
 
     private void topMoney(CommandSource source) throws IOException {
-        List<WalletAccount> standings = money.competitorStandings();
+        boolean admin = authorizer.isAllowed(source, MoneyAdminAction.VISIBILITY);
+        if (!admin && !money.playerBalancesVisible()) {
+            source.send("Player balances are currently hidden.", MessageKind.INFO);
+            return;
+        }
+        List<WalletAccount> standings = admin
+                ? money.competitorStandings()
+                : money.visibleCompetitorStandings();
         if (standings.isEmpty()) {
             source.send("No competitor balances yet.", MessageKind.INFO);
             return;
@@ -831,28 +857,50 @@ public final class MoneyCommandController {
         if (!allowed(source, MoneyAdminAction.VISIBILITY)) {
             return;
         }
-        if (arguments.length < 3 || !arguments[1].equalsIgnoreCase("teamtotals")) {
-            source.send("Usage: /larp visibility teamtotals <show|hide>", MessageKind.ERROR);
+        String scope = arguments.length < 2 ? "" : arguments[1].toLowerCase(Locale.ROOT);
+        int modeIndex = scope.equals("player") ? 3 : 2;
+        Boolean visible = arguments.length <= modeIndex ? null
+                : switch (arguments[modeIndex].toLowerCase(Locale.ROOT)) {
+                    case "show" -> true;
+                    case "hide" -> false;
+                    default -> null;
+                };
+        if (visible == null || !VISIBILITY_SCOPES.contains(scope)) {
+            source.send("Usage: /larp visibility <teamtotals|allplayers|player <name>> <show|hide>",
+                    MessageKind.ERROR);
             return;
         }
-        String mode = arguments[2].toLowerCase(Locale.ROOT);
-        boolean visible;
-        if (mode.equals("show")) {
-            visible = true;
-        } else if (mode.equals("hide")) {
-            visible = false;
-        } else {
-            source.send("Usage: /larp visibility teamtotals <show|hide>", MessageKind.ERROR);
-            return;
-        }
-        String reason = joinReason(arguments, 3);
+        String reason = joinReason(arguments, modeIndex + 1);
+        String senderType = source.isConsole() ? "CONSOLE" : "PLAYER";
+        String state = visible ? "visible" : "hidden";
         try {
-            money.setTeamTotalsVisible(visible, source.name(),
-                    source.isConsole() ? "CONSOLE" : "PLAYER", reason);
+            String confirmation;
+            switch (scope) {
+                case "teamtotals" -> {
+                    money.setTeamTotalsVisible(visible, source.name(), senderType, reason);
+                    confirmation = "Team totals are now " + state + ".";
+                }
+                case "allplayers" -> {
+                    money.setPlayerBalancesVisible(visible, source.name(), senderType, reason);
+                    confirmation = "Player balances are now " + state + ".";
+                }
+                default -> {
+                    PlayerLookupResult resolved = lookup(arguments[2], source);
+                    WalletAccount target = resolved == null ? null
+                            : account(resolved.player().playerId(), source);
+                    if (target == null) {
+                        return;
+                    }
+                    money.setBalanceVisible(target.accountId(), visible, source.name(), senderType, reason);
+                    confirmation = target.lastKnownUsername() + "'s balance is now " + state + "."
+                            + (visible && !money.playerBalancesVisible()
+                                    ? " All player balances are still hidden." : "");
+                }
+            }
             if (balanceDisplay != null) {
                 balanceDisplay.refreshAll();
             }
-            source.send("Team totals are now " + (visible ? "visible" : "hidden") + ".", MessageKind.SUCCESS);
+            source.send(confirmation, MessageKind.SUCCESS);
         } catch (IOException exception) {
             errorLogger.accept("Visibility toggle failed: " + exception.getMessage());
             source.send("Could not update visibility.", MessageKind.ERROR);
@@ -998,8 +1046,10 @@ public final class MoneyCommandController {
                 candidates = List.of("set");
             } else if (arguments[0].equalsIgnoreCase("visibility")) {
                 if (arguments.length == 2) {
-                    candidates = List.of("teamtotals");
-                } else if (arguments.length == 3 && arguments[1].equalsIgnoreCase("teamtotals")) {
+                    candidates = VISIBILITY_SCOPES;
+                } else if (arguments.length == 3 && arguments[1].equalsIgnoreCase("player")) {
+                    candidates = lookup.suggestions();
+                } else if (arguments.length == (arguments[1].equalsIgnoreCase("player") ? 4 : 3)) {
                     candidates = List.of("show", "hide");
                 } else {
                     return List.of();

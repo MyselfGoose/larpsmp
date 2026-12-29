@@ -19,6 +19,8 @@ public final class CaptureConfig {
     private final int tickSeconds;
     private final int heightBlocks;
     private final int tempBlockSeconds;
+    private final int tempBlockDecaySeconds;
+    private final int capturesPerDay;
     private final double decayMultiplier;
     private final Map<Integer, Integer> durationsSecondsByAdvantage;
     private final List<CapturePointDefinition> points;
@@ -28,6 +30,8 @@ public final class CaptureConfig {
             int tickSeconds,
             int heightBlocks,
             int tempBlockSeconds,
+            int tempBlockDecaySeconds,
+            int capturesPerDay,
             double decayMultiplier,
             Map<Integer, Integer> durationsSecondsByAdvantage,
             List<CapturePointDefinition> points,
@@ -35,6 +39,8 @@ public final class CaptureConfig {
         this.tickSeconds = Math.max(1, tickSeconds);
         this.heightBlocks = Math.max(1, heightBlocks);
         this.tempBlockSeconds = Math.max(1, tempBlockSeconds);
+        this.tempBlockDecaySeconds = Math.max(0, tempBlockDecaySeconds);
+        this.capturesPerDay = Math.max(1, capturesPerDay);
         this.decayMultiplier = decayMultiplier > 0 ? decayMultiplier : CaptureRules.DEFAULT_DECAY_MULTIPLIER;
         this.durationsSecondsByAdvantage = Map.copyOf(durationsSecondsByAdvantage);
         this.points = List.copyOf(points);
@@ -51,6 +57,16 @@ public final class CaptureConfig {
 
     public int tempBlockSeconds() {
         return tempBlockSeconds;
+    }
+
+    /** How long before a temporary block vanishes it starts to visibly crack. */
+    public int tempBlockDecaySeconds() {
+        return tempBlockDecaySeconds;
+    }
+
+    /** How many times each point can be captured per day. */
+    public int capturesPerDay() {
+        return capturesPerDay;
     }
 
     public double decayMultiplier() {
@@ -78,6 +94,8 @@ public final class CaptureConfig {
                 tickSeconds,
                 heightBlocks,
                 tempBlockSeconds,
+                tempBlockDecaySeconds,
+                capturesPerDay,
                 decayMultiplier,
                 durationsSecondsByAdvantage,
                 updatedPoints,
@@ -121,6 +139,9 @@ public final class CaptureConfig {
         int tickSeconds = root.getInt("tick-seconds", CaptureRules.TICK_SECONDS_DEFAULT);
         int heightBlocks = root.getInt("height-blocks", CaptureRules.HEIGHT_BLOCKS);
         int tempBlockSeconds = root.getInt("temp-block-seconds", (int) CaptureRules.TEMP_BLOCK_TTL.toSeconds());
+        int tempBlockDecaySeconds = root.getInt(
+                "temp-block-decay-seconds", (int) CaptureRules.TEMP_BLOCK_DECAY.toSeconds());
+        int capturesPerDay = root.getInt("captures-per-day", CaptureRules.CAPTURES_PER_DAY);
         double decayMultiplier = root.getDouble("decay-multiplier", CaptureRules.DEFAULT_DECAY_MULTIPLIER);
 
         Map<Integer, Integer> durations = new LinkedHashMap<>();
@@ -150,7 +171,8 @@ public final class CaptureConfig {
                 points.add(parsed);
             }
         }
-        if (points.isEmpty()) {
+        // An explicitly empty list means the admin deleted every point; keep it empty.
+        if (rawPoints.isEmpty() && !root.isList("points")) {
             points.addAll(defaultPoints());
         }
 
@@ -160,6 +182,8 @@ public final class CaptureConfig {
                 tickSeconds,
                 heightBlocks,
                 tempBlockSeconds,
+                tempBlockDecaySeconds,
+                capturesPerDay,
                 decayMultiplier,
                 durations,
                 points,
@@ -171,6 +195,8 @@ public final class CaptureConfig {
                 CaptureRules.TICK_SECONDS_DEFAULT,
                 CaptureRules.HEIGHT_BLOCKS,
                 (int) CaptureRules.TEMP_BLOCK_TTL.toSeconds(),
+                (int) CaptureRules.TEMP_BLOCK_DECAY.toSeconds(),
+                CaptureRules.CAPTURES_PER_DAY,
                 CaptureRules.DEFAULT_DECAY_MULTIPLIER,
                 defaultDurations(),
                 defaultPoints(),

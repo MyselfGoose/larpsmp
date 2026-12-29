@@ -38,11 +38,7 @@ public final class CaptureBlockListener implements Listener {
                 || !point.containsVolumeBlock(block.getX(), block.getY(), block.getZ(), height)) {
             return;
         }
-        // Platform layer (minY) is unbreakable original; placements above it are temporary.
-        if (block.getY() == point.platformY() && isOriginalPlatformCell(point, block)) {
-            event.setCancelled(true);
-            return;
-        }
+        // The platform itself cannot be broken, so anything placed here fills air and is temporary.
         BlockData prior = event.getBlockReplacedState().getBlockData();
         int ttl = captureService.config().tempBlockSeconds();
         tempBlocks.rememberPlacement(block, prior, ttl);
@@ -70,8 +66,7 @@ public final class CaptureBlockListener implements Listener {
             return;
         }
 
-        if (point.containsBlock(block.getX(), block.getY(), block.getZ())
-                && block.getY() == point.platformY()) {
+        if (point.isPlatformBlock(block.getX(), block.getY(), block.getZ())) {
             // Original platform is unbreakable.
             event.setCancelled(true);
         }
@@ -79,10 +74,5 @@ public final class CaptureBlockListener implements Listener {
 
     private static boolean sameWorld(CapturePointDefinition point, Block block) {
         return point.world() != null && point.world().equalsIgnoreCase(block.getWorld().getName());
-    }
-
-    private static boolean isOriginalPlatformCell(CapturePointDefinition point, Block block) {
-        return block.getY() == point.platformY()
-                && point.containsBlock(block.getX(), block.getY(), block.getZ());
     }
 }

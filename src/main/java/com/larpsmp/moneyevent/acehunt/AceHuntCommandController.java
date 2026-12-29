@@ -2,6 +2,7 @@ package com.larpsmp.moneyevent.acehunt;
 
 import com.larpsmp.moneyevent.command.CommandSource;
 import com.larpsmp.moneyevent.command.MessageKind;
+import com.larpsmp.moneyevent.command.RegionCorners;
 import com.larpsmp.moneyevent.command.PlayerLookup;
 import com.larpsmp.moneyevent.command.PlayerLookupResult;
 import com.larpsmp.moneyevent.team.Team;
@@ -101,10 +102,20 @@ public final class AceHuntCommandController {
         String action = arguments[1].toLowerCase(Locale.ROOT);
         if (arguments.length == 3) {
             return switch (action) {
-                case "ace", "define", "spawn", "y", "hunt" -> filterPrefix(teamTokens(), arguments[2]);
+                case "ace" -> {
+                    List<String> tokens = new ArrayList<>(teamTokens());
+                    tokens.add("clear");
+                    yield filterPrefix(tokens, arguments[2]);
+                }
+                case "define", "spawn", "y", "hunt" -> filterPrefix(teamTokens(), arguments[2]);
                 case "lockup" -> filterPrefix(List.of("pos1", "pos2", "spawn"), arguments[2]);
                 default -> List.of();
             };
+        }
+        if (action.equals("lockup")) {
+            return arguments[2].equalsIgnoreCase("spawn")
+                    ? List.of()
+                    : RegionCorners.suggestions(source, arguments, 3);
         }
         if (arguments.length == 4) {
             return switch (action) {
@@ -117,6 +128,9 @@ public final class AceHuntCommandController {
                 case "hunt" -> filterPrefix(teamTokens(), arguments[3]);
                 default -> List.of();
             };
+        }
+        if (action.equals("define")) {
+            return RegionCorners.suggestions(source, arguments, 4);
         }
         return List.of();
     }
@@ -177,7 +191,8 @@ public final class AceHuntCommandController {
 
     private void define(CommandSource source, String[] arguments) {
         if (arguments.length < 4) {
-            source.send("Usage: /larp acehunt define <team> <pos1|pos2>", MessageKind.ERROR);
+            source.send("Usage: /larp acehunt define <team> <pos1|pos2> " + RegionCorners.USAGE_SUFFIX,
+                    MessageKind.ERROR);
             return;
         }
         Optional<Team> team = teams.findTeamByNameOrSlug(arguments[2]);
@@ -185,9 +200,8 @@ public final class AceHuntCommandController {
             source.send("Unknown team '" + arguments[2] + "'.", MessageKind.ERROR);
             return;
         }
-        Location location = resolvePlayerLocation(source);
-        if (location == null || location.getWorld() == null) {
-            source.send("Define requires an in-game player location.", MessageKind.ERROR);
+        Location location = RegionCorners.resolve(source, arguments, 4);
+        if (location == null) {
             return;
         }
         String mode = arguments[3].toLowerCase(Locale.ROOT);
@@ -303,15 +317,20 @@ public final class AceHuntCommandController {
 
     private void lockup(CommandSource source, String[] arguments) {
         if (arguments.length < 3) {
-            source.send("Usage: /larp acehunt lockup <pos1|pos2|spawn>", MessageKind.ERROR);
-            return;
-        }
-        Location location = resolvePlayerLocation(source);
-        if (location == null || location.getWorld() == null) {
-            source.send("Lockup requires an in-game player location.", MessageKind.ERROR);
+            source.send("Usage: /larp acehunt lockup <pos1|pos2|spawn> " + RegionCorners.USAGE_SUFFIX,
+                    MessageKind.ERROR);
             return;
         }
         String mode = arguments[2].toLowerCase(Locale.ROOT);
+        Location location = mode.equals("spawn")
+                ? resolvePlayerLocation(source)
+                : RegionCorners.resolve(source, arguments, 3);
+        if (location == null || location.getWorld() == null) {
+            if (mode.equals("spawn")) {
+                source.send("Lockup spawn requires an in-game player location.", MessageKind.ERROR);
+            }
+            return;
+        }
         if (mode.equals("spawn")) {
             AceHuntSpawnPoint spawn = AceHuntSpawnPoint.undefined().at(
                     location.getWorld().getName(),
@@ -426,13 +445,7 @@ public final class AceHuntCommandController {
     }
 
     private List<String> teamTokens() {
-        List<String> tokens = new ArrayList<>();
-        tokens.add("clear");
-        for (Team team : teams.listTeams()) {
-            tokens.add(team.slug());
-            tokens.add(team.displayName());
-        }
-        return tokens;
+        return teams.listTeams().stream().map(Team::slug).toList();
     }
 
     private static List<String> filterPrefix(List<String> options, String prefix) {

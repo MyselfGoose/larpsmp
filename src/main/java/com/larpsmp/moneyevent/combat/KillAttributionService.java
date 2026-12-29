@@ -124,7 +124,8 @@ public final class KillAttributionService {
 
         Optional<PlayerTier> tierOpt = teams.tierOf(victim.accountId());
         if (tierOpt.isEmpty()) {
-            return AttributionOutcome.skipped("Victim has no competitor tier");
+            attackMemory.clear(victimMinecraftUuid);
+            return AttributionOutcome.skipped("Victim has no competitor tier", killer.accountId());
         }
 
         AttributionCause causeForEvidence = refineCause(attack.cause(), deathDamageCauseHint);
@@ -206,7 +207,7 @@ public final class KillAttributionService {
         ResolvedAccount killer = killerOpt.get();
         Optional<PlayerTier> tierOpt = teams.tierOf(victim.accountId());
         if (tierOpt.isEmpty()) {
-            return AttributionOutcome.skipped("Victim has no competitor tier");
+            return AttributionOutcome.skipped("Victim has no competitor tier", killer.accountId());
         }
 
         boolean friendlyFire = isFriendlyFire(victim.accountId(), killer.accountId());

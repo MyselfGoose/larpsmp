@@ -3,6 +3,7 @@ package com.larpsmp.moneyevent.combat;
 import com.larpsmp.moneyevent.team.PlayerTier;
 import com.larpsmp.moneyevent.wallet.DeathPaymentResult;
 import java.util.Objects;
+import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -16,6 +17,7 @@ public record AttributionOutcome(
         @Nullable PlayerTier victimTier,
         @Nullable String victimUsername,
         @Nullable String killerUsername,
+        @Nullable UUID killerAccountId,
         String detail
 ) {
 
@@ -36,11 +38,17 @@ public record AttributionOutcome(
     }
 
     public static AttributionOutcome environmental(String detail) {
-        return new AttributionOutcome(Kind.ENVIRONMENTAL, null, null, null, null, null, null, detail);
+        return new AttributionOutcome(Kind.ENVIRONMENTAL, null, null, null, null, null, null, null, detail);
     }
 
     public static AttributionOutcome skipped(String detail) {
-        return new AttributionOutcome(Kind.SKIPPED, null, null, null, null, null, null, detail);
+        return new AttributionOutcome(Kind.SKIPPED, null, null, null, null, null, null, null, detail);
+    }
+
+    /** No settlement, but the killer is known, so events can still score the kill. */
+    public static AttributionOutcome skipped(String detail, UUID killerAccountId) {
+        return new AttributionOutcome(
+                Kind.SKIPPED, null, null, null, null, null, null, killerAccountId, detail);
     }
 
     public static AttributionOutcome attributed(
@@ -59,6 +67,7 @@ public record AttributionOutcome(
                 Objects.requireNonNull(victimTier, "victimTier"),
                 Objects.requireNonNull(victimUsername, "victimUsername"),
                 Objects.requireNonNull(killerUsername, "killerUsername"),
+                killRecord.killerAccountId(),
                 settlement.detail()
         );
     }
@@ -72,6 +81,7 @@ public record AttributionOutcome(
                 null,
                 null,
                 null,
+                existing.killerAccountId(),
                 "Kill already recorded"
         );
     }

@@ -2,6 +2,7 @@ package com.larpsmp.moneyevent.gladiator;
 
 import com.larpsmp.moneyevent.command.CommandSource;
 import com.larpsmp.moneyevent.command.MessageKind;
+import com.larpsmp.moneyevent.command.RegionCorners;
 import com.larpsmp.moneyevent.command.PlayerLookup;
 import com.larpsmp.moneyevent.command.PlayerLookupResult;
 import com.larpsmp.moneyevent.team.Team;
@@ -126,6 +127,9 @@ public final class GladiatorCommandController {
         if (arguments.length == 5 && action.equals("arena") && arguments[2].equalsIgnoreCase("define")) {
             return filterPrefix(List.of("pos1", "pos2"), arguments[4]);
         }
+        if (arguments.length > 5 && action.equals("arena") && arguments[2].equalsIgnoreCase("define")) {
+            return RegionCorners.suggestions(source, arguments, 5);
+        }
         if (arguments.length == 4 && action.equals("spawn") && !arguments[2].equalsIgnoreCase("duel")
                 && !arguments[2].equalsIgnoreCase("seats")) {
             return filterPrefix(List.of("1", "2", "3"), arguments[3]);
@@ -141,19 +145,18 @@ public final class GladiatorCommandController {
 
     private void arena(CommandSource source, String[] arguments) {
         if (arguments.length < 5 || !arguments[2].equalsIgnoreCase("define")) {
-            source.send("Usage: /larp gladiators arena define <arena|seats|barriers> <pos1|pos2>",
-                    MessageKind.ERROR);
-            return;
-        }
-        Location location = resolvePlayerLocation(source);
-        if (location == null || location.getWorld() == null) {
-            source.send("Define requires an in-game player location.", MessageKind.ERROR);
+            source.send("Usage: /larp gladiators arena define <arena|seats|barriers> <pos1|pos2> "
+                    + RegionCorners.USAGE_SUFFIX, MessageKind.ERROR);
             return;
         }
         String region = arguments[3].toLowerCase(Locale.ROOT);
         String mode = arguments[4].toLowerCase(Locale.ROOT);
         if (!List.of("arena", "seats", "barriers").contains(region)) {
             source.send("Region must be arena, seats, or barriers.", MessageKind.ERROR);
+            return;
+        }
+        Location location = RegionCorners.resolve(source, arguments, 5);
+        if (location == null) {
             return;
         }
         synchronized (defineLock) {
