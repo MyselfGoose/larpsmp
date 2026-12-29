@@ -11,12 +11,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 
@@ -131,9 +131,9 @@ public final class CaptureService {
             }
             Instant now = clock.instant();
             String dayKey = dayKey(now);
-            Set<String> completed;
+            Map<String, Integer> completions;
             try {
-                completed = repository.completedPointIds(dayKey);
+                completions = repository.completionCounts(dayKey);
             } catch (SQLException exception) {
                 errorLogger.accept("Failed to load capture day completions: " + exception.getMessage());
                 return StartResult.failed(exception.getMessage());
@@ -144,7 +144,7 @@ public final class CaptureService {
                 if (requested.isEmpty()) {
                     return StartResult.unknownPoint(pointId);
                 }
-                if (completed.contains(requested.get().id())) {
+                if (isFinishedForDay(requested.get(), completions)) {
                     return StartResult.alreadyCompleted(requested.get().id(), dayKey);
                 }
                 if (!requested.get().isRegionDefined()) {
@@ -153,7 +153,7 @@ public final class CaptureService {
                 return openSession(requested.get(), dayKey, now);
             }
 
-            Optional<CapturePointDefinition> chosen = chooseRandomEligible(completed);
+            Optional<CapturePointDefinition> chosen = chooseNextEligible(completions);
             if (chosen.isEmpty()) {
                 return StartResult.noEligiblePoints(dayKey);
             }
@@ -309,12 +309,13 @@ public final class CaptureService {
         }
     }
 
-    public Set<String> completedPointsToday() {
+    /** Completed captures per point id since midnight UTC. */
+    public Map<String, Integer> completionsToday() {
         try {
-            return repository.completedPointIds(dayKey(clock.instant()));
+            return repository.completionCounts(dayKey(clock.instant()));
         } catch (SQLException exception) {
             errorLogger.accept("Failed to list capture completions: " + exception.getMessage());
-            return Set.of();
+            return Map.of();
         }
     }
 
@@ -368,23 +369,23 @@ public final class CaptureService {
         CaptureSession finished = session;
         activeSession = null;
 
-        // Open next incomplete point immediately when any remain.
+        // Open the next point of the rotation immediately while any remain.
         StartResult next = start(null);
         return TickOutcome.completed(finished, next);
     }
 
-    private Optional<CapturePointDefinition> chooseRandomEligible(Set<String> completed) {
-        List<CapturePointDefinition> eligible = new ArrayList<>();
-        for (CapturePointDefinition point : config.points()) {
-            if (!completed.contains(point.id()) && point.isRegionDefined()) {
-                eligible.add(point);
-            }
-        }
-        if (eligible.isEmpty()) {
-            return Optional.empty();
-        }
-        int index = ThreadLocalRandom.current().nextInt(eligible.size());
-        return Optional.of(eligible.get(index));
+    /**
+     * Next point in configured order, finishing one cycle (A, B, C) before starting the next.
+     */
+    private Optional<CapturePointDefinition> chooseNextEligible(Map<String, Integer> completions) {
+        return config.points().stream()
+                .filter(CapturePointDefinition::isRegionDefined)
+                .filter(point -> !isFinishedForDay(point, completions))
+                .min(Comparator.comparingInt(point -> completions.getOrDefault(point.id(), 0)));
+    }
+
+    private boolean isFinishedForDay(CapturePointDefinition point, Map<String, Integer> completions) {
+        return completions.getOrDefault(point.id(), 0) >= config.capturesPerDay();
     }
 
     private void persistSession(CaptureSession session) throws SQLException {

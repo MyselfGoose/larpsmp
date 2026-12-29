@@ -651,7 +651,11 @@ public final class AceHuntService {
 
         makeSpectator(session, aceAccountId, "ace-death");
 
-        String aceName = teams.teamOf(aceAccountId).map(Team::displayName).orElse("Ace");
+        String aceName = teams.membersOf(aceTeamId).stream()
+                .filter(member -> member.accountId().equals(aceAccountId))
+                .map(TeamMember::username)
+                .findFirst()
+                .orElse("Ace");
         Optional<Team> aceTeam = teams.getTeam(aceTeamId);
         String teamName = aceTeam.map(Team::displayName).orElse("Team");
         world.broadcast(config.messages().aceDied()

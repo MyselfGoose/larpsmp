@@ -2,15 +2,16 @@ package com.larpsmp.moneyevent.capture;
 
 import com.larpsmp.moneyevent.command.CommandSource;
 import com.larpsmp.moneyevent.command.MessageKind;
+import com.larpsmp.moneyevent.command.RegionCorners;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.bukkit.Location;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -18,11 +19,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class CaptureCommandController {
 
+    private static final String DEFINE_USAGE =
+            "Usage: /larp capture define <pointId> <pos1|pos2|here> " + RegionCorners.USAGE_SUFFIX;
+
     private final CaptureService captureService;
     private final Consumer<CaptureConfig> configPersister;
     private final Runnable configReloader;
     private final Object defineLock = new Object();
-    private final java.util.Map<String, PendingDefine> pendingDefines = new java.util.HashMap<>();
+    private final Map<String, PendingDefine> pendingDefines = new java.util.HashMap<>();
 
     public CaptureCommandController(
             CaptureService captureService,
@@ -43,7 +47,7 @@ public final class CaptureCommandController {
         }
         if (arguments.length < 2) {
             source.send(
-                    "Usage: /larp capture <start|pause|resume|stop|status|define|reload> ...",
+                    "Usage: /larp capture <start|pause|resume|stop|status|define|delete|reload> ...",
                     MessageKind.ERROR);
             return true;
         }
@@ -55,9 +59,10 @@ public final class CaptureCommandController {
             case "stop" -> respondAdmin(source, captureService.stop());
             case "status" -> status(source);
             case "define" -> define(source, arguments);
+            case "delete" -> delete(source, arguments);
             case "reload" -> reload(source);
             default -> source.send(
-                    "Usage: /larp capture <start|pause|resume|stop|status|define|reload> ...",
+                    "Usage: /larp capture <start|pause|resume|stop|status|define|delete|reload> ...",
                     MessageKind.ERROR);
         }
         return true;
@@ -75,17 +80,20 @@ public final class CaptureCommandController {
         }
         if (arguments.length == 2) {
             return filterPrefix(
-                    List.of("start", "pause", "resume", "stop", "status", "define", "reload"),
+                    List.of("start", "pause", "resume", "stop", "status", "define", "delete", "reload"),
                     arguments[1]);
         }
-        if (arguments.length == 3 && arguments[1].equalsIgnoreCase("start")) {
+        boolean define = arguments[1].equalsIgnoreCase("define");
+        if (arguments.length == 3 && (define
+                || arguments[1].equalsIgnoreCase("start")
+                || arguments[1].equalsIgnoreCase("delete"))) {
             return filterPrefix(pointIds(), arguments[2]);
         }
-        if (arguments.length == 3 && arguments[1].equalsIgnoreCase("define")) {
-            return filterPrefix(pointIds(), arguments[2]);
-        }
-        if (arguments.length == 4 && arguments[1].equalsIgnoreCase("define")) {
+        if (arguments.length == 4 && define) {
             return filterPrefix(List.of("pos1", "pos2", "here"), arguments[3]);
+        }
+        if (arguments.length > 4 && define && !arguments[3].equalsIgnoreCase("here")) {
+            return RegionCorners.suggestions(source, arguments, 4);
         }
         return List.of();
     }
@@ -104,12 +112,13 @@ public final class CaptureCommandController {
                     source.send("Unknown capture point '" + unknown.pointId() + "'.", MessageKind.ERROR);
             case CaptureService.StartResult.RegionUndefined undefined ->
                     source.send("Point '" + undefined.pointId()
-                            + "' has no region. Use /larp capture define <id> pos1|pos2.", MessageKind.ERROR);
+                            + "' has no region. Use /larp capture define <id> pos1, then pos2.", MessageKind.ERROR);
             case CaptureService.StartResult.NoEligiblePoints none ->
                     source.send("No eligible capture points left for day " + none.dayKey() + ".",
                             MessageKind.ERROR);
             case CaptureService.StartResult.AlreadyCompleted completed ->
-                    source.send("Point '" + completed.pointId() + "' was already captured today ("
+                    source.send("Point '" + completed.pointId() + "' already had its "
+                            + captureService.config().capturesPerDay() + " captures today ("
                             + completed.dayKey() + ").", MessageKind.ERROR);
             case CaptureService.StartResult.Failed failed ->
                     source.send("Could not start capture: " + failed.message(), MessageKind.ERROR);
@@ -118,10 +127,10 @@ public final class CaptureCommandController {
 
     private void status(CommandSource source) {
         Optional<CaptureSession> active = captureService.activeSession();
-        Set<String> completed = captureService.completedPointsToday();
+        String completed = describeCompletions();
         if (active.isEmpty()) {
             source.send("No active capture. Completed today: "
-                    + (completed.isEmpty() ? "(none)" : String.join(", ", completed)), MessageKind.INFO);
+                    + completed, MessageKind.INFO);
             return;
         }
         CaptureSession session = active.get();
@@ -129,27 +138,40 @@ public final class CaptureCommandController {
                 + " status=" + session.status()
                 + " progress=" + session.progress().progressPercent() + "%"
                 + " captureId=" + session.captureId(), MessageKind.INFO);
-        source.send("Completed today: "
-                + (completed.isEmpty() ? "(none)" : String.join(", ", completed)), MessageKind.INFO);
+        source.send("Completed today: " + completed, MessageKind.INFO);
+    }
+
+    private String describeCompletions() {
+        int perDay = captureService.config().capturesPerDay();
+        String text = captureService.completionsToday().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + " " + entry.getValue() + "/" + perDay)
+                .collect(Collectors.joining(", "));
+        return text.isEmpty() ? "(none)" : text;
     }
 
     private void define(CommandSource source, String[] arguments) {
         if (arguments.length < 4) {
-            source.send("Usage: /larp capture define <pointId> <pos1|pos2|here>", MessageKind.ERROR);
-            return;
-        }
-        Optional<CapturePointDefinition> point = captureService.config().point(arguments[2]);
-        if (point.isEmpty()) {
-            source.send("Unknown capture point '" + arguments[2] + "'.", MessageKind.ERROR);
-            return;
-        }
-        Location location = resolvePlayerLocation(source);
-        if (location == null || location.getWorld() == null) {
-            source.send("Define requires an in-game player location.", MessageKind.ERROR);
+            source.send(DEFINE_USAGE, MessageKind.ERROR);
             return;
         }
         String mode = arguments[3].toLowerCase(Locale.ROOT);
-        String pointId = point.get().id();
+        if (!List.of("pos1", "pos2", "here").contains(mode)) {
+            source.send(DEFINE_USAGE, MessageKind.ERROR);
+            return;
+        }
+        Optional<CapturePointDefinition> existing = captureService.config().point(arguments[2]);
+        if (existing.isEmpty() && !arguments[2].matches("[A-Za-z0-9_-]{1,32}")) {
+            source.send("Point names can use letters, numbers, - and _ (up to 32 characters).",
+                    MessageKind.ERROR);
+            return;
+        }
+        CapturePointDefinition point = existing.orElseGet(() -> CapturePointDefinition.named(arguments[2]));
+        Location location = RegionCorners.resolve(source, arguments, 4);
+        if (location == null) {
+            return;
+        }
+        String pointId = point.id();
         synchronized (defineLock) {
             PendingDefine pending = pendingDefines.computeIfAbsent(pointId, ignored -> new PendingDefine());
             switch (mode) {
@@ -163,22 +185,52 @@ public final class CaptureCommandController {
                     source.send("Set pos2 for " + pointId + " to "
                             + formatLoc(location) + ".", MessageKind.SUCCESS);
                 }
-                case "here" -> {
+                default -> {
                     pending.pos1 = location.clone();
                     pending.pos2 = location.clone();
                     source.send("Set single-block region for " + pointId + " at "
                             + formatLoc(location) + ".", MessageKind.SUCCESS);
                 }
-                default -> {
-                    source.send("Usage: /larp capture define <pointId> <pos1|pos2|here>", MessageKind.ERROR);
-                    return;
-                }
             }
             if (pending.pos1 != null && pending.pos2 != null) {
-                applyDefine(source, point.get(), pending.pos1, pending.pos2);
+                applyDefine(source, point, pending.pos1, pending.pos2);
                 pendingDefines.remove(pointId);
+            } else if (existing.isEmpty()) {
+                source.send("'" + pointId + "' is a new point. Set the other corner to create it.",
+                        MessageKind.INFO);
             }
         }
+    }
+
+    private void delete(CommandSource source, String[] arguments) {
+        if (arguments.length != 3) {
+            source.send("Usage: /larp capture delete <pointId>", MessageKind.ERROR);
+            return;
+        }
+        Optional<CapturePointDefinition> point = captureService.config().point(arguments[2]);
+        if (point.isEmpty()) {
+            source.send("Unknown capture point '" + arguments[2] + "'.", MessageKind.ERROR);
+            return;
+        }
+        String pointId = point.get().id();
+        if (captureService.activeSession().filter(session -> session.pointId().equals(pointId)).isPresent()) {
+            source.send("'" + pointId + "' is being captured right now. Run /larp capture stop first.",
+                    MessageKind.ERROR);
+            return;
+        }
+        synchronized (defineLock) {
+            pendingDefines.remove(pointId);
+            savePoints(captureService.config().points().stream()
+                    .filter(candidate -> !candidate.id().equals(pointId))
+                    .toList());
+        }
+        source.send("Deleted capture point " + point.get().displayName() + ".", MessageKind.SUCCESS);
+    }
+
+    private void savePoints(List<CapturePointDefinition> points) {
+        CaptureConfig updated = captureService.config().withPoints(points);
+        captureService.replaceConfig(updated);
+        configPersister.accept(updated);
     }
 
     private void applyDefine(
@@ -195,17 +247,14 @@ public final class CaptureCommandController {
                 pos1.getWorld().getName(),
                 pos1.getBlockX(), pos1.getBlockY(), pos1.getBlockZ(),
                 pos2.getBlockX(), pos2.getBlockY(), pos2.getBlockZ());
-        List<CapturePointDefinition> points = new ArrayList<>();
-        for (CapturePointDefinition point : captureService.config().points()) {
-            if (point.id().equals(updated.id())) {
-                points.add(updated);
-            } else {
-                points.add(point);
-            }
+        List<CapturePointDefinition> points = new ArrayList<>(captureService.config().points());
+        int index = pointIds().indexOf(updated.id());
+        if (index >= 0) {
+            points.set(index, updated);
+        } else {
+            points.add(updated);
         }
-        CaptureConfig newConfig = captureService.config().withPoints(points);
-        captureService.replaceConfig(newConfig);
-        configPersister.accept(newConfig);
+        savePoints(points);
         source.send("Defined region for " + updated.displayName() + ": "
                 + updated.world() + " ("
                 + updated.minX() + "," + updated.minY() + "," + updated.minZ()
@@ -244,14 +293,6 @@ public final class CaptureCommandController {
     private static String formatLoc(Location location) {
         return location.getWorld().getName() + " "
                 + location.getBlockX() + "," + location.getBlockY() + "," + location.getBlockZ();
-    }
-
-    private static @Nullable Location resolvePlayerLocation(CommandSource source) {
-        return source.playerId()
-                .map(org.bukkit.Bukkit::getPlayer)
-                .filter(player -> player != null && player.isOnline())
-                .map(Player::getLocation)
-                .orElse(null);
     }
 
     private static final class PendingDefine {

@@ -2,18 +2,21 @@ package com.larpsmp.moneyevent.spawn;
 
 import com.larpsmp.moneyevent.command.CommandSource;
 import com.larpsmp.moneyevent.command.MessageKind;
+import com.larpsmp.moneyevent.command.RegionCorners;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.bukkit.Location;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Admin commands for spawn protection ({@code /larp spawn ...}).
  */
 public final class SpawnCommandController {
+
+    private static final String DEFINE_USAGE =
+            "Usage: /larp spawn define <pos1|pos2|here> " + RegionCorners.USAGE_SUFFIX;
 
     private final SpawnService spawnService;
     private final Consumer<SpawnConfig> configPersister;
@@ -68,20 +71,23 @@ public final class SpawnCommandController {
         if (arguments.length == 3 && arguments[1].equalsIgnoreCase("define")) {
             return filterPrefix(List.of("pos1", "pos2", "here"), arguments[2]);
         }
+        if (arguments.length > 3 && arguments[1].equalsIgnoreCase("define")
+                && !arguments[2].equalsIgnoreCase("here")) {
+            return RegionCorners.suggestions(source, arguments, 3);
+        }
         return List.of();
     }
 
     private void define(CommandSource source, String[] arguments) {
-        if (arguments.length < 3) {
-            source.send("Usage: /larp spawn define <pos1|pos2|here>", MessageKind.ERROR);
+        String mode = arguments.length < 3 ? "" : arguments[2].toLowerCase(Locale.ROOT);
+        if (!List.of("pos1", "pos2", "here").contains(mode)) {
+            source.send(DEFINE_USAGE, MessageKind.ERROR);
             return;
         }
-        Location location = resolvePlayerLocation(source);
-        if (location == null || location.getWorld() == null) {
-            source.send("Define requires an in-game player location.", MessageKind.ERROR);
+        Location location = RegionCorners.resolve(source, arguments, 3);
+        if (location == null) {
             return;
         }
-        String mode = arguments[2].toLowerCase(Locale.ROOT);
         synchronized (defineLock) {
             switch (mode) {
                 case "pos1" -> {
@@ -92,15 +98,11 @@ public final class SpawnCommandController {
                     pendingDefine.pos2 = location.clone();
                     source.send("Set spawn pos2 to " + formatLoc(location) + ".", MessageKind.SUCCESS);
                 }
-                case "here" -> {
+                default -> {
                     pendingDefine.pos1 = location.clone();
                     pendingDefine.pos2 = location.clone();
                     source.send("Set single-block spawn region at " + formatLoc(location) + ".",
                             MessageKind.SUCCESS);
-                }
-                default -> {
-                    source.send("Usage: /larp spawn define <pos1|pos2|here>", MessageKind.ERROR);
-                    return;
                 }
             }
             if (pendingDefine.pos1 != null && pendingDefine.pos2 != null) {
@@ -128,29 +130,28 @@ public final class SpawnCommandController {
                 + region.minX() + "," + region.minY() + "," + region.minZ()
                 + ") → ("
                 + region.maxX() + "," + region.maxY() + "," + region.maxZ()
-                + "). Protection: " + spawnService.config().protectionSeconds() + "s after respawn inside.",
+                + "). Players inside are safe from other players.",
                 MessageKind.SUCCESS);
     }
 
     private void status(CommandSource source) {
         SpawnConfig config = spawnService.config();
         SpawnRegion region = config.region();
-        source.send("Spawn protection duration: " + config.protectionSeconds() + "s.", MessageKind.INFO);
         if (!region.isDefined()) {
-            source.send("Spawn region: undefined. Use /larp spawn define pos1|pos2.", MessageKind.INFO);
+            source.send("Spawn protection is off: no region. Use /larp spawn define pos1|pos2.", MessageKind.INFO);
             return;
         }
         source.send("Spawn region: " + region.world()
                 + " (" + region.minX() + "," + region.minY() + "," + region.minZ()
-                + ") → (" + region.maxX() + "," + region.maxY() + "," + region.maxZ() + ").",
+                + ") → (" + region.maxX() + "," + region.maxY() + "," + region.maxZ()
+                + "). Players inside are safe from other players.",
                 MessageKind.INFO);
     }
 
     private void reload(CommandSource source) {
         configReloader.run();
         SpawnConfig config = spawnService.config();
-        source.send("Spawn config reloaded (protection=" + config.protectionSeconds()
-                + "s, region=" + (config.region().isDefined() ? "defined" : "undefined") + ").",
+        source.send("Spawn config reloaded (region=" + (config.region().isDefined() ? "defined" : "undefined") + ").",
                 MessageKind.SUCCESS);
     }
 
@@ -162,14 +163,6 @@ public final class SpawnCommandController {
     private static String formatLoc(Location location) {
         return location.getWorld().getName() + " "
                 + location.getBlockX() + "," + location.getBlockY() + "," + location.getBlockZ();
-    }
-
-    private static @Nullable Location resolvePlayerLocation(CommandSource source) {
-        return source.playerId()
-                .map(org.bukkit.Bukkit::getPlayer)
-                .filter(player -> player != null && player.isOnline())
-                .map(Player::getLocation)
-                .orElse(null);
     }
 
     private static final class PendingDefine {

@@ -85,7 +85,7 @@ public final class HudStandingsSnapshot {
             topTeams = List.copyOf(ranked);
         }
 
-        List<WalletAccount> playerStandings = money.competitorStandings();
+        List<WalletAccount> playerStandings = money.visibleCompetitorStandings();
         List<TopPlayerRow> topPlayers = new ArrayList<>(HudBoardModel.TOP_PLAYER_SLOTS);
         int playerRank = 1;
         for (WalletAccount wallet : playerStandings) {

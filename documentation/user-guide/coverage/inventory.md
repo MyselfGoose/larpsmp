@@ -25,7 +25,7 @@ Plugin: MoneyEvent **0.1.0** · Minecraft / Paper **1.21.11** · Package `com.la
 | F-11 | Combat kill attribution (60s) | DOCUMENTED | Ch.8 | KillDeathListener → MoneyService |
 | F-12 | Death payment + shortfall + rescue | DOCUMENTED | Ch.8 | Implemented; economy.md outdated |
 | F-13 | Kill money scopes | DOCUMENTED | Ch.15 | global / event / player |
-| F-14 | Spawn region + respawn protection | DOCUMENTED | Ch.8, 16 | 10s default; break lock |
+| F-14 | Spawn region protection | DOCUMENTED | Ch.5 | Permanent while inside; break lock |
 | F-15 | Capture points | DOCUMENTED | Ch.9, 17 | $50 payout implemented |
 | F-16 | Mystery shulker auctions | DOCUMENTED | Ch.10, 17 | Manual delivery |
 | F-17 | Ace Hunt | DOCUMENTED | Ch.11, 17 | Points only; config points unused by scorer |

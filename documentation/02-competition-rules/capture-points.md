@@ -4,10 +4,10 @@
 
 ## Session shape
 
-- **2–4** capture locations (**Open:** final count).
-- Every location activates **once per day**.
+- **2–4** capture locations (**Open:** final count). Admins create, move and remove them with `/larp capture define` and `/larp capture delete`; any name works.
+- Every location is captured **twice per day**: the points open in the configured order, and the whole list repeats (A, B, C, A, B, C). `capture.captures-per-day` changes the number of cycles.
 - Only **one** point active at a time.
-- After capture: winning team gets **$50**, next point chosen randomly, opens **immediately**.
+- After capture: winning team gets **$50**, next point in the configured order opens **immediately**.
 - Admins can pause / delay / stop if something goes wrong.
 - Daily session continues until scheduled points are done.
 
@@ -58,7 +58,7 @@
 ## Blocks and liquids
 
 - Original capture platform **cannot** be broken.
-- Players may place **temporary** blocks; they disappear after **30 seconds**.
+- Players may place **temporary** blocks; they disappear after **30 seconds** and visibly crack for the last **15 seconds** (`capture.temp-block-decay-seconds`).
 - Other players **may destroy** temporary blocks.
 - Plugin must remember placed blocks and restore previous state; survive restart cleanup.
 - **Liquids:** water and lava **are allowed** — not blocked by the capture rules. They are simply not used by the capture progress system. (**Confirmed**.)
@@ -74,7 +74,7 @@ Explosions, pistons, fire, and temporary cover interactions still need careful p
 
 ## Player feedback
 
-- Progress primarily via **boss bar** (**Confirmed** plugin decision).
+- Progress via **boss bar**, shown **only to players standing on the point** (**Confirmed**). Everyone else gets the chat announcements.
 - Chat announcements at **25%, 50%, 75%, 100%** (not every percent tick).
 - Threshold announcements reset when a different team takes ownership (**Suggestion**).
 - Floating text at the point (name, capturing team %, headcounts) — **Planned**.

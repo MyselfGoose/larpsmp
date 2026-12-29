@@ -4,28 +4,25 @@
 
 ## Spawn protection
 
-**Confirmed — supersedes “fully safe spawn for everyone” draft:**
+**Confirmed (GitHub issue #19) — supersedes the earlier "10 seconds after respawn" rule:**
 
-- Spawn is **not** permanently safe for every visitor.
-- Protection applies to players who have **newly respawned** there.
-- Players **cannot** escape an active fight merely by entering spawn.
+- Spawn is **permanently safe** from other players, for as long as a player is inside.
+- Players inside spawn cannot damage other players either.
+- Escaping a fight into spawn is handled by **host rules and fines**, not by the plugin.
 - Protection prevents **player-caused damage** only.
 - Environmental damage (mobs, fire, lava, falling, hunger, etc.) remains active.
 - Spawn blocks **cannot be broken**.
 
-### Implementation details (locked)
+### Implementation details
 
 | Topic | Choice |
 |-------|--------|
-| Boundary | Axis-aligned box in `config.yml` (`spawn.region`), set with `/larp spawn define pos1\|pos2` |
-| Duration | **10 seconds** after a qualifying respawn (`spawn.protection-seconds`, minimum 1) |
-| Grant | On respawn only if the respawn location is **inside** the defined region |
-| Scope | Immunity follows the player for the remaining duration (not re-checked against standing in spawn) |
-| Early clear | Ends early if the protected player deals player-caused damage; also cleared on quit |
-| Projectiles / pets / TNT | **Cancelled** when the damager resolves to another player (same resolver as combat) |
+| Boundary | Axis-aligned box in `config.yml` (`spawn.region`), set with `/larp spawn define pos1\|pos2 [x y z]` |
+| Scope | Checked from where the victim and attacker stand when the hit lands |
+| Projectiles / pets / TNT / crystals | **Cancelled** when the damage resolves to another player |
 | Placed lava/fire | **Not cancelled** (treated as environmental for protection; kill attribution may still credit ownership) |
 | Block place | Allowed; only **break** is cancelled inside the region |
-| Region undefined | No grants and no block lock until corners are defined |
+| Region undefined | No protection and no block lock until corners are defined |
 
 ## Map requirements (build checklist)
 

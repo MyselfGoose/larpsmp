@@ -8,21 +8,23 @@
 
   <h2>How a round works</h2>
   <ol>
-    <li>A host starts a point. Everyone sees a boss bar and a chat line that the point is open.</li>
+    <li>A host starts a point. Everyone sees a chat line that the point is open. Only players standing on the point see its boss bar.</li>
     <li>Only living competitors who are on a team and standing in the area count. Spectators do not.</li>
     <li><strong>Advantage</strong> is how many more players the leading team has than the second team. A bigger lead fills the bar faster. If two teams are tied, the bar freezes. If nobody is there, the bar slowly falls.</li>
-    <li>Chat announces 25%, 50%, 75%, and 100%.</li>
-    <li>At 100%, that team’s roster — including offline members — splits $50. The next point that has not been taken today can open on its own.</li>
+    <li>Chat announces 25%, 50%, 75%, and 100% to everyone.</li>
+    <li>At 100%, that team’s roster — including offline members — splits $50. The next point in the list then opens on its own.</li>
   </ol>
   <figure class="figure">
     <img src="assets/figures/bossbar-capture.svg" alt="Capture boss bar" />
     <figcaption>The boss bar shows the point, the percent, who owns the bar, and who is leading.</figcaption>
   </figure>
   <p>
-    A point can only be captured once per calendar day (the day rolls over at midnight UTC).
-    Blocks you place on the point are temporary. The floor of the point cannot be broken.
+    Each point can be captured twice per calendar day (the day rolls over at midnight UTC). The points
+    open in order, and the whole list is played through once before it starts again: A, B, C, then A, B, C.
+    Blocks you place on the point last 30 seconds, and they crack for the last 15 seconds before they
+    disappear. The floor of the point cannot be broken.
   </p>
-  <p>Players have no capture command. They watch the boss bar and chat.</p>
+  <p>Players have no capture command. They watch chat, and the boss bar while they are on the point.</p>
 
   <h2>Before you start</h2>
   <ul>
@@ -34,8 +36,10 @@
   <h2>Set a point up</h2>
   <ol class="steps">
     <li>Stand at one corner of the platform.</li>
-    <li>Type <code>/larp capture define north pos1</code>. Use a short id you will remember, like <code>north</code> or <code>bridge</code>.</li>
+    <li>Type <code>/larp capture define north pos1</code>. Use any short name you like, such as <code>north</code> or <code>old_bridge</code>. A name that does not exist yet creates a new point.</li>
     <li>Stand at the opposite corner and type <code>/larp capture define north pos2</code>.</li>
+    <li>You can also type the coordinates instead of standing there: <code>/larp capture define north pos1 120 64 -35</code>. This works for every <code>pos1</code> and <code>pos2</code> command.</li>
+    <li>To remove a point, type <code>/larp capture delete north</code>.</li>
     <li>Both corners must be in the same world. You can use <code>here</code> if the point is a single block.</li>
   </ol>
   <div class="callout see">
@@ -45,9 +49,9 @@
 
   <h2>Run a capture</h2>
   <ol class="steps">
-    <li><code>/larp capture start</code> opens a random point that still needs to be taken today. Or name one: <code>/larp capture start north</code>.</li>
-    <li>Watch the boss bar. <code>/larp capture pause</code> and <code>/larp capture resume</code> if you need a break.</li>
-    <li><code>/larp capture status</code> shows the live point and which ones are already done today.</li>
+    <li><code>/larp capture start</code> opens the next point that still needs to be taken today. Or name one: <code>/larp capture start north</code>.</li>
+    <li>Stand on the point to see its boss bar. <code>/larp capture pause</code> and <code>/larp capture resume</code> if you need a break.</li>
+    <li><code>/larp capture status</code> shows the live point and how many times each one was captured today.</li>
     <li><code>/larp capture stop</code> ends it without paying, and clears the boss bar.</li>
   </ol>
 
@@ -55,7 +59,8 @@
   <table>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>/larp capture define &lt;id&gt; pos1|pos2|here</code></td><td>Mark the platform. You must be standing in the world.</td></tr>
+      <tr><td><code>/larp capture define &lt;id&gt; pos1|pos2|here [x y z]</code></td><td>Mark the platform, or create a new point. Without coordinates it uses where you stand.</td></tr>
+      <tr><td><code>/larp capture delete &lt;id&gt;</code></td><td>Remove a point.</td></tr>
       <tr><td><code>/larp capture start [id]</code></td><td>Open a point.</td></tr>
       <tr><td><code>/larp capture pause</code> / <code>resume</code> / <code>stop</code></td><td>Control the live point.</td></tr>
       <tr><td><code>/larp capture status</code></td><td>What is live, and what is already done today.</td></tr>
@@ -66,7 +71,7 @@
   <h2>If it will not start</h2>
   <ul>
     <li>“has no region” — you have not finished <code>define</code>.</li>
-    <li>“already captured today” — pick a different point, or wait until the next UTC day.</li>
+    <li>“already had its 2 captures today” — pick a different point, or wait until the next UTC day.</li>
     <li>“No eligible capture points left” — every marked point is done for today.</li>
     <li>“already active” — stop or finish the current one first.</li>
   </ul>

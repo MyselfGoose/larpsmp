@@ -5,9 +5,11 @@ import com.larpsmp.moneyevent.playerstate.AccountPlayerStateRepository;
 import com.larpsmp.moneyevent.playerstate.AccountSession;
 import com.larpsmp.moneyevent.playerstate.AccountSessionManager;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
@@ -29,6 +31,7 @@ public final class BukkitAceHuntWorldActions implements AceHuntWorldActions {
     private final AccountPlayerStateRepository states;
     private final Consumer<String> errorLogger;
     private final Logger logger;
+    private final Map<UUID, Location> pendingReturns = new ConcurrentHashMap<>();
 
     public BukkitAceHuntWorldActions(
             Plugin plugin,
@@ -71,14 +74,25 @@ public final class BukkitAceHuntWorldActions implements AceHuntWorldActions {
                 errorLogger.accept("Ace Hunt restore world missing: " + snapshot.worldName());
                 return;
             }
-            player.teleport(new Location(
+            Location location = new Location(
                     world,
                     snapshot.x(),
                     snapshot.y(),
                     snapshot.z(),
                     snapshot.yaw(),
-                    snapshot.pitch()));
+                    snapshot.pitch());
+            if (player.isDead()) {
+                // A dead player cannot be teleported; send them there when they respawn.
+                pendingReturns.put(player.getUniqueId(), location);
+            } else {
+                player.teleport(location);
+            }
         });
+    }
+
+    /** Where to respawn a player who was dead when the event ended, if anywhere. */
+    public @Nullable Location takePendingReturn(UUID minecraftUuid) {
+        return pendingReturns.remove(minecraftUuid);
     }
 
     @Override

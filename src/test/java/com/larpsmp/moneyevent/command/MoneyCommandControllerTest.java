@@ -38,6 +38,43 @@ class MoneyCommandControllerTest {
     Path temporaryDirectory;
 
     @Test
+    void adminsCanHideOneOrAllPlayerBalances() throws Exception {
+        try (Context context = context(new DevelopmentConsoleOpAuthorizer())) {
+            FakeSource console = FakeSource.console(true);
+            FakeSource viewer = registered(context, "HideViewer");
+            FakeSource target = registered(context, "HideTarget");
+            try {
+                context.controller().larp(console, new String[] {"visibility", "player", target.name(), "hide"});
+                assertEquals(target.name() + "'s balance is now hidden.", console.lastMessage());
+                context.controller().balance(viewer, new String[] {target.name()});
+                assertEquals(target.name() + "'s balance is hidden.", viewer.lastMessage());
+                context.controller().balance(target, new String[0]);
+                assertTrue(target.lastMessage().startsWith("Your balance: "));
+                context.controller().balance(target, new String[] {viewer.name()});
+                assertTrue(target.lastMessage().contains("$"));
+                context.controller().balance(console, new String[] {target.name()});
+                assertTrue(console.lastMessage().contains("$"));
+
+                context.controller().larp(console, new String[] {"visibility", "player", target.name(), "show"});
+                context.controller().balance(viewer, new String[] {target.name()});
+                assertTrue(viewer.lastMessage().contains("$"));
+
+                context.controller().larp(console, new String[] {"visibility", "allplayers", "hide"});
+                context.controller().balance(viewer, new String[] {target.name()});
+                assertEquals(target.name() + "'s balance is hidden.", viewer.lastMessage());
+                context.controller().top(viewer, new String[] {"money"});
+                assertEquals("Player balances are currently hidden.", viewer.lastMessage());
+                assertTrue(context.money().visibleCompetitorStandings().isEmpty());
+
+                context.controller().larp(viewer, new String[] {"visibility", "allplayers", "show"});
+                assertFalse(context.money().playerBalancesVisible());
+            } finally {
+                context.money().setPlayerBalancesVisible(true, "test", "TEST", "restore");
+            }
+        }
+    }
+
+    @Test
     void balanceShowsOwnBalanceAndDoesNotCreateMissingWallet() throws Exception {
         try (Context context = context()) {
             FakeSource missing = FakeSource.player(UUID.randomUUID(), "missing");

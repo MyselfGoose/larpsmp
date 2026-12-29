@@ -110,9 +110,10 @@ Full combat attribution rules: [Combat and kills](combat-and-kills.md).
 
 | Item | Visibility | Status |
 |------|------------|--------|
-| Personal balances | Public (`/balance <player>` allowed) | Confirmed · Implemented |
-| Team totals | Public by default | Confirmed · HUD Implemented; hide/show **Deferred** |
-| Admin hide/show team totals | `/larp visibility teamtotals <show\|hide>` | Confirmed policy · command Deferred |
+| Personal balances | Public by default (`/balance <player>` allowed) | Confirmed · Implemented |
+| Team totals | Public by default | Confirmed · Implemented |
+| Admin hide/show team totals | `/larp visibility teamtotals <show\|hide>` | Confirmed · Implemented |
+| Admin hide/show player balances | `/larp visibility allplayers <show\|hide>`, `/larp visibility player <name> <show\|hide>` | Confirmed · Implemented |
 
 ## Leaderboards (planned commands)
 

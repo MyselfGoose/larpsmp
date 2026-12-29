@@ -8,10 +8,10 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.jetbrains.annotations.Nullable;
@@ -125,7 +125,7 @@ public final class JdbcCaptureRepository {
         String sql = """
                 INSERT INTO capture_day_completions (day_key, point_id, capture_id, winning_team_id, completed_at)
                 VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (day_key, point_id) DO NOTHING
+                ON CONFLICT (capture_id) DO NOTHING
                 """;
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -138,17 +138,23 @@ public final class JdbcCaptureRepository {
         }
     }
 
-    public Set<String> completedPointIds(String dayKey) throws SQLException {
-        String sql = "SELECT point_id FROM capture_day_completions WHERE day_key = ?";
+    /** Completed captures per point id for one day; points without a completion are absent. */
+    public Map<String, Integer> completionCounts(String dayKey) throws SQLException {
+        String sql = """
+                SELECT point_id, COUNT(*) AS completions
+                FROM capture_day_completions
+                WHERE day_key = ?
+                GROUP BY point_id
+                """;
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, dayKey);
             try (ResultSet resultSet = statement.executeQuery()) {
-                Set<String> ids = new HashSet<>();
+                Map<String, Integer> counts = new HashMap<>();
                 while (resultSet.next()) {
-                    ids.add(resultSet.getString("point_id"));
+                    counts.put(resultSet.getString("point_id"), resultSet.getInt("completions"));
                 }
-                return Set.copyOf(ids);
+                return Map.copyOf(counts);
             }
         }
     }
@@ -225,26 +231,6 @@ public final class JdbcCaptureRepository {
                 blocks.add(mapTempBlock(resultSet));
             }
             return List.copyOf(blocks);
-        }
-    }
-
-    public List<CaptureTempBlock> listExpiredTempBlocks(Instant now) throws SQLException {
-        String sql = """
-                SELECT world, x, y, z, prior_block_data, placed_material, placed_at, expires_at
-                FROM capture_temp_blocks
-                WHERE expires_at <= ?
-                ORDER BY expires_at
-                """;
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setTimestamp(1, Timestamp.from(now));
-            try (ResultSet resultSet = statement.executeQuery()) {
-                List<CaptureTempBlock> blocks = new ArrayList<>();
-                while (resultSet.next()) {
-                    blocks.add(mapTempBlock(resultSet));
-                }
-                return List.copyOf(blocks);
-            }
         }
     }
 

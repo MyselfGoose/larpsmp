@@ -291,20 +291,23 @@ public final class PlayerStateService {
         return copy;
     }
 
+    /**
+     * State to persist: the frozen body while an event has replaced the player's gear, otherwise
+     * the live one. Every save path must use this, or an event kit overwrites real gear.
+     */
+    public AccountPlayerState captureForSave(Player player, UUID accountId) throws IOException {
+        if (frozenBodySource != null) {
+            Optional<AccountPlayerState> frozen = frozenBodySource.apply(accountId);
+            if (frozen.isPresent()) {
+                return frozen.get();
+            }
+        }
+        return capture(player, accountId);
+    }
+
     public boolean savePlayer(Player player, UUID accountId) {
         try {
-            AccountPlayerState state;
-            if (frozenBodySource != null) {
-                Optional<AccountPlayerState> frozen = frozenBodySource.apply(accountId);
-                if (frozen != null && frozen.isPresent()) {
-                    state = frozen.get();
-                } else {
-                    state = capture(player, accountId);
-                }
-            } else {
-                state = capture(player, accountId);
-            }
-            save(state);
+            save(captureForSave(player, accountId));
             return true;
         } catch (IOException | SQLException exception) {
             logger.log(Level.SEVERE, "Failed to save player state for account " + accountId, exception);

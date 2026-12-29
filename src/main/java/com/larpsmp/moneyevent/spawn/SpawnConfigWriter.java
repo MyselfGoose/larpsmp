@@ -16,7 +16,8 @@ public final class SpawnConfigWriter {
         Objects.requireNonNull(plugin, "plugin");
         Objects.requireNonNull(config, "config");
         FileConfiguration yaml = plugin.getConfig();
-        yaml.set("spawn.protection-seconds", config.protectionSeconds());
+        // Dropped setting: protection no longer runs on a timer.
+        yaml.set("spawn.protection-seconds", null);
         SpawnRegion region = config.region();
         if (region.isDefined()) {
             yaml.set("spawn.region.world", region.world());

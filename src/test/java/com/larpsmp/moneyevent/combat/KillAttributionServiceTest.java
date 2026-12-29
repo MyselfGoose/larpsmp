@@ -28,6 +28,25 @@ import org.junit.jupiter.api.Test;
 class KillAttributionServiceTest {
 
     @Test
+    void victimWithoutTierStillReportsKillerForEvents() throws Exception {
+        try (CombatFixture fixture = open()) {
+            Team hunters = fixture.createTeam("TierlessHunters", TeamColor.RED);
+            TestDatabaseSupport.RegisteredPlayer killer = fixture.registerAssignTier(
+                    hunters, "TLKiller", PlayerTier.TIER_1);
+            TestDatabaseSupport.RegisteredPlayer victim = fixture.fixture.register("TLVictim");
+            Instant now = Instant.parse("2026-06-01T16:00:00Z");
+            fixture.clock().set(now);
+            fixture.memory().record(victim.minecraftUuid(),
+                    new AttackRecord(killer.minecraftUuid(), AttributionCause.MELEE, now, null));
+
+            AttributionOutcome outcome = fixture.attribution().attributeDeath(victim.minecraftUuid(), null);
+
+            assertEquals(AttributionOutcome.Kind.SKIPPED, outcome.kind());
+            assertEquals(fixture.accountId(killer), outcome.killerAccountId());
+        }
+    }
+
+    @Test
     void attributedEnemyKillSettlesOnce() throws Exception {
         try (CombatFixture fixture = open()) {
             Team victims = fixture.createTeam("AttrVictims", TeamColor.YELLOW);

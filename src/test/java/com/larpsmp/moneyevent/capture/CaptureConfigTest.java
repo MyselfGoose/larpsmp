@@ -10,6 +10,48 @@ import org.junit.jupiter.api.Test;
 class CaptureConfigTest {
 
     @Test
+    void deletingEveryPointDoesNotBringDefaultsBack() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("capture.captures-per-day", 3);
+        assertEquals(3, CaptureConfig.from(yaml).points().size());
+        yaml.set("capture.points", java.util.List.of());
+        CaptureConfig config = CaptureConfig.from(yaml);
+        assertTrue(config.points().isEmpty());
+        assertEquals(3, config.capturesPerDay());
+    }
+
+    @Test
+    void newPointGetsAReadableName() {
+        CapturePointDefinition point = CapturePointDefinition.named("old_Mill");
+        assertEquals("old_mill", point.id());
+        assertEquals("Old Mill", point.displayName());
+        assertFalse(point.isRegionDefined());
+    }
+
+    @Test
+    void floorIsProtectedWhetherMarkedAtFeetOrFloorLevel() {
+        CapturePointDefinition point = CapturePointDefinition.named("pad")
+                .withCorners("world", 0, 65, 0, 4, 65, 4);
+        assertTrue(point.isPlatformBlock(2, 65, 2));
+        assertTrue(point.isPlatformBlock(2, 64, 2));
+        assertFalse(point.isPlatformBlock(2, 63, 2));
+        assertFalse(point.isPlatformBlock(2, 66, 2));
+        assertFalse(point.isPlatformBlock(5, 64, 2));
+    }
+
+    @Test
+    void tempBlockCracksOnlyDuringTheLastFifteenSeconds() {
+        java.time.Instant placed = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        CaptureTempBlock block = new CaptureTempBlock(
+                "world", 0, 65, 0, "minecraft:air", "STONE", placed, placed.plusSeconds(30));
+        assertEquals(0.0f, block.decayProgress(placed.plusSeconds(14), 15));
+        assertEquals(0.1f, block.decayProgress(placed.plusSeconds(15), 15));
+        assertEquals(0.6f, block.decayProgress(placed.plusSeconds(24), 15), 0.001f);
+        assertEquals(1.0f, block.decayProgress(placed.plusSeconds(30), 15));
+        assertEquals(0.0f, block.decayProgress(placed.plusSeconds(29), 0));
+    }
+
+    @Test
     void defaultsIncludeThreeNamedPointsAndDurationTable() {
         CaptureConfig config = CaptureConfig.defaults();
         assertEquals(3, config.points().size());

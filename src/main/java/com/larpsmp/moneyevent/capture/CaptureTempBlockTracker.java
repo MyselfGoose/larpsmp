@@ -7,16 +7,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Tracks temporary blocks on capture platforms with DB-backed restore across restarts.
  */
 public final class CaptureTempBlockTracker {
+
+    private static final double CRACK_VIEW_RADIUS = 48.0;
 
     private final JdbcCaptureRepository repository;
     private final Clock clock;
@@ -53,6 +57,7 @@ public final class CaptureTempBlockTracker {
     }
 
     public void forget(Block block) {
+        showCracks(block.getLocation(), 0.0f);
         try {
             repository.deleteTempBlock(
                     block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
@@ -72,19 +77,36 @@ public final class CaptureTempBlockTracker {
     }
 
     /**
-     * Restore prior block data for expired temp blocks.
+     * Restore prior block data for expired temp blocks, and crack the ones about to expire.
      */
-    public void expireDue() {
+    public void expireDue(int decaySeconds) {
         Instant now = clock.instant();
-        List<CaptureTempBlock> expired;
+        List<CaptureTempBlock> blocks;
         try {
-            expired = repository.listExpiredTempBlocks(now);
+            blocks = repository.listTempBlocks();
         } catch (SQLException exception) {
-            errorLogger.accept("Failed to list expired capture temp blocks: " + exception.getMessage());
+            errorLogger.accept("Failed to list capture temp blocks: " + exception.getMessage());
             return;
         }
-        for (CaptureTempBlock temp : expired) {
-            restore(temp);
+        for (CaptureTempBlock temp : blocks) {
+            if (temp.isExpired(now)) {
+                restore(temp);
+                continue;
+            }
+            float progress = temp.decayProgress(now, decaySeconds);
+            World world = Bukkit.getWorld(temp.world());
+            if (progress > 0.0f && world != null) {
+                showCracks(new Location(world, temp.x(), temp.y(), temp.z()), progress);
+            }
+        }
+    }
+
+    private static void showCracks(Location location, float progress) {
+        // Client-side only. A negative source id cannot clash with a player mining the same block.
+        int sourceId = -1 - (Objects.hash(
+                location.getBlockX(), location.getBlockY(), location.getBlockZ()) & 0x3fffffff);
+        for (Player viewer : location.getNearbyPlayers(CRACK_VIEW_RADIUS)) {
+            viewer.sendBlockDamage(location, progress, sourceId);
         }
     }
 
@@ -115,6 +137,7 @@ public final class CaptureTempBlockTracker {
             return;
         }
         Block block = world.getBlockAt(temp.x(), temp.y(), temp.z());
+        showCracks(block.getLocation(), 0.0f);
         try {
             BlockData prior = Bukkit.createBlockData(temp.priorBlockData());
             block.setBlockData(prior, false);
