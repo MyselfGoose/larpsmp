@@ -1,6 +1,5 @@
 package com.larpsmp.moneyevent.spawn;
 
-import java.time.Duration;
 import java.util.Objects;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -9,34 +8,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Typed spawn-protection settings from {@code config.yml}.
  */
-public final class SpawnConfig {
+public record SpawnConfig(SpawnRegion region) {
 
-    private final Duration protectionDuration;
-    private final SpawnRegion region;
-
-    public SpawnConfig(Duration protectionDuration, SpawnRegion region) {
-        Objects.requireNonNull(protectionDuration, "protectionDuration");
-        if (protectionDuration.isNegative() || protectionDuration.isZero()) {
-            throw new IllegalArgumentException("protectionDuration must be positive");
-        }
-        this.protectionDuration = protectionDuration;
-        this.region = Objects.requireNonNull(region, "region");
-    }
-
-    public Duration protectionDuration() {
-        return protectionDuration;
-    }
-
-    public int protectionSeconds() {
-        return (int) Math.min(Integer.MAX_VALUE, protectionDuration.toSeconds());
-    }
-
-    public SpawnRegion region() {
-        return region;
-    }
-
-    public SpawnConfig withRegion(SpawnRegion updated) {
-        return new SpawnConfig(protectionDuration, updated);
+    public SpawnConfig {
+        Objects.requireNonNull(region, "region");
     }
 
     public static SpawnConfig from(FileConfiguration config) {
@@ -44,14 +19,11 @@ public final class SpawnConfig {
         if (root == null) {
             return defaults();
         }
-        int seconds = Math.max(1, root.getInt("protection-seconds",
-                (int) SpawnRules.DEFAULT_PROTECTION.toSeconds()));
-        SpawnRegion region = parseRegion(root.getConfigurationSection("region"));
-        return new SpawnConfig(Duration.ofSeconds(seconds), region);
+        return new SpawnConfig(parseRegion(root.getConfigurationSection("region")));
     }
 
     public static SpawnConfig defaults() {
-        return new SpawnConfig(SpawnRules.DEFAULT_PROTECTION, SpawnRegion.undefined());
+        return new SpawnConfig(SpawnRegion.undefined());
     }
 
     private static SpawnRegion parseRegion(@Nullable ConfigurationSection section) {

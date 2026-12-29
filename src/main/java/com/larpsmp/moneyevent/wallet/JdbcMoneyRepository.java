@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.jetbrains.annotations.Nullable;
@@ -370,7 +372,7 @@ public final class JdbcMoneyRepository {
 
     public EconomySettingsRow loadSettings() throws SQLException {
         String sql = """
-                SELECT kill_money_global, team_totals_visible, reward_rotation_index
+                SELECT kill_money_global, team_totals_visible, player_balances_visible, reward_rotation_index
                 FROM economy_settings WHERE id = 1
                 """;
         try (Connection connection = dataSource.getConnection();
@@ -382,6 +384,7 @@ public final class JdbcMoneyRepository {
             return new EconomySettingsRow(
                     resultSet.getBoolean("kill_money_global"),
                     resultSet.getBoolean("team_totals_visible"),
+                    resultSet.getBoolean("player_balances_visible"),
                     resultSet.getInt("reward_rotation_index"));
         }
     }
@@ -410,6 +413,44 @@ public final class JdbcMoneyRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setBoolean(1, visible);
             statement.setTimestamp(2, Timestamp.from(Instant.now()));
+            statement.executeUpdate();
+        }
+    }
+
+    public void updatePlayerBalancesVisible(boolean visible) throws SQLException {
+        String sql = """
+                UPDATE economy_settings
+                SET player_balances_visible = ?, updated_at = ?
+                WHERE id = 1
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBoolean(1, visible);
+            statement.setTimestamp(2, Timestamp.from(Instant.now()));
+            statement.executeUpdate();
+        }
+    }
+
+    public Set<UUID> hiddenBalanceAccounts() throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT account_id FROM hidden_balance_accounts");
+             ResultSet resultSet = statement.executeQuery()) {
+            Set<UUID> accountIds = new HashSet<>();
+            while (resultSet.next()) {
+                accountIds.add(resultSet.getObject("account_id", UUID.class));
+            }
+            return Set.copyOf(accountIds);
+        }
+    }
+
+    public void setBalanceHidden(UUID accountId, boolean hidden) throws SQLException {
+        String sql = hidden
+                ? "INSERT INTO hidden_balance_accounts (account_id) VALUES (?) ON CONFLICT DO NOTHING"
+                : "DELETE FROM hidden_balance_accounts WHERE account_id = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, accountId);
             statement.executeUpdate();
         }
     }
@@ -892,6 +933,7 @@ public final class JdbcMoneyRepository {
     public record EconomySettingsRow(
             boolean killMoneyGlobal,
             boolean teamTotalsVisible,
+            boolean playerBalancesVisible,
             int rewardRotationIndex) {
     }
 

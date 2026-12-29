@@ -29,7 +29,7 @@ public final class CaptureTickTask extends BukkitRunnable {
 
     @Override
     public void run() {
-        tempBlocks.expireDue();
+        tempBlocks.expireDue(captureService.config().tempBlockDecaySeconds());
 
         var sessionOpt = captureService.activeSession();
         if (sessionOpt.isEmpty()) {
@@ -52,7 +52,8 @@ public final class CaptureTickTask extends BukkitRunnable {
         if (currentSession.isPresent() && currentPoint.isPresent() && currentPoint.get().isRegionDefined()) {
             CaptureAdvantage currentAdvantage = occupancy.scan(
                     currentPoint.get(), captureService.config().heightBlocks());
-            bossBar.show(currentSession.get(), currentPoint.get(), currentAdvantage);
+            bossBar.show(currentSession.get(), currentPoint.get(), currentAdvantage,
+                    captureService.config().heightBlocks());
         } else {
             bossBar.clear();
         }

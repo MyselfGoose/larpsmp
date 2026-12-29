@@ -54,7 +54,6 @@ import com.larpsmp.moneyevent.capture.CaptureTempBlockTracker;
 import com.larpsmp.moneyevent.capture.CaptureTickTask;
 import com.larpsmp.moneyevent.capture.JdbcCaptureRepository;
 import com.larpsmp.moneyevent.combat.AttackMemory;
-import com.larpsmp.moneyevent.combat.AttributionOutcome;
 import com.larpsmp.moneyevent.combat.BlockOwnershipListener;
 import com.larpsmp.moneyevent.combat.BlockOwnershipTracker;
 import com.larpsmp.moneyevent.combat.CombatDamageListener;
@@ -518,11 +517,12 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     message -> getLogger().severe(message));
             AceHuntConfigWriter.write(this, aceHuntService.config());
             AccountPlayerStateRepository aceHuntStateRepository = new AccountPlayerStateRepository(dataSource);
-            aceHuntService.setWorldActions(new BukkitAceHuntWorldActions(
+            BukkitAceHuntWorldActions aceHuntWorld = new BukkitAceHuntWorldActions(
                     this,
                     accountSessionManager,
                     aceHuntStateRepository,
-                    message -> getLogger().severe(message)));
+                    message -> getLogger().severe(message));
+            aceHuntService.setWorldActions(aceHuntWorld);
             AceHuntCommandController aceHuntCommands = new AceHuntCommandController(
                     aceHuntService,
                     teamService,
@@ -542,7 +542,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
             AceHuntBossBar aceBossBar = new AceHuntBossBar(aceHuntService, teamService);
             aceHuntBossBar = aceBossBar;
             AceHuntListener aceHuntListener = new AceHuntListener(
-                    aceHuntService, accountSessionManager, this);
+                    aceHuntService, accountSessionManager, aceHuntWorld::takePendingReturn, this);
             aceHuntService.restoreFromDatabase();
 
             GladiatorConfig gladiatorConfig = GladiatorConfig.from(getConfig());
@@ -663,15 +663,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
                             onlinePlayers,
                             getLogger(),
                             (victimMinecraftUuid, outcome) -> {
-                                java.util.UUID killerAccountId = null;
-                                String deathId = outcome.deathId();
-                                if (outcome.kind() == AttributionOutcome.Kind.ATTRIBUTED
-                                        && outcome.killRecord() != null) {
-                                    killerAccountId = outcome.killRecord().killerAccountId();
-                                    deathId = outcome.killRecord().deathId();
-                                }
                                 aceHuntListener.onCombatDeathOutcome(
-                                        victimMinecraftUuid, deathId, killerAccountId);
+                                        victimMinecraftUuid, outcome.deathId(), outcome.killerAccountId());
                                 // Gladiators scoring uses PlayerDeathEvent; attribution still marks event_kill.
                             }),
                     this);
@@ -683,7 +676,6 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     new org.bukkit.event.Listener() {
                         @org.bukkit.event.EventHandler
                         public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
-                            bossBar.showTo(event.getPlayer());
                             aceBossBar.showTo(event.getPlayer());
                             gladBossBar.showTo(event.getPlayer());
                         }
@@ -713,8 +705,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     + auctionService.config().paymentUsername() + ").");
             getLogger().info("Ace Hunt ready (/larp acehunt …; prep → begin → surface → ban).");
             getLogger().info("Gladiators ready (/larp gladiators …, /gladiator; admin-first Day 4).");
-            getLogger().info("Spawn protection ready (/larp spawn define|status|reload; "
-                    + spawnService.config().protectionSeconds() + "s after respawn in region).");
+            getLogger().info("Spawn protection ready (/larp spawn define|status|reload; region "
+                    + (spawnService.region().isDefined() ? "defined" : "not set") + ").");
             getLogger().info("Teams administration ready (dialog UI + /larp team|captain|tier|teams).");
             getLogger().info("Display ready (sidebar, team nametags/tab grouping, /top kills, /team, /help).");
             getLogger().info("Account-keyed player bodies enabled (autosave "
@@ -878,7 +870,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     player.getUniqueId(),
                     session.accountId(),
                     session.username(),
-                    states.capture(player, session.accountId())
+                    states.captureForSave(player, session.accountId())
             );
         } catch (Exception exception) {
             getLogger().log(

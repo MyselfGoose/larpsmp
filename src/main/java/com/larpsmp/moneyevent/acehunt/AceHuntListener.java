@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -32,12 +33,15 @@ public final class AceHuntListener implements Listener {
 
     private final AceHuntService service;
     private final AccountSessionManager sessions;
+    private final Function<UUID, Location> pendingReturns;
     private final Plugin plugin;
     private final Map<UUID, PendingRespawn> pendingRespawns = new ConcurrentHashMap<>();
 
-    public AceHuntListener(AceHuntService service, AccountSessionManager sessions, Plugin plugin) {
+    public AceHuntListener(AceHuntService service, AccountSessionManager sessions,
+            Function<UUID, Location> pendingReturns, Plugin plugin) {
         this.service = Objects.requireNonNull(service, "service");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
+        this.pendingReturns = Objects.requireNonNull(pendingReturns, "pendingReturns");
         this.plugin = Objects.requireNonNull(plugin, "plugin");
     }
 
@@ -104,6 +108,12 @@ public final class AceHuntListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
         PendingRespawn pending = pendingRespawns.remove(event.getPlayer().getUniqueId());
+        Location eventEndReturn = pendingReturns.apply(event.getPlayer().getUniqueId());
+        if (eventEndReturn != null) {
+            // The hunt ended while this player was dead: back to where they were, not spectating.
+            event.setRespawnLocation(eventEndReturn);
+            return;
+        }
         if (pending == null) {
             Optional<AccountSession> session = sessions.findByMinecraftUuid(event.getPlayer().getUniqueId());
             if (session.isPresent() && service.isInLockup(session.get().accountId())) {
@@ -117,7 +127,7 @@ public final class AceHuntListener implements Listener {
         if (pending.location() != null) {
             event.setRespawnLocation(pending.location());
         }
-        if (pending.spectator()) {
+        if (pending.spectator() && service.isLive()) {
             Player player = event.getPlayer();
             org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> player.setGameMode(GameMode.SPECTATOR));
         }

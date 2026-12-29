@@ -2,6 +2,7 @@ package com.larpsmp.moneyevent.spawn;
 
 import java.util.Objects;
 import java.util.UUID;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -12,13 +13,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.projectiles.ProjectileSource;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Grants respawn-only protection and cancels player-caused damage against protected players.
+ * Cancels player-caused damage to and from anyone standing inside the spawn region.
  */
 public final class SpawnProtectionListener implements Listener {
 
@@ -28,51 +27,30 @@ public final class SpawnProtectionListener implements Listener {
         this.spawnService = Objects.requireNonNull(spawnService, "spawnService");
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onRespawn(PlayerRespawnEvent event) {
-        Location location = event.getRespawnLocation();
-        if (location == null || location.getWorld() == null) {
-            return;
-        }
-        SpawnRegion region = spawnService.region();
-        if (!region.isDefined()) {
-            return;
-        }
-        if (!region.containsLocation(
-                location.getWorld().getName(),
-                location.getX(),
-                location.getY(),
-                location.getZ())) {
-            return;
-        }
-        spawnService.tracker().grant(event.getPlayer().getUniqueId());
-    }
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim)) {
             return;
         }
         UUID attackerUuid = resolvePlayerAttacker(event.getDamager());
+        if (attackerUuid == null && event.getDamageSource().getCausingEntity() instanceof Player player) {
+            // Crystals, lingering clouds and other indirect damage.
+            attackerUuid = player.getUniqueId();
+        }
         if (attackerUuid == null || attackerUuid.equals(victim.getUniqueId())) {
             return;
         }
-
-        SpawnProtectionTracker tracker = spawnService.tracker();
-        if (tracker.isProtected(victim.getUniqueId())) {
+        Player attacker = Bukkit.getPlayer(attackerUuid);
+        // Safe both ways, so nobody can fight from inside spawn either.
+        if (isInSpawn(victim) || (attacker != null && isInSpawn(attacker))) {
             event.setCancelled(true);
-            return;
-        }
-
-        // Protected attackers lose immunity when they deal player-caused damage.
-        if (tracker.isProtected(attackerUuid)) {
-            tracker.clear(attackerUuid);
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onQuit(PlayerQuitEvent event) {
-        spawnService.tracker().clear(event.getPlayer().getUniqueId());
+    private boolean isInSpawn(Player player) {
+        Location location = player.getLocation();
+        return spawnService.region().containsLocation(
+                player.getWorld().getName(), location.getX(), location.getY(), location.getZ());
     }
 
     private static @Nullable UUID resolvePlayerAttacker(Entity damager) {

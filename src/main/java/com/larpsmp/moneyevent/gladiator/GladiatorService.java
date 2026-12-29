@@ -11,7 +11,9 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +40,8 @@ public final class GladiatorService {
 
     private GladiatorConfig config;
     private @Nullable GladiatorSession activeSession;
+    /** Mid-fight bodies of living fighters who are offline right now. */
+    private final Map<UUID, GladiatorBodySnapshot> disconnectedFighters = new HashMap<>();
 
     public GladiatorService(
             GladiatorConfig config,
@@ -346,6 +350,10 @@ public final class GladiatorService {
                 }
             }
 
+            if (!ensureBodySnapshots(session, fightersA) || !ensureBodySnapshots(session, fightersB)) {
+                return AdminResult.error("Could not save a fighter's own gear, so the fight was not started.");
+            }
+
             Instant now = clock.instant();
             List<GladiatorFighter> fighters = new ArrayList<>();
             for (int i = 0; i < fightersA.size(); i++) {
@@ -462,9 +470,9 @@ public final class GladiatorService {
                     }
                 }
             }
-            returnToSeats(session);
             session.setActiveFight(null);
             session.setPhase(GladiatorPhase.OPEN, now);
+            returnToSeats(fight);
             session.clearAllLineups();
             persistLineups(session);
             persistSession(session);
@@ -513,6 +521,9 @@ public final class GladiatorService {
             }
             if (!session.hasQuotaRemaining(fighterA) || !session.hasQuotaRemaining(fighterB)) {
                 return AdminResult.error("A fighter has no fights remaining.");
+            }
+            if (!config.duelSpawnA().isDefined() || !config.duelSpawnB().isDefined()) {
+                return AdminResult.error("Define duel spawn pads first.");
             }
             if (!world.isOnline(fighterA) || !world.isOnline(fighterB)) {
                 return AdminResult.error("Both fighters must be online.");
@@ -864,16 +875,57 @@ public final class GladiatorService {
             if (activeSession == null || !activeSession.phase().isLive()) {
                 return;
             }
-            if (activeSession.isAliveFighter(accountId)) {
-                // Re-teleport into arena on next tick via listener using current pads is hard without slot;
-                // seat them if somehow offline mid-fight — keep alive flag, world layer re-applies.
+            if (!activeSession.quota().containsKey(accountId)
+                    && !activeSession.isParticipantSnapshot(accountId)) {
                 return;
             }
-            if (shouldConfineToSeats(accountId) && config.seatsSpawn().isDefined()) {
-                world.teleport(accountId, config.seatsSpawn());
-                world.setAdventure(accountId);
-                world.clearInventory(accountId);
+            if (!ensureBodySnapshot(activeSession, accountId)) {
+                return;
             }
+            if (activeSession.isAliveFighter(accountId)) {
+                returnToFight(activeSession, accountId);
+            } else if (shouldConfineToSeats(accountId) && config.seatsSpawn().isDefined()) {
+                seat(accountId);
+            }
+        }
+    }
+
+    /**
+     * Remembers a living fighter's kit, health and position, so that reconnecting resumes the fight
+     * where they left it instead of handing out a fresh kit. Call before the quit save.
+     */
+    public void onPlayerQuit(UUID accountId) {
+        synchronized (lock) {
+            if (activeSession != null && activeSession.isAliveFighter(accountId)) {
+                world.captureBody(accountId).ifPresent(body -> disconnectedFighters.put(accountId, body));
+            }
+        }
+    }
+
+    private void returnToFight(GladiatorSession session, UUID accountId) {
+        GladiatorBodySnapshot fightBody = disconnectedFighters.remove(accountId);
+        if (fightBody != null) {
+            world.restoreBody(fightBody);
+            return;
+        }
+        // The server restarted mid-fight: start this fighter again from their pad.
+        GladiatorFight fight = session.activeFight().orElseThrow();
+        GladiatorFighter fighter = fight.fighter(accountId).orElseThrow();
+        GladiatorSpawnPoint pad;
+        if (fight.kind() == GladiatorFightKind.DUEL_1V1) {
+            pad = fighter.teamId().equals(fight.teamAId()) ? config.duelSpawnA() : config.duelSpawnB();
+        } else {
+            pad = teamPads(fighter.teamId()).get(fighter.slotIndex());
+        }
+        try {
+            Optional<GladiatorKit> kit = repository.findKit(fight.kitId());
+            if (kit.isEmpty()) {
+                errorLogger.accept("Kit " + fight.kitId() + " is missing; cannot re-equip " + accountId);
+                return;
+            }
+            prepareFighter(accountId, kit.get(), pad);
+        } catch (SQLException exception) {
+            errorLogger.accept("Could not load kit for returning fighter: " + exception.getMessage());
         }
     }
 
@@ -894,6 +946,10 @@ public final class GladiatorService {
         }
         if (!config.duelSpawnA().isDefined() || !config.duelSpawnB().isDefined()) {
             return AdminResult.error("Define duel spawn pads first.");
+        }
+        if (!ensureBodySnapshots(session,
+                List.of(pending.fighterAAccountId(), pending.fighterBAccountId()))) {
+            return AdminResult.error("Could not save a fighter's own gear, so the duel was not started.");
         }
 
         session.incrementQuota(pending.fighterAAccountId());
@@ -958,11 +1014,12 @@ public final class GladiatorService {
                 }
             }
         }
-        returnToSeats(session);
         session.setActiveFight(null);
         session.clearAllLineups();
         persistLineups(session);
         session.setPhase(GladiatorPhase.OPEN, now);
+        // After the fight is over in the session, or arena confinement cancels the teleport.
+        returnToSeats(fight);
         persistSession(session);
 
         if (winningTeamId == null) {
@@ -984,36 +1041,59 @@ public final class GladiatorService {
         if (!seats.isDefined()) {
             return;
         }
-        for (UUID accountId : session.quota().keySet()) {
-            if (fighterIds.contains(accountId)) {
-                continue;
+        Set<UUID> seated = new LinkedHashSet<>(session.quota().keySet());
+        seated.addAll(session.bodySnapshots().keySet());
+        seated.removeAll(fighterIds);
+        for (UUID accountId : seated) {
+            if (world.isOnline(accountId) && ensureBodySnapshot(session, accountId)) {
+                seat(accountId);
             }
-            world.clearInventory(accountId);
-            world.setAdventure(accountId);
-            world.teleport(accountId, seats);
-        }
-        for (UUID accountId : session.bodySnapshots().keySet()) {
-            if (fighterIds.contains(accountId) || session.quota().containsKey(accountId)) {
-                continue;
-            }
-            world.clearInventory(accountId);
-            world.setAdventure(accountId);
-            world.teleport(accountId, seats);
         }
     }
 
-    private void returnToSeats(GladiatorSession session) {
-        GladiatorSpawnPoint seats = config.seatsSpawn();
-        Optional<GladiatorFight> fight = session.activeFight();
-        if (fight.isPresent()) {
-            for (GladiatorFighter fighter : fight.get().fighterList()) {
-                world.clearInventory(fighter.accountId());
-                world.setAdventure(fighter.accountId());
-                if (seats.isDefined()) {
-                    world.teleport(fighter.accountId(), seats);
-                }
-            }
+    private void returnToSeats(GladiatorFight fight) {
+        disconnectedFighters.clear();
+        for (GladiatorFighter fighter : fight.fighterList()) {
+            seat(fighter.accountId());
         }
+    }
+
+    private void seat(UUID accountId) {
+        world.clearInventory(accountId);
+        world.setAdventure(accountId);
+        world.teleport(accountId, config.seatsSpawn());
+    }
+
+    /**
+     * Makes sure the player's real body is stored before event code replaces it. Players who were
+     * offline when the event opened get their snapshot the first time they are seen.
+     *
+     * @return false when the body could not be stored, so it must not be touched
+     */
+    private boolean ensureBodySnapshot(GladiatorSession session, UUID accountId) {
+        if (session.isParticipantSnapshot(accountId)) {
+            return true;
+        }
+        Optional<GladiatorBodySnapshot> snapshot = world.captureBody(accountId);
+        if (snapshot.isEmpty()) {
+            return false;
+        }
+        try {
+            repository.upsertBodySnapshot(session.sessionId(), snapshot.get());
+        } catch (SQLException exception) {
+            errorLogger.accept("Late body snapshot failed for " + accountId + ": " + exception.getMessage());
+            return false;
+        }
+        session.putBodySnapshot(snapshot.get());
+        return true;
+    }
+
+    private boolean ensureBodySnapshots(GladiatorSession session, List<UUID> accountIds) {
+        boolean complete = true;
+        for (UUID accountId : accountIds) {
+            complete &= ensureBodySnapshot(session, accountId);
+        }
+        return complete;
     }
 
     private void announceBan(UUID banner, String kitId, List<String> banned) {

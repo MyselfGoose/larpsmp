@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -157,6 +158,68 @@ public final class MoneyService implements AutoCloseable {
                     Instant.now()));
         } catch (SQLException exception) {
             throw storageException("set team totals visibility", exception);
+        }
+    }
+
+    /** Whether other players may see personal balances at all. */
+    public synchronized boolean playerBalancesVisible() throws IOException {
+        ensureOpen();
+        try {
+            return money.loadSettings().playerBalancesVisible();
+        } catch (SQLException exception) {
+            throw storageException("load player balance visibility", exception);
+        }
+    }
+
+    public synchronized void setPlayerBalancesVisible(
+            boolean visible, String actorUsername, String senderType, String reason) throws IOException {
+        ensureOpen();
+        try {
+            boolean previous = money.loadSettings().playerBalancesVisible();
+            money.updatePlayerBalancesVisible(visible);
+            audit("PLAYER_BALANCES_VISIBILITY", "global", Boolean.toString(previous),
+                    Boolean.toString(visible), reason, actorUsername, senderType);
+        } catch (SQLException exception) {
+            throw storageException("set player balance visibility", exception);
+        }
+    }
+
+    public synchronized boolean isBalanceVisible(UUID accountId) throws IOException {
+        ensureOpen();
+        try {
+            return money.loadSettings().playerBalancesVisible()
+                    && !money.hiddenBalanceAccounts().contains(accountId);
+        } catch (SQLException exception) {
+            throw storageException("load balance visibility for " + accountId, exception);
+        }
+    }
+
+    public synchronized void setBalanceVisible(UUID accountId, boolean visible,
+            String actorUsername, String senderType, String reason) throws IOException {
+        ensureOpen();
+        try {
+            boolean previous = !money.hiddenBalanceAccounts().contains(accountId);
+            money.setBalanceHidden(accountId, !visible);
+            audit("PLAYER_BALANCE_VISIBILITY", accountId.toString(), Boolean.toString(previous),
+                    Boolean.toString(visible), reason, actorUsername, senderType);
+        } catch (SQLException exception) {
+            throw storageException("set balance visibility for " + accountId, exception);
+        }
+    }
+
+    /** Competitor standings without the balances an admin has hidden. */
+    public synchronized List<WalletAccount> visibleCompetitorStandings() throws IOException {
+        ensureOpen();
+        try {
+            if (!money.loadSettings().playerBalancesVisible()) {
+                return List.of();
+            }
+            Set<UUID> hidden = money.hiddenBalanceAccounts();
+            return competitorStandings().stream()
+                    .filter(wallet -> !hidden.contains(wallet.accountId()))
+                    .toList();
+        } catch (SQLException exception) {
+            throw storageException("list visible competitor wallets", exception);
         }
     }
 

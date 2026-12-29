@@ -3,8 +3,10 @@ package com.larpsmp.moneyevent.gladiator;
 import com.larpsmp.moneyevent.auth.AccountAdminService;
 import com.larpsmp.moneyevent.playerstate.AccountSession;
 import com.larpsmp.moneyevent.playerstate.AccountSessionManager;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -18,6 +20,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.Plugin;
@@ -32,6 +35,7 @@ public final class GladiatorListener implements Listener {
     private final AccountSessionManager sessions;
     private final AccountAdminService accountAdmins;
     private final Plugin plugin;
+    private final Set<UUID> seatRespawns = new HashSet<>();
 
     public GladiatorListener(
             GladiatorService service,
@@ -61,16 +65,14 @@ public final class GladiatorListener implements Listener {
         }
         GladiatorService.DeathHandlingResult result = service.handleDeath(accountId);
         if (result instanceof GladiatorService.DeathHandlingResult.Seat) {
-            Location seats = seatsLocation();
-            if (seats != null) {
-                org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (player.isOnline()) {
-                        player.teleport(seats);
-                        player.setGameMode(GameMode.ADVENTURE);
-                        player.getInventory().clear();
-                    }
-                });
-            }
+            // Respawn fighters straight away. The fight may already be over by then, so remember
+            // that this respawn belongs to the seats.
+            seatRespawns.add(player.getUniqueId());
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && player.isDead()) {
+                    player.spigot().respawn();
+                }
+            });
         }
     }
 
@@ -81,14 +83,16 @@ public final class GladiatorListener implements Listener {
             return;
         }
         UUID accountId = session.get().accountId();
-        if (service.shouldConfineToSeats(accountId) || service.shouldConfineToArena(accountId)) {
+        boolean fellInFight = seatRespawns.remove(event.getPlayer().getUniqueId());
+        if (service.isLive() && (fellInFight
+                || service.shouldConfineToSeats(accountId) || service.shouldConfineToArena(accountId))) {
             Location seats = seatsLocation();
             if (seats != null) {
                 event.setRespawnLocation(seats);
             }
             org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
                 Player player = event.getPlayer();
-                if (player.isOnline() && !service.shouldConfineToArena(accountId)) {
+                if (player.isOnline() && service.isLive() && !service.shouldConfineToArena(accountId)) {
                     player.setGameMode(GameMode.ADVENTURE);
                     player.getInventory().clear();
                 }
@@ -228,6 +232,14 @@ public final class GladiatorListener implements Listener {
             return;
         }
         org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> service.onPlayerJoin(session.get().accountId()));
+    }
+
+    /** LOWEST: must see the fighter's kit before the quit save clears the live inventory. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuit(PlayerQuitEvent event) {
+        sessions.findByMinecraftUuid(event.getPlayer().getUniqueId())
+                .ifPresent(session -> service.onPlayerQuit(session.accountId()));
+        seatRespawns.remove(event.getPlayer().getUniqueId());
     }
 
     private boolean isExemptAdmin(Player player, UUID accountId) {
