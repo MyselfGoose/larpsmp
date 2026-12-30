@@ -838,6 +838,33 @@ config_needs_repair() {
   return 1
 }
 
+# Runtime configs seeded before remember-me shipped carry the old v1 default
+# (auto-login-bound-uuid: false), which silently disables auto-login. Only that exact
+# legacy marker is migrated; an operator's deliberate `false` (any other comment) is kept.
+migrate_stale_auto_login() {
+  local file="$1"
+  [[ -f "${file}" ]] || return 0
+  grep -q 'v1 default: require explicit login every connection' "${file}" || return 0
+  [[ -f "${file}.bak" ]] || cp "${file}" "${file}.bak"
+  python3 - "${file}" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+pattern = (r"^([ \t]*)# v1 default: require explicit login every connection[^\n]*\n"
+           r"[ \t]*auto-login-bound-uuid:[ \t]*false[ \t]*$")
+repl = (r"\1# Remember-me: when true, a verified player who logged in once is auto-admitted on reconnect\n"
+        r"\1# (no password dialog) until they /logout or trust is revoked. Set false to always ask.\n"
+        r"\1auto-login-bound-uuid: true")
+updated, count = re.subn(pattern, repl, text, count=1, flags=re.M)
+if count:
+    path.write_text(updated, encoding="utf-8")
+PY
+  log_ok "Migrated legacy auth.auto-login-bound-uuid: false -> true (remember-me)."
+}
+
 apply_env_to_runtime_config() {
   local file="$1"
   python3 - "${file}" "${JDBC_URL}" "${DB_USER}" "${DB_PASSWORD}" <<'PY'
@@ -894,6 +921,7 @@ phase_plugin_config() {
     log_ok "Runtime plugin config present."
   fi
 
+  migrate_stale_auto_login "${RUNTIME_CONFIG}"
   apply_env_to_runtime_config "${RUNTIME_CONFIG}"
   log_ok "Applied .env DB settings to runtime config (${JDBC_URL})."
 }
