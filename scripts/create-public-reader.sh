@@ -39,7 +39,7 @@ if [[ -z "${READER_PASSWORD}" ]]; then
   exit 1
 fi
 
-# The list of views the reader may read. Keep in sync with V019 (+ later finale views for WEB-H).
+# The list of views the reader may read. Keep in sync with V019, V025 (finale) and V026 (competitors).
 VIEWS=(
   public_team_standings
   public_player_standings
@@ -51,6 +51,7 @@ VIEWS=(
   public_auction_lots
   public_recent_activity
   public_finale_live
+  public_competitors
 )
 
 run_sql() {

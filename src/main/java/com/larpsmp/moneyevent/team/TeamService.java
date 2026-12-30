@@ -610,6 +610,8 @@ public final class TeamService {
                 }
                 repository.setCaptain(connection, teamId, accountId);
                 connection.commit();
+                notifyRosterChanged(Set.of(teamId),
+                        captainChangeAccounts(team.get().captainAccountId(), accountId));
                 Team refreshed = repository.findById(teamId).orElse(team.get());
                 return TeamMutationResult.ok(
                         "Set " + account.get().username() + " as captain of " + refreshed.displayName() + ".",
@@ -643,6 +645,8 @@ public final class TeamService {
                 }
                 repository.setCaptain(connection, teamId, null);
                 connection.commit();
+                notifyRosterChanged(Set.of(teamId),
+                        captainChangeAccounts(team.get().captainAccountId(), null));
                 Team refreshed = repository.findById(teamId).orElse(team.get());
                 return TeamMutationResult.ok(
                         "Cleared captain for " + refreshed.displayName() + ".",
@@ -666,7 +670,8 @@ public final class TeamService {
             return Optional.empty();
         }
         try {
-            return accounts.findByUsername(username.trim());
+            // Usernames are stored lowercase; admins type them in any case.
+            return accounts.findByUsernameIgnoreCase(username.trim());
         } catch (SQLException exception) {
             errorLogger.accept("Failed to look up account '" + username + "': " + exception.getMessage());
             return Optional.empty();
@@ -750,6 +755,18 @@ public final class TeamService {
             }
         }
         return warnings;
+    }
+
+    /** Accounts whose captain badge changes: the previous captain (if any) and the new one. */
+    private static Set<UUID> captainChangeAccounts(UUID previousCaptain, UUID newCaptain) {
+        Set<UUID> changed = new java.util.HashSet<>();
+        if (previousCaptain != null) {
+            changed.add(previousCaptain);
+        }
+        if (newCaptain != null) {
+            changed.add(newCaptain);
+        }
+        return changed;
     }
 
     private void notifyRosterChanged(Set<UUID> affectedTeamIds, Set<UUID> affectedAccountIds) {

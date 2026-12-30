@@ -4,7 +4,7 @@ import { ErrorState, TeamChip } from "@/components/ui";
 import { getPlayerDetail } from "@/lib/queries";
 import {
   activityLabel,
-  formatMoney,
+  formatMoneyOrHidden,
   formatRank,
   formatTier,
   timeAgo,
@@ -62,11 +62,11 @@ export default async function PlayerProfilePage({
       <div className="stat-row" style={{ marginTop: 16 }}>
         <div className="stat">
           <div className="label">Balance</div>
-          <div className="value money">{formatMoney(player.balance)}</div>
+          <div className="value money">{formatMoneyOrHidden(player.balance)}</div>
         </div>
         <div className="stat">
           <div className="label">Money rank</div>
-          <div className="value">{formatRank(player.rank)}</div>
+          <div className="value">{player.rank != null ? formatRank(player.rank) : "—"}</div>
         </div>
         <div className="stat">
           <div className="label">Kills</div>
@@ -106,10 +106,14 @@ export default async function PlayerProfilePage({
               </thead>
               <tbody>
                 {activity.map((a) => {
+                  // Kill rows carry the killer as destination and the victim separately.
                   const counterpart =
-                    a.source_username === player.username
+                    a.victim_username === player.username
                       ? a.destination_username
-                      : a.source_username;
+                      : a.victim_username ??
+                        (a.source_username === player.username
+                          ? a.destination_username
+                          : a.source_username);
                   return (
                     <tr key={a.transaction_id}>
                       <td data-area="name">{activityLabel(a.type)}</td>
@@ -117,7 +121,7 @@ export default async function PlayerProfilePage({
                         {counterpart ?? "—"}
                       </td>
                       <td data-area="value" className="right money">
-                        {formatMoney(a.amount)}
+                        {formatMoneyOrHidden(a.amount_masked ? null : a.amount)}
                       </td>
                       <td data-area="value" className="right sub">
                         {timeAgo(a.created_at)}

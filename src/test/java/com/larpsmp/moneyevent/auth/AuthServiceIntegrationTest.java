@@ -311,28 +311,6 @@ final class AuthServiceIntegrationTest {
     }
 
     private static AuthConfig.DatabaseConfig resolveDatabaseConfig() {
-        com.larpsmp.moneyevent.config.EnvSettings env = com.larpsmp.moneyevent.config.EnvSettings.load();
-        String jdbcUrl = env.get("LARPSMP_JDBC_URL", "jdbc:postgresql://127.0.0.1:5433/larpsmp");
-        String[][] candidates = {
-                {env.get("LARPSMP_DB_USER", "larpsmp"), env.get("LARPSMP_DB_PASSWORD", "larpsmp")},
-                {"goose", "larpsmp"}
-        };
-        for (String[] candidate : candidates) {
-            AuthConfig.DatabaseConfig config = new AuthConfig.DatabaseConfig(
-                    jdbcUrl,
-                    candidate[0],
-                    candidate[1],
-                    2
-            );
-            try (HikariDataSource probe = DataSourceFactory.create(config);
-                 Connection connection = probe.getConnection()) {
-                if (connection.isValid(3)) {
-                    return config;
-                }
-            } catch (Exception ignored) {
-                // try next candidate
-            }
-        }
-        return null;
+        return com.larpsmp.moneyevent.wallet.TestDatabaseSupport.resolveDatabaseConfig();
     }
 }

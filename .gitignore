@@ -78,3 +78,6 @@ dev-server/web.pid
 
 # Claude Code personal, machine-local settings
 .claude/settings.local.json
+
+# Database backups (scripts/backup-db.sh)
+backups/

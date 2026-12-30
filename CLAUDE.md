@@ -3,13 +3,13 @@
 Paper 1.21.11 plugin `com.larpsmp.moneyevent` (Java 21 via Gradle toolchain, PostgreSQL + HikariCP, Argon2/BouncyCastle, Resend email) for a 5-day, 12-player Minecraft money competition, plus a Next.js public site in `web/`. Rules, architecture and roadmap live in `documentation/` (start at `documentation/README.md`); `docs/` only redirects there.
 
 ## Commands
-- Plugin build + tests: `./gradlew build` (JUnit 5; many tests need Postgres via `LARPSMP_JDBC_URL`). Single class: `./gradlew test --tests 'com.larpsmp.moneyevent.<pkg>.<Class>'`.
+- Plugin build + tests: `./gradlew build` (JUnit 5; many tests need Postgres via `LARPSMP_TEST_JDBC_URL`, default `jdbc:postgresql://127.0.0.1:5433/larpsmp_test`, auto-created; the suite refuses any DB not named `*_test`). Single class: `./gradlew test --tests 'com.larpsmp.moneyevent.<pkg>.<Class>'`.
 - Local server + Docker Postgres/pgAdmin: `./scripts/dev-server.sh` (installs packages via pacman and may need sudo: never run it without asking).
 - Web (`web/`): `npm run dev | build | lint | typecheck | test`.
 - System Java is 17; Gradle auto-provisions JDK 21 into `~/.gradle/jdks`. Don't change JAVA_HOME or install JDKs without asking.
 
 ## Architecture map (`src/main/java/com/larpsmp/moneyevent/`)
-auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladiator, finale, display, notification, email, config, command, db. Postgres schema via ordered SQL in `src/main/resources/db/migrations/` (currently V001-V025).
+auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladiator, finale, display, notification, email, config, command, db. Postgres schema via ordered SQL in `src/main/resources/db/migrations/` (currently V001-V026).
 
 ## Project safety rules
 - Bukkit/Paper threading: world/entity/inventory/player state only on the main thread. JDBC and HTTP (Resend) off the main thread (existing `ExecutorService`/`CompletableFuture` pattern), then hop back with `runTask`. Never block the main thread on a DB call. Check `isPrimaryThread()` assumptions when touching shared state.

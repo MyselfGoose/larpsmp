@@ -79,6 +79,47 @@ class TeamServiceTest {
     }
 
     @Test
+    void captainChangesNotifyRosterListenersAndLookupIgnoresCase() throws Exception {
+        try (TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("TeamServiceTest-captainNotify")) {
+            assumeTrue(fixture != null, "Postgres unavailable");
+            TeamService teams = service(fixture);
+            TestDatabaseSupport.RegisteredPlayer first = fixture.register("CapOne");
+            TestDatabaseSupport.RegisteredPlayer second = fixture.register("CapTwo");
+            Account firstAccount = fixture.accounts().findByUsername(first.username()).orElseThrow();
+            Account secondAccount = fixture.accounts().findByUsername(second.username()).orElseThrow();
+            Team blue = teams.findTeamByNameOrSlug("blue").orElseThrow();
+            assertTrue(teams.assignMember(firstAccount.id(), blue.id()).success());
+            assertTrue(teams.assignMember(secondAccount.id(), blue.id()).success());
+
+            // Stored usernames are lowercase; admins may type any case.
+            assertEquals(firstAccount.id(), teams.findAccountByUsername(
+                    first.username().toUpperCase(java.util.Locale.ROOT)).orElseThrow().id());
+
+            List<java.util.Set<UUID>> notifiedAccounts = new java.util.ArrayList<>();
+            List<java.util.Set<UUID>> notifiedTeams = new java.util.ArrayList<>();
+            teams.addRosterChangeListener((teamIds, accountIds) -> {
+                notifiedTeams.add(teamIds);
+                notifiedAccounts.add(accountIds);
+            });
+
+            assertTrue(teams.setCaptain(blue.id(), firstAccount.id()).success());
+            assertEquals(java.util.Set.of(blue.id()), notifiedTeams.get(notifiedTeams.size() - 1));
+            assertEquals(java.util.Set.of(firstAccount.id()), notifiedAccounts.get(notifiedAccounts.size() - 1));
+
+            // Replacing the captain refreshes both the old and the new captain's badge.
+            assertTrue(teams.setCaptain(blue.id(), secondAccount.id()).success());
+            assertEquals(java.util.Set.of(firstAccount.id(), secondAccount.id()),
+                    notifiedAccounts.get(notifiedAccounts.size() - 1));
+
+            assertTrue(teams.clearCaptain(blue.id()).success());
+            assertEquals(java.util.Set.of(secondAccount.id()), notifiedAccounts.get(notifiedAccounts.size() - 1));
+
+            teams.removeMember(firstAccount.id());
+            teams.removeMember(secondAccount.id());
+        }
+    }
+
+    @Test
     void oneMembershipPerAccountAndSoftWarnings() throws Exception {
         try (TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("TeamServiceTest-warnings")) {
             assumeTrue(fixture != null, "Postgres unavailable");

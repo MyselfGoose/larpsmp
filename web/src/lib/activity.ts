@@ -27,9 +27,12 @@ const FORBIDDEN_SUBSTRINGS = [
 export interface PublicActivityItem {
   id: string;
   type: string;
-  amount: number;
+  /** Null when masked: the amount would reveal a hidden balance. */
+  amount: number | null;
   source: string | null;
   destination: string | null;
+  /** Kill rows: the victim (the killer is the destination). */
+  victim: string | null;
   refKind: string | null;
   at: string; // ISO-8601 UTC
 }
@@ -49,9 +52,10 @@ export function toPublicActivityItem(row: RecentActivity): PublicActivityItem {
   return {
     id: row.transaction_id,
     type: row.type,
-    amount: row.amount,
+    amount: row.amount_masked ? null : row.amount,
     source: row.source_username,
     destination: row.destination_username,
+    victim: row.victim_username,
     refKind: row.ref_kind,
     at: row.created_at.toISOString(),
   };

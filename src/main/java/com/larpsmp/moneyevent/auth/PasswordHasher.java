@@ -2,7 +2,6 @@ package com.larpsmp.moneyevent.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -83,7 +82,8 @@ public final class PasswordHasher {
         byte[] salt = Base64.getDecoder().decode(matcher.group(5));
         byte[] expected = Base64.getDecoder().decode(matcher.group(6));
         byte[] actual = derive(password, salt, memory, time, lanes);
-        return Arrays.equals(expected, actual);
+        // Constant-time comparison so the check does not leak how many leading bytes match.
+        return java.security.MessageDigest.isEqual(expected, actual);
     }
 
     private static byte[] derive(String password, byte[] salt, int memoryKib, int iterations, int parallelism) {

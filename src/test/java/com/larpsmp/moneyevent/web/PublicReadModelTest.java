@@ -2,6 +2,8 @@ package com.larpsmp.moneyevent.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -43,6 +45,7 @@ final class PublicReadModelTest {
     private final List<UUID> minecraftUuids = new ArrayList<>();
     private final List<UUID> accountIds = new ArrayList<>();
     private final List<String> deathIds = new ArrayList<>();
+    private final List<UUID> transactionIds = new ArrayList<>();
     private String readerRole;
 
     @BeforeEach
@@ -61,6 +64,13 @@ final class PublicReadModelTest {
             return;
         }
         try (Connection c = dataSource.getConnection()) {
+            // Children first: parent_transaction_id is a FK.
+            for (int i = transactionIds.size() - 1; i >= 0; i--) {
+                exec(c, "DELETE FROM wallet_transactions WHERE id = ?", transactionIds.get(i));
+            }
+            for (UUID accountId : accountIds) {
+                exec(c, "DELETE FROM hidden_balance_accounts WHERE account_id = ?", accountId);
+            }
             for (String deathId : deathIds) {
                 exec(c, "DELETE FROM combat_kills WHERE death_id = ?", deathId);
             }
@@ -199,8 +209,15 @@ final class PublicReadModelTest {
                     assertFalse(def.contains("auth_email_challenges"), name + " must not join challenges");
                     assertFalse(def.contains("auth_remember_sessions"),
                             name + " must not join remember-me rows");
+                    assertFalse(def.contains("code_hash"), name + " must not reference code_hash");
+                    assertFalse(def.contains(".reason"), name + " must not expose ledger/admin reasons");
+                    assertFalse(def.contains(".command"), name + " must not expose ledger commands");
+                    assertFalse(def.contains("actor_"), name + " must not expose actors");
+                    assertFalse(def.contains("balance_before") || def.contains("balance_after"),
+                            name + " must not expose before/after balances");
                 }
-                assertTrue(count >= 9, "expected the WEB-E public views to exist (found " + count + ")");
+                // V019/V020/V025 views plus V026 public_competitors.
+                assertTrue(count >= 11, "expected the WEB-E public views to exist (found " + count + ")");
             }
         }
     }
@@ -240,6 +257,152 @@ final class PublicReadModelTest {
                 }
             }, "reader must not read remember-me rows");
         }
+    }
+
+    // ---- V026 privacy ------------------------------------------------------------------------
+
+    @Test
+    void hiddenPlayerLeavesPlayerStandingsAndRanksAreRecomputed() throws Exception {
+        long rankBBefore = queryLong("SELECT rank FROM public_player_standings WHERE account_id = ?", accountB);
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "INSERT INTO hidden_balance_accounts (account_id) VALUES (?)", accountA);
+        }
+        assertFalse(exists("SELECT 1 FROM public_player_standings WHERE account_id = ?", accountA),
+                "a hidden player's balance must not be public");
+        long rankBAfter = queryLong("SELECT rank FROM public_player_standings WHERE account_id = ?", accountB);
+        assertEquals(rankBBefore - 1, rankBAfter, "ranks are recomputed among visible players only");
+
+        // Still listed as a competitor, flagged hidden; team wealth (the score) is unchanged.
+        assertFalse(queryBoolean("SELECT balance_visible FROM public_competitors WHERE account_id = ?", accountA));
+        assertTrue(queryBoolean("SELECT balance_visible FROM public_competitors WHERE account_id = ?", accountB));
+        assertEquals(800L, queryLong("SELECT wealth FROM public_team_standings WHERE team_id = ?", teamId));
+    }
+
+    @Test
+    void globalVisibilityOffHidesEveryIndividualBalance() throws Exception {
+        boolean previous = queryBoolean(
+                "SELECT player_balances_visible FROM economy_settings WHERE id = ?", (short) 1);
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "UPDATE economy_settings SET player_balances_visible = FALSE WHERE id = 1");
+        }
+        try {
+            assertFalse(exists("SELECT 1 FROM public_player_standings WHERE account_id = ?", accountA));
+            assertFalse(exists("SELECT 1 FROM public_player_standings WHERE account_id = ?", accountB));
+            assertFalse(queryBoolean(
+                    "SELECT balance_visible FROM public_competitors WHERE account_id = ?", accountB));
+            assertEquals(800L, queryLong("SELECT wealth FROM public_team_standings WHERE team_id = ?", teamId));
+        } finally {
+            try (Connection c = dataSource.getConnection()) {
+                exec(c, "UPDATE economy_settings SET player_balances_visible = ? WHERE id = 1", previous);
+            }
+        }
+    }
+
+    @Test
+    void activityListsOneRowPerEventAndMasksBalanceRevealingAmounts() throws Exception {
+        UUID killParent = UUID.randomUUID();
+        UUID coverChild = UUID.randomUUID();
+        UUID transfer = UUID.randomUUID();
+        try (Connection c = dataSource.getConnection()) {
+            insertTransaction(c, killParent, "DEATH_PAYMENT", 30L, null, accountA, null, "DEATH", deathIds.get(0));
+            // A contributor row (the victim's partial payment) reveals a balance: never public.
+            insertTransaction(c, coverChild, "DEATH_PAYMENT", 12L, accountB, null, killParent, "DEATH",
+                    deathIds.get(0));
+            insertTransaction(c, transfer, "TRANSFER", 40L, accountB, accountA, null, "", "");
+        }
+
+        assertTrue(exists("SELECT 1 FROM public_recent_activity WHERE transaction_id = ?", killParent));
+        assertFalse(exists("SELECT 1 FROM public_recent_activity WHERE transaction_id = ?", coverChild),
+                "child ledger rows must not appear in the public feed");
+        assertEquals("rmb_" + suffix, queryString(
+                "SELECT victim_username FROM public_recent_activity WHERE transaction_id = ?", killParent));
+        assertEquals(40L, queryLong("SELECT amount FROM public_recent_activity WHERE transaction_id = ?", transfer));
+        assertFalse(queryBoolean(
+                "SELECT amount_masked FROM public_recent_activity WHERE transaction_id = ?", transfer));
+
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "INSERT INTO hidden_balance_accounts (account_id) VALUES (?)", accountB);
+        }
+        assertNull(queryObject("SELECT amount FROM public_recent_activity WHERE transaction_id = ?", transfer),
+                "a transfer touching a hidden player has its amount masked");
+        assertTrue(queryBoolean(
+                "SELECT amount_masked FROM public_recent_activity WHERE transaction_id = ?", transfer));
+        assertEquals(30L, queryLong("SELECT amount FROM public_recent_activity WHERE transaction_id = ?", killParent),
+                "kill totals are public by the rules and stay visible");
+    }
+
+    @Test
+    void archivedTeamsLeaveTeamStandingsAndGapIsToTheLeader() throws Exception {
+        assertEquals(0L, queryLong("SELECT MIN(gap_to_leader) FROM public_team_standings WHERE TRUE = ?", true),
+                "the leader has no gap");
+        long leader = queryLong("SELECT MAX(wealth) FROM public_team_standings WHERE TRUE = ?", true);
+        assertEquals(leader - 800L,
+                queryLong("SELECT gap_to_leader FROM public_team_standings WHERE team_id = ?", teamId));
+
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "UPDATE teams SET archived_at = NOW() WHERE id = ?", teamId);
+        }
+        assertFalse(exists("SELECT 1 FROM public_team_standings WHERE team_id = ?", teamId),
+                "archived teams are not public standings");
+    }
+
+    @Test
+    void finaleCapturePercentUsesThePluginReferenceAndFloorsLikeTheBossBar() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        Object previousSession;
+        Object previousReference;
+        try (Connection c = dataSource.getConnection()) {
+            previousSession = queryObject(
+                    "SELECT active_session_id FROM finale_runtime WHERE singleton_key = ?", "default");
+            previousReference = queryObject(
+                    "SELECT capture_reference_millis FROM finale_runtime WHERE singleton_key = ?", "default");
+            exec(c, "INSERT INTO finale_sessions (session_id, phase, created_at, updated_at, "
+                            + "capture_point_index, capture_progress_millis) "
+                            + "VALUES (?, 'STAGE_ONE', NOW(), NOW(), 0, 99999)", sessionId);
+            exec(c, "UPDATE finale_runtime SET active_session_id = ?, capture_reference_millis = 100000 "
+                    + "WHERE singleton_key = 'default'", sessionId);
+        }
+        try {
+            // 99999 / 100000 -> 99 (the boss bar floors; the old view's ROUND over 200000 gave 50).
+            assertEquals(99L, queryLong(
+                    "SELECT capture_percent FROM public_finale_live WHERE session_id = ?", sessionId));
+        } finally {
+            try (Connection c = dataSource.getConnection()) {
+                exec(c, "UPDATE finale_runtime SET active_session_id = ?, capture_reference_millis = ? "
+                        + "WHERE singleton_key = 'default'", previousSession, previousReference);
+                exec(c, "DELETE FROM finale_sessions WHERE session_id = ?", sessionId);
+            }
+        }
+    }
+
+    private void insertTransaction(Connection c, UUID id, String type, long amount, UUID source, UUID destination,
+            UUID parent, String refKind, String refId) throws SQLException {
+        exec(c, "INSERT INTO wallet_transactions (id, type, status, amount, source_account_id, "
+                        + "destination_account_id, parent_transaction_id, external_ref_kind, external_ref_id, "
+                        + "created_at) VALUES (?, ?, 'SUCCESS', ?, ?, ?, ?, ?, ?, NOW())",
+                id, type, amount, source, destination, parent, refKind, refId);
+        transactionIds.add(id);
+    }
+
+    private Object queryObject(String sql, Object param) throws SQLException {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setObject(1, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                assertTrue(rs.next(), "expected a row for " + sql);
+                return rs.getObject(1);
+            }
+        }
+    }
+
+    private boolean queryBoolean(String sql, Object param) throws SQLException {
+        Object value = queryObject(sql, param);
+        assertNotNull(value, "expected a non-null boolean for " + sql);
+        return (Boolean) value;
+    }
+
+    private String queryString(String sql, Object param) throws SQLException {
+        return (String) queryObject(sql, param);
     }
 
     private void dropReaderRole() throws Exception {

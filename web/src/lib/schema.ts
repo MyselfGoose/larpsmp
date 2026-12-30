@@ -19,6 +19,7 @@ export const teamStandingSchema = z.object({
   team_color: z.string(),
   wealth: money,
   rank,
+  gap_to_leader: money,
 });
 export type TeamStanding = z.infer<typeof teamStandingSchema>;
 
@@ -34,6 +35,26 @@ export const playerStandingSchema = z.object({
   rank,
 });
 export type PlayerStanding = z.infer<typeof playerStandingSchema>;
+
+// V026 competitor directory: every competitor, no balances. balance_visible says whether the
+// in-game visibility rules allow public_player_standings to carry this player's balance.
+export const competitorSchema = z.object({
+  account_id: uuid,
+  username: z.string(),
+  team_id: uuid.nullable(),
+  team_slug: z.string().nullable(),
+  team_name: z.string().nullable(),
+  team_color: z.string().nullable(),
+  tier: z.number().int().nullable(),
+  balance_visible: z.boolean(),
+});
+
+/** A competitor with their public balance and rank, both null when the balance is hidden. */
+export const competitorProfileSchema = competitorSchema.extend({
+  balance: money.nullable(),
+  rank: rank.nullable(),
+});
+export type CompetitorProfile = z.infer<typeof competitorProfileSchema>;
 
 export const killStandingSchema = z.object({
   account_id: uuid,
@@ -64,11 +85,14 @@ export type TeamRosterRow = z.infer<typeof teamRosterRowSchema>;
 export const recentActivitySchema = z.object({
   transaction_id: uuid,
   type: z.string(),
-  amount: money,
+  // NULL when the amount would reveal a hidden balance (V026 masking).
+  amount: money.nullable(),
   source_username: z.string().nullable(),
   destination_username: z.string().nullable(),
   ref_kind: z.string().nullable(),
   created_at: z.coerce.date(),
+  victim_username: z.string().nullable(),
+  amount_masked: z.boolean(),
 });
 export type RecentActivity = z.infer<typeof recentActivitySchema>;
 

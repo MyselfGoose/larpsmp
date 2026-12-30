@@ -14,6 +14,11 @@ export function formatMoney(dollars: number): string {
   return `${sign}$${abs}`;
 }
 
+/** Money, or "Hidden" when the in-game visibility rules keep the amount private. */
+export function formatMoneyOrHidden(dollars: number | null): string {
+  return dollars == null ? "Hidden" : formatMoney(dollars);
+}
+
 /** Rank badge text, e.g. 1 -> "#1". */
 export function formatRank(rank: number): string {
   return `#${rank}`;

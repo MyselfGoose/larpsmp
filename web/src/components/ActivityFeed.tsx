@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicActivityItem } from "@/lib/activity";
-import { activityLabel, formatDateTime, formatMoney, playerHref, timeAgo } from "@/lib/format";
+import { activityLabel, formatDateTime, formatMoneyOrHidden, playerHref, timeAgo } from "@/lib/format";
 
 interface Props {
   initialRows: PublicActivityItem[];
@@ -94,11 +94,11 @@ export function ActivityFeed({ initialRows, offset, limit, hasMore, pollMs = 500
                 <tr key={a.id}>
                   <td data-area="name">{activityLabel(a.type)}</td>
                   <td data-area="meta" className="sub">
-                    <Actor name={a.source} /> <span aria-hidden="true">→</span>{" "}
+                    <Actor name={a.victim ?? a.source} /> <span aria-hidden="true">→</span>{" "}
                     <Actor name={a.destination} />
                   </td>
                   <td data-area="value" className="right money">
-                    {formatMoney(a.amount)}
+                    {formatMoneyOrHidden(a.amount)}
                   </td>
                   <td data-area="value" className="right sub" title={formatDateTime(new Date(a.at))}>
                     {timeAgo(new Date(a.at))}

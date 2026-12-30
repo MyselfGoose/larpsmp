@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmptyState, ErrorState, RankBadge, TeamChip } from "@/components/ui";
 import { getPlayerIndex } from "@/lib/queries";
-import { formatMoney, formatTier, playerHref } from "@/lib/format";
+import { formatMoneyOrHidden, formatTier, playerHref } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Players" };
@@ -41,7 +41,7 @@ export default async function PlayersPage() {
               {players.map((p) => (
                 <tr key={p.account_id}>
                   <td data-area="rank">
-                    <RankBadge rank={p.rank} />
+                    {p.rank != null ? <RankBadge rank={p.rank} /> : <span className="sub">—</span>}
                   </td>
                   <td data-area="name">
                     <Link href={playerHref(p.username)} className="name">
@@ -58,7 +58,7 @@ export default async function PlayersPage() {
                     />
                   </td>
                   <td data-area="value" className="right money">
-                    {formatMoney(p.balance)}
+                    {formatMoneyOrHidden(p.balance)}
                   </td>
                 </tr>
               ))}

@@ -254,6 +254,22 @@ public final class JdbcFinaleRepository {
         }
     }
 
+    /**
+     * Publishes the capture percent denominator (the boss bar's reference) so the website's
+     * {@code public_finale_live.capture_percent} matches the in-game bar exactly.
+     */
+    public void setCaptureReferenceMillis(long referenceMillis) throws SQLException {
+        String sql = """
+                UPDATE finale_runtime SET capture_reference_millis = ?
+                WHERE singleton_key = 'default'
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, Math.max(1L, referenceMillis));
+            statement.executeUpdate();
+        }
+    }
+
     public Optional<UUID> loadActiveSessionId() throws SQLException {
         String sql = "SELECT active_session_id FROM finale_runtime WHERE singleton_key = 'default'";
         try (Connection connection = dataSource.getConnection();

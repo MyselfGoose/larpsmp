@@ -18,27 +18,85 @@ public final class TestDatabaseSupport {
     private TestDatabaseSupport() {
     }
 
-    /** @return null when Postgres is unreachable */
+    /**
+     * Database tests run only against a dedicated, disposable database whose name ends in
+     * {@code _test}. Fixture cleanup deletes ledger and settlement rows broadly, so pointing the
+     * suite at the dev or production database would destroy real history.
+     */
+    public static final String TEST_JDBC_URL_KEY = "LARPSMP_TEST_JDBC_URL";
+    public static final String DEFAULT_TEST_JDBC_URL = "jdbc:postgresql://127.0.0.1:5433/larpsmp_test";
+    private static final java.util.regex.Pattern SAFE_DB_NAME =
+            java.util.regex.Pattern.compile("[a-z0-9_]+_test");
+
+    /**
+     * @return null when Postgres is unreachable
+     * @throws IllegalStateException when the configured database is not a {@code *_test} database
+     */
     public static AuthConfig.DatabaseConfig resolveDatabaseConfig() {
         EnvSettings env = EnvSettings.load();
-        String jdbcUrl = env.get("LARPSMP_JDBC_URL", "jdbc:postgresql://127.0.0.1:5433/larpsmp");
+        String jdbcUrl = env.get(TEST_JDBC_URL_KEY, DEFAULT_TEST_JDBC_URL);
+        requireTestDatabase(jdbcUrl);
         String[][] candidates = {
                 {env.get("LARPSMP_DB_USER", "larpsmp"), env.get("LARPSMP_DB_PASSWORD", "larpsmp")},
                 {"goose", "larpsmp"}
         };
         for (String[] candidate : candidates) {
-            AuthConfig.DatabaseConfig config = new AuthConfig.DatabaseConfig(
-                    jdbcUrl, candidate[0], candidate[1], 2);
-            try (HikariDataSource probe = DataSourceFactory.create(config);
-                 Connection connection = probe.getConnection()) {
-                if (connection.isValid(3)) {
-                    return config;
-                }
-            } catch (Exception ignored) {
-                // try next candidate
+            if (probe(jdbcUrl, candidate[0], candidate[1])) {
+                return new AuthConfig.DatabaseConfig(jdbcUrl, candidate[0], candidate[1], 2);
             }
         }
         return null;
+    }
+
+    /** Fails unless the JDBC URL names a database ending in {@code _test}. */
+    public static void requireTestDatabase(String jdbcUrl) {
+        String name = databaseName(jdbcUrl);
+        if (!SAFE_DB_NAME.matcher(name).matches()) {
+            throw new IllegalStateException("Refusing to run database tests against '" + name
+                    + "': set " + TEST_JDBC_URL_KEY + " to a disposable database whose name ends in"
+                    + " _test (default " + DEFAULT_TEST_JDBC_URL + ").");
+        }
+    }
+
+    /** Extracts the database name from a {@code jdbc:postgresql://host:port/name?params} URL. */
+    public static String databaseName(String jdbcUrl) {
+        String prefix = "jdbc:postgresql://";
+        if (jdbcUrl == null || !jdbcUrl.startsWith(prefix)) {
+            return "";
+        }
+        String rest = jdbcUrl.substring(prefix.length());
+        int slash = rest.indexOf('/');
+        if (slash < 0) {
+            return "";
+        }
+        String name = rest.substring(slash + 1);
+        int query = name.indexOf('?');
+        return query < 0 ? name : name.substring(0, query);
+    }
+
+    /** True when the database accepts the credentials; creates a missing {@code *_test} database. */
+    private static boolean probe(String jdbcUrl, String user, String password) {
+        try (Connection connection = java.sql.DriverManager.getConnection(jdbcUrl, user, password)) {
+            return connection.isValid(3);
+        } catch (java.sql.SQLException exception) {
+            if (!"3D000".equals(exception.getSQLState())) {
+                return false;
+            }
+        }
+        // Database does not exist yet: create it (the name was validated as *_test above).
+        String name = databaseName(jdbcUrl);
+        String maintenanceUrl = jdbcUrl.replaceFirst("/" + name + "(\\?|$)", "/postgres$1");
+        try (Connection connection = java.sql.DriverManager.getConnection(maintenanceUrl, user, password);
+             java.sql.Statement statement = connection.createStatement()) {
+            statement.execute("CREATE DATABASE " + name);
+        } catch (java.sql.SQLException exception) {
+            return false;
+        }
+        try (Connection connection = java.sql.DriverManager.getConnection(jdbcUrl, user, password)) {
+            return connection.isValid(3);
+        } catch (java.sql.SQLException exception) {
+            return false;
+        }
     }
 
     public static Fixture open(String testName) throws Exception {

@@ -49,6 +49,8 @@ test("toPublicActivityItem whitelists public fields and ISO-formats the time", (
     destination_username: "winner",
     ref_kind: "CAPTURE",
     created_at: when,
+    victim_username: null,
+    amount_masked: false,
   });
   assert.deepEqual(item, {
     id: "tx1",
@@ -56,9 +58,25 @@ test("toPublicActivityItem whitelists public fields and ISO-formats the time", (
     amount: 50,
     source: null,
     destination: "winner",
+    victim: null,
     refKind: "CAPTURE",
     at: "2026-05-01T10:00:00.000Z",
   });
+});
+
+test("toPublicActivityItem never forwards a masked amount", () => {
+  const item = toPublicActivityItem({
+    transaction_id: "tx2",
+    type: "TRANSFER",
+    amount: 40, // defensive: even if a value slipped through, the mask flag wins
+    source_username: "hidden",
+    destination_username: "other",
+    ref_kind: null,
+    created_at: new Date("2026-05-01T10:00:00Z"),
+    victim_username: null,
+    amount_masked: true,
+  });
+  assert.equal(item.amount, null);
 });
 
 test("clampLimit applies default and bounds", () => {

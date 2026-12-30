@@ -144,6 +144,12 @@ public final class FinaleService {
             this.captureReferenceFullMillis = Math.max(1L, scaledConfig.fullCaptureMillis(1));
             this.occupancy = Objects.requireNonNull(occupancy, "occupancy");
             this.captureReward = Objects.requireNonNull(reward, "reward");
+            try {
+                repository.setCaptureReferenceMillis(captureReferenceFullMillis);
+            } catch (SQLException exception) {
+                // The website then falls back to the default reference; the game is unaffected.
+                errorLogger.accept("Failed to publish finale capture reference: " + exception.getMessage());
+            }
         }
     }
 

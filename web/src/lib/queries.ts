@@ -5,6 +5,8 @@ import {
   aceHuntResultSchema,
   auctionLotSchema,
   captureHistorySchema,
+  competitorProfileSchema,
+  type CompetitorProfile,
   finaleLiveSchema,
   type FinaleLive,
   gladiatorResultSchema,
@@ -32,7 +34,7 @@ import {
 
 export async function getTeamStandings(): Promise<TeamStanding[]> {
   const rows = await query(
-    `SELECT team_id, team_slug, team_name, team_color, wealth, rank
+    `SELECT team_id, team_slug, team_name, team_color, wealth, rank, gap_to_leader
        FROM public_team_standings
       ORDER BY rank, team_name`,
   );
@@ -101,7 +103,7 @@ export async function getTeamDetail(keyOrId: string): Promise<TeamDetail | null>
     [keyOrId],
   );
   const standingRows = await query(
-    `SELECT team_id, team_slug, team_name, team_color, wealth, rank
+    `SELECT team_id, team_slug, team_name, team_color, wealth, rank, gap_to_leader
        FROM public_team_standings
       WHERE team_slug = $1 OR team_id::text = $1`,
     [keyOrId],
@@ -111,21 +113,25 @@ export async function getTeamDetail(keyOrId: string): Promise<TeamDetail | null>
   return { team, roster: parseRows(teamRosterRowSchema, rosterRows) };
 }
 
+/**
+ * Every competitor (hidden ones included) with their public balance and rank when visible.
+ * Visible players come first by rank, then hidden players by name.
+ */
+const COMPETITOR_PROFILE_SQL = `SELECT c.account_id, c.username, c.team_id, c.team_slug, c.team_name, c.team_color,
+          c.tier, c.balance_visible, s.balance, s.rank
+     FROM public_competitors c
+     LEFT JOIN public_player_standings s ON s.account_id = c.account_id`;
+
 export interface PlayerDetail {
-  player: PlayerStanding;
+  player: CompetitorProfile;
   kills: number;
   killRank: number | null;
   activity: RecentActivity[];
 }
 
 export async function getPlayerDetail(username: string): Promise<PlayerDetail | null> {
-  const playerRows = await query(
-    `SELECT account_id, username, team_id, team_slug, team_name, team_color, tier, balance, rank
-       FROM public_player_standings
-      WHERE username = $1`,
-    [username],
-  );
-  const player = parseRows(playerStandingSchema, playerRows)[0];
+  const playerRows = await query(`${COMPETITOR_PROFILE_SQL} WHERE c.username = $1`, [username]);
+  const player = parseRows(competitorProfileSchema, playerRows)[0];
   if (!player) return null;
 
   const killRows = await query(
@@ -137,9 +143,10 @@ export async function getPlayerDetail(username: string): Promise<PlayerDetail | 
   const kill = parseRows(killStandingSchema, killRows)[0];
 
   const activityRows = await query(
-    `SELECT transaction_id, type, amount, source_username, destination_username, ref_kind, created_at
+    `SELECT transaction_id, type, amount, source_username, destination_username, ref_kind, created_at,
+            victim_username, amount_masked
        FROM public_recent_activity
-      WHERE source_username = $1 OR destination_username = $1
+      WHERE source_username = $1 OR destination_username = $1 OR victim_username = $1
       ORDER BY created_at DESC
       LIMIT 8`,
     [username],
@@ -153,9 +160,12 @@ export async function getPlayerDetail(username: string): Promise<PlayerDetail | 
   };
 }
 
-export async function getPlayerIndex(): Promise<PlayerStanding[]> {
-  // Reuse the standings ordering; the index lists every competitor.
-  return getPlayerStandings();
+export async function getPlayerIndex(): Promise<CompetitorProfile[]> {
+  const rows = await query(
+    `${COMPETITOR_PROFILE_SQL}
+     ORDER BY s.rank ASC NULLS LAST, c.username ASC`,
+  );
+  return parseRows(competitorProfileSchema, rows);
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +252,7 @@ export async function getActivityFeed(offset = 0, limit = 50): Promise<ActivityP
   // Fetch one extra row to detect whether a next page exists, without a COUNT.
   const raw = await query(
     `SELECT transaction_id, type, amount, source_username, destination_username,
-            ref_kind, created_at
+            ref_kind, created_at, victim_username, amount_masked
        FROM public_recent_activity
       ORDER BY created_at DESC
       LIMIT $1 OFFSET $2`,
