@@ -1,0 +1,36 @@
+{
+  "onboarding": "on",
+  "goose_version": 1,
+  "onboarded_at": "2026-12-29",
+  "refreshed_at": "2026-12-29",
+  "stack": {
+    "languages": [
+      "java",
+      "typescript"
+    ],
+    "frameworks": [
+      "hikaricp",
+      "junit",
+      "nextjs",
+      "paper-api",
+      "postgres",
+      "react",
+      "typescript"
+    ],
+    "build_tools": [
+      "gradle"
+    ],
+    "subprojects": [
+      "web"
+    ]
+  },
+  "fingerprint": {
+    "major": "471be99adbff64c0",
+    "deps": "7d8da70b3290d4a4"
+  },
+  "methodology": "pocock",
+  "design": "impeccable",
+  "modules": [
+    "playwright"
+  ]
+}
