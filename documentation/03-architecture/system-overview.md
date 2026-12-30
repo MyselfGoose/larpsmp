@@ -50,7 +50,7 @@ flowchart TD
  env[Load EnvSettings + config]
  authCfg[AuthConfig / PlayerStateConfig]
  db{auth.enabled and DB up?}
- migrate[Run migrations V001-V015]
+ migrate[Run migrations V001-V025]
  authSvc[AuthService + listeners]
  money[MoneyService + TeamService]
  combat[Kill attribution listeners]

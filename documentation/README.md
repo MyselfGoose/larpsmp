@@ -46,7 +46,7 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
   - [Mystery shulker auctions](02-competition-rules/events/auctions.md)
   - [Gladiators](02-competition-rules/events/gladiators.md)
   - [Ace Hunt](02-competition-rules/events/ace-hunt.md)
-  - Day 5 finale — **Planned** ([roadmap](06-roadmap/categories/02-day-five-finale/README.md))
+  - [Day 5 finale](02-competition-rules/events/finale.md) — **Implemented** ([specs](06-roadmap/categories/02-day-five-finale/README.md))
 - [Ending and schedule](02-competition-rules/ending-and-schedule.md)
 
 ### 03 — Architecture
