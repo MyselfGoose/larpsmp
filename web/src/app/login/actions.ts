@@ -40,8 +40,12 @@ export async function loginAction(
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const ipHashed = hashIp(ip);
 
-  // Check rate limit
-  const rateLimit = await checkRateLimit(identifier, ipHashed);
+  let rateLimit;
+  try {
+    rateLimit = await checkRateLimit(identifier, ipHashed);
+  } catch {
+    return { error: "Login is not available right now. The auth database may not be configured." };
+  }
   if (!rateLimit.allowed) {
     return { error: "Too many login attempts. Please try again later." };
   }

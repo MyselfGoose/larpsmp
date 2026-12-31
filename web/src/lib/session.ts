@@ -78,74 +78,79 @@ export const getSession = cache(async (): Promise<WebSession | null> => {
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
 
-  const tokenHash = hashToken(token);
+  try {
+    const tokenHash = hashToken(token);
 
-  const rows = await authQuery<{
-    id: string;
-    account_id: string;
-    created_at: string;
-    last_seen_at: string;
-    idle_expires_at: string;
-    absolute_expires_at: string;
-    mfa_verified_at: string | null;
-    step_up_at: string | null;
-    revoked_at: string | null;
-  }>(
-    `SELECT id, account_id, created_at, last_seen_at, idle_expires_at,
-            absolute_expires_at, mfa_verified_at, step_up_at, revoked_at
-     FROM web_sessions WHERE token_hash = $1`,
-    [tokenHash],
-  );
+    const rows = await authQuery<{
+      id: string;
+      account_id: string;
+      created_at: string;
+      last_seen_at: string;
+      idle_expires_at: string;
+      absolute_expires_at: string;
+      mfa_verified_at: string | null;
+      step_up_at: string | null;
+      revoked_at: string | null;
+    }>(
+      `SELECT id, account_id, created_at, last_seen_at, idle_expires_at,
+              absolute_expires_at, mfa_verified_at, step_up_at, revoked_at
+       FROM web_sessions WHERE token_hash = $1`,
+      [tokenHash],
+    );
 
-  const row = rows[0];
-  if (!row) return null;
+    const row = rows[0];
+    if (!row) return null;
 
-  // Check revocation
-  if (row.revoked_at) return null;
+    // Check revocation
+    if (row.revoked_at) return null;
 
-  const now = new Date();
-  const idleExpires = new Date(row.idle_expires_at);
-  const absoluteExpires = new Date(row.absolute_expires_at);
+    const now = new Date();
+    const idleExpires = new Date(row.idle_expires_at);
+    const absoluteExpires = new Date(row.absolute_expires_at);
 
-  // Check expiry
-  if (now > idleExpires || now > absoluteExpires) return null;
+    // Check expiry
+    if (now > idleExpires || now > absoluteExpires) return null;
 
-  // Touch last_seen_at at most once per minute
-  const lastSeen = new Date(row.last_seen_at);
-  if (now.getTime() - lastSeen.getTime() > TOUCH_INTERVAL_MS) {
-    const isAdminUser = await checkIsAdmin(row.account_id);
-    const newIdleExpires = isAdminUser
-      ? new Date(now.getTime() + ADMIN_IDLE_HOURS * 3600_000)
-      : new Date(now.getTime() + PLAYER_IDLE_DAYS * 86400_000);
+    // Touch last_seen_at at most once per minute
+    const lastSeen = new Date(row.last_seen_at);
+    if (now.getTime() - lastSeen.getTime() > TOUCH_INTERVAL_MS) {
+      const isAdminUser = await checkIsAdmin(row.account_id);
+      const newIdleExpires = isAdminUser
+        ? new Date(now.getTime() + ADMIN_IDLE_HOURS * 3600_000)
+        : new Date(now.getTime() + PLAYER_IDLE_DAYS * 86400_000);
 
-    authQuery(
-      `UPDATE web_sessions SET last_seen_at = NOW(), idle_expires_at = $1
-       WHERE id = $2 AND revoked_at IS NULL`,
-      [newIdleExpires.toISOString(), row.id],
-    ).catch(() => {});
+      authQuery(
+        `UPDATE web_sessions SET last_seen_at = NOW(), idle_expires_at = $1
+         WHERE id = $2 AND revoked_at IS NULL`,
+        [newIdleExpires.toISOString(), row.id],
+      ).catch(() => {});
+    }
+
+    // Look up account username and admin status
+    const accountRows = await authQuery<{ username: string }>(
+      `SELECT username FROM accounts WHERE id = $1`,
+      [row.account_id],
+    );
+    const accountRow = accountRows[0];
+    if (!accountRow) return null;
+
+    const isAdmin = await checkIsAdmin(row.account_id);
+    const isOperator = await checkIsOperator(row.account_id);
+
+    return {
+      id: row.id,
+      accountId: row.account_id,
+      username: accountRow.username,
+      createdAt: new Date(row.created_at),
+      mfaVerifiedAt: row.mfa_verified_at ? new Date(row.mfa_verified_at) : null,
+      stepUpAt: row.step_up_at ? new Date(row.step_up_at) : null,
+      isAdmin,
+      isOperator,
+    };
+  } catch {
+    // Auth DB unavailable (missing env, role or table). Treat as no session.
+    return null;
   }
-
-  // Look up account username and admin status
-  const accountRows = await authQuery<{ username: string }>(
-    `SELECT username FROM accounts WHERE id = $1`,
-    [row.account_id],
-  );
-  const accountRow = accountRows[0];
-  if (!accountRow) return null;
-
-  const isAdmin = await checkIsAdmin(row.account_id);
-  const isOperator = await checkIsOperator(row.account_id);
-
-  return {
-    id: row.id,
-    accountId: row.account_id,
-    username: accountRow.username,
-    createdAt: new Date(row.created_at),
-    mfaVerifiedAt: row.mfa_verified_at ? new Date(row.mfa_verified_at) : null,
-    stepUpAt: row.step_up_at ? new Date(row.step_up_at) : null,
-    isAdmin,
-    isOperator,
-  };
 });
 
 async function checkIsAdmin(accountId: string): Promise<boolean> {

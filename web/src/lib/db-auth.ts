@@ -10,10 +10,10 @@ declare global {
   var __larpsmpAuthPool: Pool | undefined;
 }
 
-function createAuthPool(): Pool {
+function createAuthPool(): Pool | null {
   const connectionString = process.env.AUTH_DATABASE_URL;
   if (!connectionString) {
-    throw new Error("AUTH_DATABASE_URL is not set (web_auth connection string required).");
+    return null;
   }
   const config: PoolConfig = {
     connectionString,
@@ -28,6 +28,9 @@ function getAuthPool(): Pool {
   const existing = globalThis.__larpsmpAuthPool;
   if (existing) return existing;
   const created = createAuthPool();
+  if (!created) {
+    throw new Error("AUTH_DATABASE_URL is not set (web_auth connection string required).");
+  }
   globalThis.__larpsmpAuthPool = created;
   return created;
 }
@@ -38,4 +41,8 @@ export async function authQuery<T extends Record<string, unknown> = Record<strin
 ): Promise<T[]> {
   const result = await getAuthPool().query<T>(text, params as unknown[]);
   return result.rows;
+}
+
+export function isAuthAvailable(): boolean {
+  return !!process.env.AUTH_DATABASE_URL;
 }
