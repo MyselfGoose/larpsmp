@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
 
   const accounts = await appQuery<{
     id: string;

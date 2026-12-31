@@ -18,7 +18,7 @@ async function getAccountsWithBalances() {
 }
 
 export default async function EconomyPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const accounts = await getAccountsWithBalances();
 
   const totalWealth = accounts.reduce((sum, a) => sum + a.balance, 0);

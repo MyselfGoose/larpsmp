@@ -12,7 +12,7 @@ function formatMoney(amount: number): string {
 }
 
 export default async function TeamsOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
 
   const teams = await appQuery<{
     id: string;

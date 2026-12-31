@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AuditOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
 
   const rows = await appQuery<{
     id: string;
