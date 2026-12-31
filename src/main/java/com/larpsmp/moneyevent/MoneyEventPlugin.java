@@ -47,7 +47,13 @@ import com.larpsmp.moneyevent.auth.RememberSessionRepository;
 import com.larpsmp.moneyevent.auth.AuthDialogFactory;
 import com.larpsmp.moneyevent.auth.AuthRateLimiter;
 import com.larpsmp.moneyevent.auth.AuthService;
+import com.larpsmp.moneyevent.auth.WebSessionRepository;
 import com.larpsmp.moneyevent.auth.AuthSessionManager;
+import com.larpsmp.moneyevent.admin.AdminOperations;
+import com.larpsmp.moneyevent.webqueue.CommandProcessor;
+import com.larpsmp.moneyevent.webqueue.CompetitionService;
+import com.larpsmp.moneyevent.webqueue.HeartbeatWriter;
+import com.larpsmp.moneyevent.webqueue.StandingsSnapshotWriter;
 import com.larpsmp.moneyevent.auth.AccountPermissionAuthorizer;
 import com.larpsmp.moneyevent.auth.AccountServerOperatorRepository;
 import com.larpsmp.moneyevent.auth.EmailChallengeRepository;
@@ -154,6 +160,10 @@ public final class MoneyEventPlugin extends JavaPlugin {
     private AceHuntTickTask aceHuntTickTask;
     private GladiatorTickTask gladiatorTickTask;
     private FinaleTickTask finaleTickTask;
+    private Thread commandProcessorThread;
+    private CommandProcessor commandProcessor;
+    private HeartbeatWriter heartbeatWriter;
+    private java.util.concurrent.ScheduledExecutorService heartbeatExecutor;
     private boolean databaseReady;
 
     @Override
@@ -225,6 +235,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         getLogger()
                 );
 
+                WebSessionRepository webSessionRepository = new WebSessionRepository(dataSource);
                 authService = new AuthService(
                         accountRepository,
                         passwordHasher,
@@ -233,6 +244,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         authConfig.signup(),
                         authConfig.messages(),
                         rememberSessions,
+                        webSessionRepository,
                         getLogger()
                 );
 
@@ -829,6 +841,64 @@ public final class MoneyEventPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new SpawnProtectionListener(spawnService), this);
             getServer().getPluginManager().registerEvents(new SpawnBlockListener(spawnService), this);
 
+            // Web command processor and heartbeat (Phase 3).
+            boolean webCommandsEnabled = getConfig().getBoolean("web-commands.enabled", true);
+            if (webCommandsEnabled) {
+                String jdbcUrl = authConfig.database().jdbcUrl();
+                if (authConfig.database().username() != null) {
+                    // DriverManager needs the user/password in the URL or as properties;
+                    // the simplest approach is to append them as properties.
+                    String sep = jdbcUrl.contains("?") ? "&" : "?";
+                    jdbcUrl = jdbcUrl + sep + "user=" + authConfig.database().username()
+                            + "&password=" + authConfig.database().password();
+                }
+                heartbeatWriter = new HeartbeatWriter(dataSource, getLogger());
+                heartbeatWriter.setPluginVersion(getPluginMeta().getVersion());
+                commandProcessor = new CommandProcessor(
+                        jdbcUrl,
+                        dataSource,
+                        heartbeatWriter,
+                        task -> getServer().getScheduler().runTask(this, task),
+                        getLogger());
+                AdminOperations adminOperations = new AdminOperations(
+                        moneyService, moneyAccounts, getLogger());
+                commandProcessor.setAdminOperations(adminOperations);
+                commandProcessorThread = new Thread(commandProcessor, "larpsmp-command-processor");
+                commandProcessorThread.setDaemon(true);
+                commandProcessorThread.start();
+
+                CompetitionService competitionService = new CompetitionService(
+                        moneyService, teamService, dataSource, getLogger());
+                competitionService.restoreFromDatabase();
+
+                StandingsSnapshotWriter snapshotWriter = new StandingsSnapshotWriter(
+                        teamService, moneyService, dataSource, getLogger());
+
+                heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "larpsmp-heartbeat");
+                    t.setDaemon(true);
+                    return t;
+                });
+                final String instanceId = heartbeatWriter.instanceId();
+                heartbeatExecutor.scheduleAtFixedRate(() -> {
+                    try {
+                        double[] tps = getServer().getTPS();
+                        float currentTps = tps.length > 0 ? (float) tps[0] : -1;
+                        int online = getServer().getOnlinePlayers().size();
+                        heartbeatWriter.beat(
+                                currentTps, online,
+                                commandProcessor.state(), 0, "[]", "{}");
+                    } catch (Exception e) {
+                        getLogger().log(java.util.logging.Level.WARNING, "Heartbeat tick failed", e);
+                    }
+                }, 0, 5, TimeUnit.SECONDS);
+                heartbeatExecutor.scheduleAtFixedRate(snapshotWriter, 60, 300, TimeUnit.SECONDS);
+                heartbeatExecutor.scheduleAtFixedRate(competitionService::checkCutoff, 10, 10, TimeUnit.SECONDS);
+                getLogger().info("Web command processor started (instance " + instanceId + ").");
+            } else {
+                getLogger().info("Web command processor disabled (web-commands.enabled=false).");
+            }
+
             getLogger().info("Plugin admins are LarpSMP-account based. Grant with: /larp op <username>");
             getLogger().info("Server operators (Bukkit op) are separate. Grant with: /larp serverop <username>");
             getLogger().info("Account-linked wallets ready (competitor starting balance $"
@@ -857,6 +927,20 @@ public final class MoneyEventPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (commandProcessor != null) {
+            commandProcessor.shutdown();
+            try {
+                commandProcessorThread.join(5000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            commandProcessor = null;
+            commandProcessorThread = null;
+        }
+        shutdownExecutor(heartbeatExecutor, "heartbeat executor");
+        heartbeatExecutor = null;
+        heartbeatWriter = null;
+
         if (autosaveTask != null) {
             autosaveTask.cancel();
             autosaveTask = null;

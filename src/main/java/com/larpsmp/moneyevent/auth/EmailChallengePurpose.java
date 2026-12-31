@@ -6,5 +6,6 @@ package com.larpsmp.moneyevent.auth;
 public enum EmailChallengePurpose {
     SIGNUP_VERIFY,
     PASSWORD_RESET,
-    USERNAME_RECOVERY
+    USERNAME_RECOVERY,
+    WEB_ADMIN_MFA
 }

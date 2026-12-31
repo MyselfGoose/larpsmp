@@ -26,12 +26,14 @@ public final class EmailTemplates {
             case SIGNUP_VERIFY -> "Confirm your LarpSMP account";
             case PASSWORD_RESET -> "Reset your LarpSMP password";
             case USERNAME_RECOVERY -> "Recover your LarpSMP username";
+            case WEB_ADMIN_MFA -> "LarpSMP admin verification code";
         };
 
         String headline = switch (purpose) {
             case SIGNUP_VERIFY -> "Verify your email";
             case PASSWORD_RESET -> "Password reset code";
             case USERNAME_RECOVERY -> "Username recovery code";
+            case WEB_ADMIN_MFA -> "Admin verification code";
         };
 
         String intro = switch (purpose) {
@@ -41,6 +43,8 @@ public final class EmailTemplates {
                     "Use this code in Minecraft to continue resetting your LarpSMP password.";
             case USERNAME_RECOVERY ->
                     "Use this code in Minecraft to view the username linked to this email.";
+            case WEB_ADMIN_MFA ->
+                    "Enter this code on the LarpSMP website to verify your admin identity.";
         };
 
         String html = htmlDocument(headline, intro, code, ttlMinutes);

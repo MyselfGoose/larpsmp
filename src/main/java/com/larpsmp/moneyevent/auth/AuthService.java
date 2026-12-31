@@ -30,6 +30,7 @@ public final class AuthService {
     private final AuthConfig.SignupConfig signupConfig;
     private final AuthConfig.Messages messages;
     private final @Nullable RememberSessionRepository rememberSessions;
+    private final @Nullable WebSessionRepository webSessions;
     private final Logger logger;
 
     public AuthService(
@@ -41,7 +42,7 @@ public final class AuthService {
             AuthConfig.Messages messages,
             Logger logger
     ) {
-        this(repository, passwordHasher, rateLimiter, emailChallengeService, signupConfig, messages, null, logger);
+        this(repository, passwordHasher, rateLimiter, emailChallengeService, signupConfig, messages, null, null, logger);
     }
 
     public AuthService(
@@ -54,6 +55,20 @@ public final class AuthService {
             @Nullable RememberSessionRepository rememberSessions,
             Logger logger
     ) {
+        this(repository, passwordHasher, rateLimiter, emailChallengeService, signupConfig, messages, rememberSessions, null, logger);
+    }
+
+    public AuthService(
+            AccountRepository repository,
+            PasswordHasher passwordHasher,
+            AuthRateLimiter rateLimiter,
+            EmailChallengeService emailChallengeService,
+            AuthConfig.SignupConfig signupConfig,
+            AuthConfig.Messages messages,
+            @Nullable RememberSessionRepository rememberSessions,
+            @Nullable WebSessionRepository webSessions,
+            Logger logger
+    ) {
         this.repository = repository;
         this.passwordHasher = passwordHasher;
         this.rateLimiter = rateLimiter;
@@ -61,6 +76,7 @@ public final class AuthService {
         this.signupConfig = signupConfig;
         this.messages = messages;
         this.rememberSessions = rememberSessions;
+        this.webSessions = webSessions;
         this.logger = logger;
     }
 
@@ -353,6 +369,16 @@ public final class AuthService {
                 } catch (SQLException revokeFailure) {
                     logger.log(Level.SEVERE,
                             "Password reset succeeded but remember-me revoke failed for account " + accountId,
+                            revokeFailure);
+                }
+            }
+            // Also revoke all web sessions.
+            if (webSessions != null) {
+                try {
+                    webSessions.revokeAllForAccount(accountId, WebSessionRepository.REASON_PASSWORD_RESET);
+                } catch (SQLException revokeFailure) {
+                    logger.log(Level.SEVERE,
+                            "Password reset succeeded but web session revoke failed for account " + accountId,
                             revokeFailure);
                 }
             }

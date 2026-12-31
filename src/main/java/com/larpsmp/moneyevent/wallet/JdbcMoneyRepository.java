@@ -218,6 +218,28 @@ public final class JdbcMoneyRepository {
         }
     }
 
+    public long commitSingleWalletChangeWithSettlement(
+            UUID accountId, long newBalance, TransactionRecord record,
+            SettlementRow settlement) throws SQLException {
+        try (Connection connection = dataSource.getConnection()) {
+            boolean previous = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                lockWallet(connection, accountId);
+                updateBalance(connection, accountId, newBalance);
+                insertTransaction(connection, record);
+                insertSettlement(connection, settlement);
+                connection.commit();
+                return newBalance;
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            } finally {
+                connection.setAutoCommit(previous);
+            }
+        }
+    }
+
     /**
      * Atomically updates two wallet balances and inserts the transfer ledger row.
      */

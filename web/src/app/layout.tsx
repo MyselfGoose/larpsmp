@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Bricolage_Grotesque, Hanken_Grotesk, Spline_Sans_Mono } from "next/font/google";
 import "./globals.css";
 import { SiteNav } from "@/components/SiteNav";
+import { AuthLink } from "@/components/AuthLink";
+import { Suspense } from "react";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -51,6 +53,9 @@ export default function RootLayout({
               </span>
             </Link>
             <SiteNav />
+            <Suspense>
+              <AuthLink />
+            </Suspense>
           </div>
         </header>
         <main id="main" className="main">

@@ -1,0 +1,62 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { authenticateUser, checkRateLimit, recordAttempt, hashIp } from "@/lib/auth";
+import { createSession } from "@/lib/session";
+import { requireValidOrigin } from "@/lib/dal";
+
+const loginSchema = z.object({
+  identifier: z.string().min(1).max(200),
+  password: z.string().min(1).max(200),
+});
+
+export type LoginState = {
+  error?: string;
+};
+
+export async function loginAction(
+  _prev: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
+  try {
+    await requireValidOrigin();
+  } catch {
+    return { error: "Invalid request origin." };
+  }
+
+  const parsed = loginSchema.safeParse({
+    identifier: formData.get("identifier"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    return { error: "Username/email and password are required." };
+  }
+
+  const { identifier, password } = parsed.data;
+  const hdrs = await headers();
+  const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ipHashed = hashIp(ip);
+
+  // Check rate limit
+  const rateLimit = await checkRateLimit(identifier, ipHashed);
+  if (!rateLimit.allowed) {
+    return { error: "Too many login attempts. Please try again later." };
+  }
+
+  const user = await authenticateUser(identifier, password);
+
+  if (!user) {
+    await recordAttempt(identifier, ipHashed, false);
+    return { error: "Username/email or password is incorrect." };
+  }
+
+  await recordAttempt(identifier, ipHashed, true);
+
+  const ua = hdrs.get("user-agent") ?? "";
+  await createSession(user.id, user.isAdmin, ua, ip);
+
+  redirect(user.isAdmin ? "/ops" : "/me");
+}

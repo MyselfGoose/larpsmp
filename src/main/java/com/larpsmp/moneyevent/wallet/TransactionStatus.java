@@ -7,5 +7,6 @@ public enum TransactionStatus {
     INVALID_REASON,
     INSUFFICIENT_FUNDS,
     SAME_WALLET,
-    STORAGE_FAILURE
+    STORAGE_FAILURE,
+    FROZEN
 }

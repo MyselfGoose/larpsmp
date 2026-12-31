@@ -38,6 +38,7 @@ public final class MoneyService implements AutoCloseable {
     private final List<TransferSuccessListener> transferSuccessListeners = new CopyOnWriteArrayList<>();
     private volatile @Nullable TeamService teams;
     private boolean closed;
+    private volatile boolean frozen;
 
     public MoneyService(
             AccountRepository accounts,
@@ -50,6 +51,14 @@ public final class MoneyService implements AutoCloseable {
 
     public void setTeamService(TeamService teamService) {
         this.teams = Objects.requireNonNull(teamService, "teamService");
+    }
+
+    public synchronized void setFrozen(boolean frozen) {
+        this.frozen = frozen;
+    }
+
+    public boolean isFrozen() {
+        return frozen;
     }
 
     public void addBalanceChangeListener(BalanceChangeListener listener) {
@@ -468,6 +477,27 @@ public final class MoneyService implements AutoCloseable {
         return changeOne(TransactionType.SET, minecraftUuid, balance, reason, actorMinecraftUuid, context);
     }
 
+    public synchronized TransactionResult adminAdd(
+            UUID minecraftUuid, long amount, String reason, UUID actorMinecraftUuid,
+            MoneyAuditContext context, String settlementKey) {
+        return changeOneSettled(TransactionType.ADD, minecraftUuid, amount, reason,
+                actorMinecraftUuid, context, settlementKey);
+    }
+
+    public synchronized TransactionResult adminRemove(
+            UUID minecraftUuid, long amount, String reason, UUID actorMinecraftUuid,
+            MoneyAuditContext context, String settlementKey) {
+        return changeOneSettled(TransactionType.REMOVE, minecraftUuid, amount, reason,
+                actorMinecraftUuid, context, settlementKey);
+    }
+
+    public synchronized TransactionResult adminSet(
+            UUID minecraftUuid, long balance, String reason, UUID actorMinecraftUuid,
+            MoneyAuditContext context, String settlementKey) {
+        return changeOneSettled(TransactionType.SET, minecraftUuid, balance, reason,
+                actorMinecraftUuid, context, settlementKey);
+    }
+
     public synchronized TransactionResult transfer(
             UUID sourceMinecraftUuid,
             UUID destinationMinecraftUuid,
@@ -574,6 +604,10 @@ public final class MoneyService implements AutoCloseable {
             UUID actorMinecraftUuid,
             boolean notifyPayListeners,
             @Nullable String auctionLotId) {
+        if (frozen) {
+            return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
+                    amount, null, null, null, null, "Competition is frozen");
+        }
         UUID transactionId = UUID.randomUUID();
         Instant timestamp = Instant.now();
         if (sourceMinecraftUuid.equals(destinationMinecraftUuid)) {
@@ -1521,6 +1555,10 @@ public final class MoneyService implements AutoCloseable {
             String reason,
             @Nullable UUID actorMinecraftUuid,
             MoneyAuditContext context) {
+        if (frozen) {
+            return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
+                    amount, null, null, null, null, "Competition is frozen");
+        }
         UUID transactionId = UUID.randomUUID();
         Instant timestamp = Instant.now();
         TransactionResult validation = validate(transactionId, timestamp, type, amount, reason,
@@ -1569,6 +1607,87 @@ public final class MoneyService implements AutoCloseable {
                 null, null, "", context);
         try {
             money.commitSingleWalletChange(wallet.accountId(), afterBalance, success);
+            notifyBalanceChanged(wallet.minecraftUuid(), afterBalance);
+            return TransactionResult.from(success);
+        } catch (SQLException exception) {
+            return storageFailure(transactionId, timestamp, type, amount, reason,
+                    actorAccountId, wallet.accountId(), null, beforeBalance, null, exception, context);
+        }
+    }
+
+    private TransactionResult changeOneSettled(
+            TransactionType type,
+            UUID minecraftUuid,
+            long amount,
+            String reason,
+            @Nullable UUID actorMinecraftUuid,
+            MoneyAuditContext context,
+            String settlementKey) {
+        if (frozen) {
+            return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
+                    amount, null, null, null, null, "Competition is frozen");
+        }
+        try {
+            var existing = money.findSettlement("ADMIN_CMD", settlementKey);
+            if (existing.isPresent()) {
+                UUID txId = existing.get().parentTransactionId();
+                return new TransactionResult(txId, type, TransactionStatus.SUCCESS,
+                        amount, null, null, null, null, null);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Settlement lookup failed for " + settlementKey, e);
+        }
+
+        UUID transactionId = UUID.randomUUID();
+        Instant timestamp = Instant.now();
+        TransactionResult validation = validate(transactionId, timestamp, type, amount, reason,
+                null, null, type == TransactionType.SET, context);
+        if (validation != null) {
+            return validation;
+        }
+
+        JdbcMoneyRepository.WalletRow wallet;
+        UUID actorAccountId;
+        try {
+            wallet = money.findWalletByMinecraftUuid(minecraftUuid).orElse(null);
+            actorAccountId = resolveActorAccountId(actorMinecraftUuid);
+        } catch (SQLException exception) {
+            return storageFailure(transactionId, timestamp, type, amount, reason,
+                    null, null, null, null, null, exception, context);
+        }
+        if (wallet == null) {
+            return failure(transactionId, timestamp, type, amount, reason, actorAccountId,
+                    null, null, null, null, TransactionStatus.WALLET_NOT_FOUND, "Wallet not found", context);
+        }
+
+        long beforeBalance = wallet.balance();
+        long afterBalance;
+        if (type == TransactionType.REMOVE) {
+            if (beforeBalance < amount) {
+                return failure(transactionId, timestamp, type, amount, reason, actorAccountId,
+                        wallet.accountId(), null, beforeBalance, null,
+                        TransactionStatus.INSUFFICIENT_FUNDS, "Wallet has insufficient funds", context);
+            }
+            afterBalance = beforeBalance - amount;
+        } else if (type == TransactionType.ADD) {
+            try {
+                afterBalance = Math.addExact(beforeBalance, amount);
+            } catch (ArithmeticException e) {
+                return failure(transactionId, timestamp, type, amount, reason, actorAccountId,
+                        wallet.accountId(), null, beforeBalance, null,
+                        TransactionStatus.INVALID_AMOUNT, "Amount would overflow wallet balance", context);
+            }
+        } else {
+            afterBalance = amount;
+        }
+
+        TransactionRecord success = record(transactionId, timestamp, type, TransactionStatus.SUCCESS,
+                amount, reason, actorAccountId, wallet.accountId(), null, beforeBalance, afterBalance,
+                null, null, "", context);
+        JdbcMoneyRepository.SettlementRow settlement = new JdbcMoneyRepository.SettlementRow(
+                "ADMIN_CMD", settlementKey, "APPLIED", transactionId, amount, "", Instant.now());
+        try {
+            money.commitSingleWalletChangeWithSettlement(wallet.accountId(), afterBalance, success, settlement);
             notifyBalanceChanged(wallet.minecraftUuid(), afterBalance);
             return TransactionResult.from(success);
         } catch (SQLException exception) {

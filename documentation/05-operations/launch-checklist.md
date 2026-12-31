@@ -1,8 +1,8 @@
-# LarpSMP — Operations & launch checklist
+# LarpSMP 2.0 — Operations & launch checklist
 
 Practical, ordered steps to take LarpSMP from a green build to a live 5-day event. This is the
-human/infra-dependent companion to the [final audit](../06-roadmap/final-audit.md); it does **not**
-repeat the code-level feature status.
+human/infra-dependent companion to the platform plan; it does **not** repeat the code-level feature
+status.
 
 > **Golden rules.** Never run a new migration against the real database without a fresh backup first.
 > Never commit `.env`, `web/.env.local`, or any file holding DB/Resend credentials. Test destructive or
@@ -17,81 +17,133 @@ repeat the code-level feature status.
 - **PostgreSQL 16+** reachable from the server. Local dev uses Docker on `127.0.0.1:5433`
   (`./scripts/dev-server.sh`, which may need sudo — never run it unattended).
 - **Resend** account + verified sending domain, API key in the plugin `.env` (email verification,
-  password reset). Never send real email from a test run without authorization.
+  password reset, admin MFA). Never send real email from a test run without authorization.
 - **Node 20+** and a host for the Next.js site (`web/`).
+- **Caddy** for HTTPS termination and reverse proxy.
 
 ## 2. Plugin configuration
 
 1. Copy `.env.example` → `.env` and fill DB + Resend credentials (never commit it).
 2. `dev-server/plugins/MoneyEvent/config.yml` is generated from `.env`; in production, review the real
-   `config.yml` so every new key has a sane value. Finale keys (all have safe defaults):
-   - `finale.world`, `finale.competitor-spawn` — **required** for the finale to start.
-   - `finale.capture-points.{1,2,3}`, `finale.egg-spawns.{1..5}`, `finale.portal` — required for the
-     capture stages and egg escape to actually progress (otherwise admins must `skip-stage` / `egg skip`).
-   - `finale.intermission-seconds` (180), `finale.kit-price` (10), `finale.spawn-protection-seconds` (10),
-     `finale.capture-speed-multiplier` (3), `finale.egg-carry-seconds` (120), `finale.egg-team-reward` (50).
-   - `auth.auto-login-bound-uuid` (true) — remember-me auto-admit.
-3. Build the finale world and capture the coordinates with the admin define commands
-   (`/larp finale define world|spawn|point|egg|portal …`), then `/larp finale status` to confirm nothing
-   is "incomplete". Save the per-life kit from an admin inventory with `/larp finale kit save`.
+   `config.yml` so every new key has a sane value.
+3. All event-specific config (finale world, capture points, spawn points, etc.) must be set via in-game
+   define commands before the event.
+4. `auth.auto-login-bound-uuid` (true) — remember-me auto-admit.
 
 ## 3. Database
 
 1. **Back up first**: `pg_dump` the production database before the first start and before every later
    migration.
 2. Migrations are applied automatically on plugin enable, in order, tracked in `schema_migrations`
-   (current head **V025**). They are append-only; never edit an applied `Vxxx__*.sql`.
-   - Do **not** apply migration SQL by hand with `psql -f` against a database the plugin also migrates:
-     that creates the object without a `schema_migrations` row, and the next enable fails with
-     "already exists". Let the plugin (MigrationRunner) own schema changes.
-3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at V025.
+   (current head **V029**). They are append-only; never edit an applied `Vxxx__*.sql`.
+   - Do **not** apply migration SQL by hand with `psql`.
+3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at V029.
 
-## 4. Public website (`web/`)
+## 4. Web roles (run after every migration)
 
-1. Create the read-only role (idempotent):
+Three database roles for the web app, created by the idempotent script:
+
+```bash
+LARPSMP_PUBLIC_READER_PASSWORD='...' \
+LARPSMP_WEB_AUTH_PASSWORD='...' \
+LARPSMP_WEB_APP_PASSWORD='...' \
+./scripts/create-web-roles.sh
+```
+
+| Role | Purpose |
+|---|---|
+| `larpsmp_public_reader` | SELECT on `public_*` views only |
+| `larpsmp_web_auth` | Login and session management (reads password hashes) |
+| `larpsmp_web_app` | Authenticated reads + command insertion (no hash access) |
+
+**Re-run it after any migration that adds or recreates a view or table the roles need.**
+
+## 5. Website (`web/`)
+
+1. Set `web/.env.local` (never commit):
+   - `DATABASE_URL` — public reader role
+   - `DATABASE_AUTH_URL` — web_auth role
+   - `DATABASE_APP_URL` — web_app role
+   - `SITE_ORIGIN` — the public URL (e.g. `https://larpsmp.example.com`)
+2. Build and start:
    ```bash
-   LARPSMP_PUBLIC_READER_PASSWORD='<strong-password>' ./scripts/create-public-reader.sh
+   cd web && npm ci && npm run build && npm start
    ```
-   It grants `SELECT` on the `public_*` views only (incl. `public_finale_live`) — never base tables, so
-   emails, password hashes and email challenges stay unreachable. **Re-run it after any migration that
-   adds or recreates a public view** (a recreated view is a new object and loses its grant).
-2. Set `web/.env.local` (never commit): `DATABASE_URL` for the reader role, `PORT`, `HOST=0.0.0.0`.
-3. `cd web && npm ci && npm run build && npm start` (binds `0.0.0.0:$PORT`). `/healthz` is a liveness
-   probe. The site polls every few seconds and reads only the public views.
+   Next.js binds to `127.0.0.1:3000` (not `0.0.0.0`). Caddy is the only public listener.
 
-## 5. Pre-event verification (do these on staging, not production)
+## 6. Caddy reverse proxy
 
-- `./gradlew build` green (plugin unit + DB-gated tests).
-- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green.
-- Boot the dev Paper server; from the console exercise: signup → email verify → login → `/logout` →
-  auto-admit on rejoin; a capture cycle; an auction; Ace Hunt; a Gladiators match; then the finale.
-- Website against the reader role: home, standings, teams, players, events, activity, and
-  `/events/finale` in both the idle and a live state; check mobile (375), tablet (768), desktop (1280),
-  plus the DB-down and empty states.
+Caddy provides automatic HTTPS. Example `Caddyfile`:
 
-## 6. Finale dress rehearsal (needs a Minecraft client — cannot be unit-tested)
+```
+larpsmp.example.com {
+    reverse_proxy localhost:3000
+    header X-Forwarded-Proto https
+}
+```
+
+Caddy overwrites `X-Forwarded-*` headers, preventing spoofing.
+
+## 7. systemd (recommended)
+
+Create service units for:
+- `larpsmp-web.service` — `npm start` in `web/`, restart on failure
+- Paper server (if not already managed)
+
+Startup order: PostgreSQL → Paper plugin (runs migrations) → `create-web-roles.sh` → web.
+
+## 8. Pre-event verification
+
+- `./gradlew build` green (plugin: 240+ tests).
+- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green (web: 18+ tests).
+- Boot the dev Paper server; exercise:
+  - Signup → email verify → login → `/logout` → auto-admit on rejoin.
+  - Web login at `/login`, player dashboard at `/me`.
+  - Admin elevation via email code at `/ops/elevate`.
+  - All ops pages: accounts, teams, economy, events, schedule, audit.
+  - A capture cycle, an auction, Ace Hunt, Gladiators, finale — from the web event controls.
+- Website at all three widths (375, 768, 1280), plus DB-down and empty states.
+
+## 9. Finale dress rehearsal
 
 Run a full finale end-to-end at least once before the event:
 
-1. `/larp finale start` with all competitors; confirm bodies are snapshotted and everyone is pulled to
-   the finale spawn, autosave frozen.
-2. Capture stages 1 & 2: contest each of the three points; confirm the boss bar, the 25/50/75/100%
-   chat, the ~3× speed, and the $50-per-point team payout (idempotent — no double pay on a retry).
-3. Egg escape: pick up each of the five eggs (explicit interact), carry glow + boss-bar timer, portal
-   delivery → team reward + the carrier becomes a spectator; death/disconnect/timeout returns the egg;
-   the fifth delivery ends the finale and restores **everyone**, spectators included.
-4. Restart mid-finale: confirm the session resumes (capture point/progress) and a carried egg returns
-   to its spawn with glow cleared.
-5. Mutual exclusion: confirm capture / Ace Hunt / Gladiators cannot start while the finale is live and
-   vice-versa.
-6. Admin recovery: `/larp finale pause|resume|skip-stage|egg return|egg skip|stop` behave and are logged.
+1. `/larp finale start` — confirm bodies snapshotted, everyone pulled to spawn.
+2. Capture stages 1 & 2 — confirm boss bars, payouts (idempotent).
+3. Egg escape — carry, portal delivery, spectator conversion.
+4. Restart mid-finale — confirm resume and egg return.
+5. Mutual exclusion — capture/Ace Hunt/Gladiators blocked during finale.
+6. Admin recovery — pause/resume/skip-stage/egg return/egg skip/stop.
 
-## 7. Remaining human / infra-dependent launch items (not automatable here)
+## 10. Remaining human / infra-dependent items
 
-- Final **roster, dates, start time and cutoff** — intentionally not in code; set them before launch.
-- The **built finale world** + the exact capture/egg/portal coordinates.
-- Production **DB host, backups and a restore drill**; the reader role password.
-- **Web hosting** (domain, TLS, process manager) and the reader `DATABASE_URL`.
-- **Resend** domain verification and a live-send smoke with a real inbox (authorized).
-- In-world **playtest** of combat feel, boss-bar/scoreboard legibility, and true multi-client
-  concurrency — none of which can be verified without players and a client.
+- Final **roster, dates, start time, timezone and cutoff** — set via ops schedule page or in-game.
+- The **built finale world** + exact coordinates for all events.
+- Production **DB host, backups and a restore drill**.
+- **Domain, TLS** (Caddy), **DNS**.
+- **Resend** domain verification and a live-send smoke test.
+- In-world **playtest** with real players.
+
+## 11. Day-of checklist
+
+- [ ] Fresh `pg_dump` backup
+- [ ] Plugin version matches web expectations (`protocol_version` in heartbeat)
+- [ ] All web roles re-granted after any migration
+- [ ] Heartbeat shows online, TPS healthy, queue depth 0
+- [ ] Schedule entries correct in ops
+- [ ] Test one web command round-trip (money give/take on a test account)
+- [ ] Resend email delivery confirmed
+- [ ] Caddy serving HTTPS correctly
+- [ ] Mobile and desktop spot-check on the live URL
+
+## 12. Incident runbook
+
+| Situation | Action |
+|---|---|
+| Plugin offline | Web reads continue working. Commands queue but won't process. Ops shows "Server offline". In-game commands remain the fallback |
+| Web offline | Game is unaffected. Restart the web service |
+| DB down | Plugin refuses joins, web shows stale data. Restart Postgres |
+| Admin email MFA down | Plugin or Resend offline → admin elevation unavailable. Use in-game commands |
+| Command stuck PENDING | Plugin not processing. Check heartbeat `processor_state`. Restart plugin if needed; commands expire after their TTL |
+| Command OUTCOME_UNKNOWN | A crash during execution. Check the live game state and re-submit if needed. Money commands reconcile automatically via settlement keys |
+| Hidden balance leak suspected | Check `public_*` views for the account. Toggle visibility. Cached responses clear within ~3s via pulse |
