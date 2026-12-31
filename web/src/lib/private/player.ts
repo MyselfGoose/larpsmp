@@ -34,17 +34,18 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
        a.id AS account_id,
        a.username,
        tm.team_id,
-       t.name AS team_name,
-       t.color_hex AS team_color_hex,
-       tm.tier,
+       t.display_name AS team_name,
+       t.color AS team_color_hex,
+       ct.tier::text AS tier,
        COALESCE(t.captain_account_id = a.id, false) AS is_captain,
-       ap.participation,
+       CASE WHEN ap.competitor THEN 'COMPETITOR' WHEN ap.spectator THEN 'SPECTATOR' ELSE NULL END AS participation,
        COALESCE(w.balance, 0) AS balance,
        COALESCE(hba.account_id IS NOT NULL, false) AS balance_hidden
      FROM accounts a
      LEFT JOIN account_participation ap ON ap.account_id = a.id
      LEFT JOIN team_memberships tm ON tm.account_id = a.id
      LEFT JOIN teams t ON t.id = tm.team_id
+     LEFT JOIN competitor_tiers ct ON ct.account_id = a.id
      LEFT JOIN wallets w ON w.account_id = a.id
      LEFT JOIN hidden_balance_accounts hba ON hba.account_id = a.id
      WHERE a.id = $1`,
@@ -62,7 +63,7 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
     const rankRows = await appQuery<{ rank: string }>(
       `SELECT COUNT(*) + 1 AS rank FROM wallets
        WHERE balance > (SELECT COALESCE(balance, 0) FROM wallets WHERE account_id = $1)
-         AND account_id IN (SELECT account_id FROM account_participation WHERE participation = 'COMPETITOR')`,
+         AND account_id IN (SELECT account_id FROM account_participation WHERE competitor = true)`,
       [accountId],
     );
     rank = parseInt(rankRows[0]?.rank ?? "0", 10);
@@ -178,7 +179,7 @@ export async function getPlayerKills(accountId: string): Promise<{
     `SELECT ck.id, ck.killer_account_id,
        ka.username AS killer_username, ck.victim_account_id,
        va.username AS victim_username,
-       kt.name AS killer_team_name, vt.name AS victim_team_name,
+       kt.display_name AS killer_team_name, vt.display_name AS victim_team_name,
        ck.created_at
      FROM combat_kills ck
      JOIN accounts ka ON ka.id = ck.killer_account_id
@@ -246,17 +247,18 @@ export async function getTeamRoster(
     `SELECT
        a.id AS account_id,
        a.username,
-       tm.tier,
+       ct.tier::text AS tier,
        COALESCE(t.captain_account_id = a.id, false) AS is_captain,
        COALESCE(w.balance, 0) AS balance,
        COALESCE(hba.account_id IS NOT NULL, false) AS is_hidden
      FROM team_memberships tm
      JOIN accounts a ON a.id = tm.account_id
      JOIN teams t ON t.id = tm.team_id
+     LEFT JOIN competitor_tiers ct ON ct.account_id = tm.account_id
      LEFT JOIN wallets w ON w.account_id = tm.account_id
      LEFT JOIN hidden_balance_accounts hba ON hba.account_id = tm.account_id
      WHERE tm.team_id = $1
-     ORDER BY tm.tier NULLS LAST, a.username`,
+     ORDER BY ct.tier NULLS LAST, a.username`,
     [teamId],
   );
 

@@ -24,7 +24,7 @@ export default async function TeamsOpsPage() {
     wealth: string;
   }>(
     `SELECT
-       t.id, t.name, t.color_hex, t.captain_account_id,
+       t.id, t.display_name AS name, t.color AS color_hex, t.captain_account_id,
        ca.username AS captain_username,
        COUNT(tm.account_id)::text AS member_count,
        COALESCE(SUM(w.balance), 0)::text AS wealth
@@ -32,8 +32,8 @@ export default async function TeamsOpsPage() {
      LEFT JOIN accounts ca ON ca.id = t.captain_account_id
      LEFT JOIN team_memberships tm ON tm.team_id = t.id
      LEFT JOIN wallets w ON w.account_id = tm.account_id
-     GROUP BY t.id, t.name, t.color_hex, t.captain_account_id, ca.username
-     ORDER BY t.name`,
+     GROUP BY t.id, t.display_name, t.color, t.captain_account_id, ca.username
+     ORDER BY t.display_name`,
   );
 
   const memberships = await appQuery<{
@@ -44,12 +44,13 @@ export default async function TeamsOpsPage() {
     balance: string;
   }>(
     `SELECT
-       tm.team_id, tm.account_id, a.username, tm.tier,
+       tm.team_id, tm.account_id, a.username, ct.tier::text AS tier,
        COALESCE(w.balance, 0)::text AS balance
      FROM team_memberships tm
      JOIN accounts a ON a.id = tm.account_id
+     LEFT JOIN competitor_tiers ct ON ct.account_id = tm.account_id
      LEFT JOIN wallets w ON w.account_id = tm.account_id
-     ORDER BY tm.tier NULLS LAST, a.username`,
+     ORDER BY ct.tier NULLS LAST, a.username`,
   );
 
   const membersByTeam = new Map<string, typeof memberships>();

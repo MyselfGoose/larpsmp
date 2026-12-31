@@ -7,7 +7,9 @@ import { type NextRequest, NextResponse } from "next/server";
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = request.cookies.has("__Host-larp_session");
+  const hasSession =
+    request.cookies.has("__Host-larp_session") ||
+    request.cookies.has("larp_session");
 
   // Redirect unauthenticated users away from protected routes
   if ((pathname.startsWith("/me") || pathname.startsWith("/ops")) && !hasSession) {

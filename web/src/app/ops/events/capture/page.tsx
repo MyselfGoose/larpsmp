@@ -24,11 +24,10 @@ export default async function CaptureOpsPage() {
     payout: string | null;
     created_at: string;
   }>(
-    `SELECT ch.id, t.name AS team_name, t.color_hex AS team_color_hex,
-            ch.point_name, ch.day_key, ch.capture_time_ms, ch.payout, ch.created_at
+    `SELECT ch.capture_id AS id, ch.winning_team_name AS team_name, ch.winning_team_color AS team_color_hex,
+            ch.point_id AS point_name, ch.day_key, NULL::bigint AS capture_time_ms, NULL::numeric AS payout, ch.completed_at AS created_at
      FROM public_capture_history ch
-     LEFT JOIN teams t ON t.id::text = ch.team_id::text
-     ORDER BY ch.created_at DESC
+     ORDER BY ch.completed_at DESC
      LIMIT 50`,
   );
 

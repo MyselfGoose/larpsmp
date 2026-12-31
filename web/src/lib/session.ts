@@ -4,7 +4,8 @@ import { cache } from "react";
 import { authQuery } from "./db-auth";
 import { generateSessionToken, hashToken, computeCommandVerifier, hashIp } from "./auth";
 
-const COOKIE_NAME = "__Host-larp_session";
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const COOKIE_NAME = IS_PRODUCTION ? "__Host-larp_session" : "larp_session";
 const PLAYER_IDLE_DAYS = 7;
 const PLAYER_ABSOLUTE_DAYS = 30;
 const ADMIN_IDLE_HOURS = 12;
@@ -60,7 +61,7 @@ export async function createSession(
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
-    secure: true,
+    secure: IS_PRODUCTION,
     sameSite: "lax",
     path: "/",
     maxAge: isAdmin ? ADMIN_ABSOLUTE_HOURS * 3600 : PLAYER_ABSOLUTE_DAYS * 86400,

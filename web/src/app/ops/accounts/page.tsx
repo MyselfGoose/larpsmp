@@ -26,9 +26,9 @@ export default async function AccountsPage() {
   }>(
     `SELECT
        a.id, a.username, a.email_verified,
-       ap.participation,
-       t.name AS team_name, t.color_hex AS team_color_hex,
-       tm.tier,
+       CASE WHEN ap.competitor THEN 'COMPETITOR' WHEN ap.spectator THEN 'SPECTATOR' ELSE NULL END AS participation,
+       t.display_name AS team_name, t.color AS team_color_hex,
+       ct.tier::text AS tier,
        COALESCE(t.captain_account_id = a.id, false) AS is_captain,
        COALESCE(w.balance, 0) AS balance,
        EXISTS(SELECT 1 FROM account_plugin_admins pa WHERE pa.account_id = a.id) AS is_admin,
@@ -38,6 +38,7 @@ export default async function AccountsPage() {
      LEFT JOIN account_participation ap ON ap.account_id = a.id
      LEFT JOIN team_memberships tm ON tm.account_id = a.id
      LEFT JOIN teams t ON t.id = tm.team_id
+     LEFT JOIN competitor_tiers ct ON ct.account_id = a.id
      LEFT JOIN wallets w ON w.account_id = a.id
      LEFT JOIN hidden_balance_accounts hba ON hba.account_id = a.id
      ORDER BY a.username`,
