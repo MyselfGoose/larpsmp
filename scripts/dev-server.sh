@@ -970,10 +970,17 @@ phase_web() {
   # The site enforces a read-only session, so the owner role is safe locally;
   # production should instead use the least-privilege reader (create-public-reader.sh).
   if [[ ! -f "${WEB_DIR}/.env.local" ]]; then
-    printf 'DATABASE_URL=postgresql://%s:%s@127.0.0.1:%s/%s\n' \
-      "${DB_USER}" "${DB_PASSWORD}" "${POSTGRES_HOST_PORT}" "${DB_NAME}" > "${WEB_DIR}/.env.local"
+    {
+      printf 'DATABASE_URL=postgresql://%s:%s@127.0.0.1:%s/%s\n' \
+        "${DB_USER}" "${DB_PASSWORD}" "${POSTGRES_HOST_PORT}" "${DB_NAME}"
+      printf 'AUTH_DATABASE_URL=postgresql://larpsmp_web_auth:larpsmp_web_auth_dev@127.0.0.1:%s/%s\n' \
+        "${POSTGRES_HOST_PORT}" "${DB_NAME}"
+      printf 'APP_DATABASE_URL=postgresql://larpsmp_web_app:larpsmp_web_app_dev@127.0.0.1:%s/%s\n' \
+        "${POSTGRES_HOST_PORT}" "${DB_NAME}"
+      printf 'SITE_ORIGIN=http://localhost:%s\n' "${WEB_HOST_PORT:-3000}"
+    } > "${WEB_DIR}/.env.local"
     chmod 600 "${WEB_DIR}/.env.local" 2>/dev/null || true
-    log_info "Created web/.env.local pointing at the dev database."
+    log_info "Created web/.env.local with all three database pools."
   else
     log_ok "web/.env.local present."
   fi
