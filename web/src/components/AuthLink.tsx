@@ -3,18 +3,9 @@ import { getSession } from "@/lib/session";
 
 export async function AuthLink() {
   const session = await getSession();
-
-  if (session) {
-    return (
-      <Link href="/me" className="auth-link">
-        {session.username}
-      </Link>
-    );
-  }
-
-  return (
-    <Link href="/login" className="auth-link">
-      Sign in
-    </Link>
+  return session ? (
+    <Link href="/me" className="account-link" aria-label={`Your portal (${session.username})`}>{session.username}</Link>
+  ) : (
+    <Link href="/login" className="account-link">Sign in</Link>
   );
 }

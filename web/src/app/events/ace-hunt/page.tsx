@@ -26,12 +26,8 @@ export default async function AceHuntPage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/events">
-        ← Events
-      </Link>
-      <h1 className="page-title">Ace Hunt</h1>
-      <p className="page-sub">Hunt sessions and the scored deaths within each.</p>
+    <div className="container page">
+      <div className="page-head"><div><div className="crumbs"><Link href="/events">Events</Link></div><h1 className="page-title">Ace Hunt</h1><p className="page-sub">Hunt sessions and the scored deaths within each.</p></div></div>
       {failed ? (
         <ErrorState title="Ace Hunt history unavailable" />
       ) : sessions.size > 0 ? (
@@ -47,10 +43,10 @@ export default async function AceHuntPage() {
                     {deaths.length} scored
                   </span>
                 </h2>
-                {when ? <span className="sub">{formatDateTime(when)}</span> : null}
+                {when ? <span className="muted">{formatDateTime(when)}</span> : null}
               </div>
-              <div className="board">
-                <table className="standings">
+              <div className="table-wrap" tabIndex={0}>
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">#</th>
@@ -66,7 +62,7 @@ export default async function AceHuntPage() {
                         </td>
                         <td data-area="name">
                           <span className="name">{d.ace_username ?? "Unknown"}</span>
-                          <div className="sub">
+                          <div className="muted">
                             <TeamChip name={d.ace_team_name} color={d.ace_team_color} link={false} />
                           </div>
                         </td>
@@ -74,7 +70,7 @@ export default async function AceHuntPage() {
                           {d.killer_username ? (
                             <>
                               <span className="name">{d.killer_username}</span>
-                              <div className="sub">
+                              <div className="muted">
                                 <TeamChip
                                   name={d.killer_team_name}
                                   color={d.killer_team_color}
@@ -83,7 +79,7 @@ export default async function AceHuntPage() {
                               </div>
                             </>
                           ) : (
-                            <span className="sub">—</span>
+                            <span className="muted">—</span>
                           )}
                         </td>
                       </tr>
@@ -99,6 +95,6 @@ export default async function AceHuntPage() {
           Scored deaths appear here once an Ace Hunt runs.
         </EmptyState>
       )}
-    </>
+    </div>
   );
 }

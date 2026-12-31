@@ -154,6 +154,114 @@ public final class EmailChallengeService {
         }
     }
 
+    /**
+     * Issue an admin elevation code bound to one web session. Only WEB_ADMIN_MFA challenges of the
+     * account are replaced; in-game sign-up and reset codes stay valid.
+     */
+    /** At most this many admin codes per account per hour (with 5 attempts each). */
+    static final int MAX_WEB_CODES_PER_HOUR = 6;
+
+    public IssueResult issueForWebSession(Account account, UUID webSessionId) {
+        if (!isEmailConfigured()) {
+            return new IssueResult.EmailUnavailable();
+        }
+        try {
+            Instant now = Instant.now();
+            // Cooldown and hourly cap look at EVERY code sent, including ones used up by wrong
+            // guesses: otherwise exhausting a code would allow an immediate new one (more guesses).
+            EmailChallengeRepository.IssueStats stats =
+                    challengeRepository.issueStats(account.id(), EmailChallengePurpose.WEB_ADMIN_MFA);
+            if (stats.lastSentAt() != null) {
+                long sinceSent = Duration.between(stats.lastSentAt(), now).getSeconds();
+                long cooldown = emailConfig.resendCooldownSeconds();
+                if (sinceSent < cooldown) {
+                    return new IssueResult.Cooldown(cooldown - sinceSent);
+                }
+            }
+            if (stats.sentLastHour() >= MAX_WEB_CODES_PER_HOUR && stats.oldestInLastHour() != null) {
+                long wait = Duration.between(now, stats.oldestInLastHour().plus(Duration.ofHours(1))).getSeconds();
+                return new IssueResult.Cooldown(Math.max(1, wait));
+            }
+            String code = codeHasher.generateCode();
+            challengeRepository.invalidateActive(account.id(), EmailChallengePurpose.WEB_ADMIN_MFA);
+            challengeRepository.createForWebSession(
+                    account.id(),
+                    webSessionId,
+                    codeHasher.hash(code),
+                    now.plusSeconds(emailConfig.codeTtlSeconds()),
+                    emailConfig.maxVerifyAttempts());
+            int ttlMinutes = Math.max(1, (int) Math.ceil(emailConfig.codeTtlSeconds() / 60.0));
+            emailSender.send(EmailTemplates.verificationCode(
+                    account.email(), EmailChallengePurpose.WEB_ADMIN_MFA, code, ttlMinutes));
+            return new IssueResult.Sent(EmailTemplates.maskEmail(account.email()));
+        } catch (EmailSendException exception) {
+            logger.log(Level.WARNING, "Failed to send admin code for account " + account.id(), exception);
+            return new IssueResult.EmailUnavailable();
+        } catch (SQLException | RuntimeException exception) {
+            logger.log(Level.SEVERE, "Failed to issue admin code for account " + account.id(), exception);
+            return new IssueResult.InternalError();
+        }
+    }
+
+    public int codeTtlSeconds() {
+        return emailConfig.codeTtlSeconds();
+    }
+
+    /** Remaining attempts after a failed verify, for the web form. */
+    public sealed interface WebVerifyResult {
+        record Success() implements WebVerifyResult {
+        }
+
+        record InvalidCode(int attemptsRemaining) implements WebVerifyResult {
+        }
+
+        record Expired() implements WebVerifyResult {
+        }
+
+        record AttemptsExhausted() implements WebVerifyResult {
+        }
+
+        record NoChallenge() implements WebVerifyResult {
+        }
+
+        record InternalError() implements WebVerifyResult {
+        }
+    }
+
+    /** Verify an admin code; succeeds only for the same account and web session it was issued to. */
+    public WebVerifyResult verifyForWebSession(UUID accountId, UUID webSessionId, String rawCode) {
+        try {
+            Optional<EmailChallenge> challengeOpt =
+                    challengeRepository.findLatestActiveForWebSession(accountId, webSessionId);
+            if (challengeOpt.isEmpty()) {
+                return new WebVerifyResult.NoChallenge();
+            }
+            EmailChallenge challenge = challengeOpt.get();
+            if (challenge.isExpired(Instant.now())) {
+                challengeRepository.markConsumed(challenge.id());
+                return new WebVerifyResult.Expired();
+            }
+            if (challenge.attemptsExhausted()) {
+                return new WebVerifyResult.AttemptsExhausted();
+            }
+            String code = rawCode == null ? "" : rawCode.trim();
+            if (code.isEmpty() || !codeHasher.matches(code, challenge.codeHash())) {
+                challengeRepository.incrementAttempts(challenge.id());
+                int remaining = challenge.maxAttempts() - challenge.attemptCount() - 1;
+                if (remaining <= 0) {
+                    challengeRepository.markConsumed(challenge.id());
+                    return new WebVerifyResult.AttemptsExhausted();
+                }
+                return new WebVerifyResult.InvalidCode(remaining);
+            }
+            challengeRepository.markConsumed(challenge.id());
+            return new WebVerifyResult.Success();
+        } catch (SQLException | RuntimeException exception) {
+            logger.log(Level.SEVERE, "Failed to verify admin code for account " + accountId, exception);
+            return new WebVerifyResult.InternalError();
+        }
+    }
+
     public VerifyResult verify(UUID accountId, EmailChallengePurpose purpose, String rawCode) {
         if (rawCode == null || rawCode.isBlank()) {
             return new VerifyResult.InvalidCode();

@@ -52,6 +52,10 @@ VIEWS=(
   public_recent_activity
   public_finale_live
   public_competitors
+  public_live
+  public_schedule
+  public_wealth_history
+  public_results
 )
 
 run_sql() {

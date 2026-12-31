@@ -34,7 +34,7 @@ public final class JdbcTeamRepository {
     }
 
     public List<Team> listTeams() throws SQLException {
-        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams ORDER BY sort_order, display_name";
+        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams WHERE archived_at IS NULL ORDER BY sort_order, display_name";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
@@ -61,7 +61,7 @@ public final class JdbcTeamRepository {
     }
 
     public Optional<Team> findBySlug(String slug) throws SQLException {
-        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams WHERE slug = ?";
+        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams WHERE slug = ? AND archived_at IS NULL";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, slug);
@@ -75,7 +75,7 @@ public final class JdbcTeamRepository {
     }
 
     public Optional<Team> findByDisplayNameIgnoreCase(String displayName) throws SQLException {
-        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams WHERE LOWER(display_name) = LOWER(?)";
+        String sql = "SELECT " + TEAM_COLUMNS + " FROM teams WHERE LOWER(display_name) = LOWER(?) AND archived_at IS NULL";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, displayName);

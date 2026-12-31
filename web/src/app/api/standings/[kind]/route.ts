@@ -5,18 +5,20 @@ import { getKillStandings, getPlayerStandings, getTeamStandings } from "@/lib/qu
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ kind: string }> },
 ) {
   const { kind } = await params;
+  const raw = Number(new URL(request.url).searchParams.get("limit"));
+  const limit = Number.isInteger(raw) && raw > 0 && raw <= 100 ? raw : undefined;
   try {
     switch (kind) {
       case "teams":
-        return NextResponse.json({ rows: await getTeamStandings() });
+        return NextResponse.json({ rows: await getTeamStandings() }, { headers: { "Cache-Control": "no-store" } });
       case "players":
-        return NextResponse.json({ rows: await getPlayerStandings() });
+        return NextResponse.json({ rows: await getPlayerStandings(limit) });
       case "kills":
-        return NextResponse.json({ rows: await getKillStandings() });
+        return NextResponse.json({ rows: await getKillStandings(limit) });
       default:
         return NextResponse.json({ error: "unknown leaderboard" }, { status: 404 });
     }

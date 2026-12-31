@@ -17,13 +17,9 @@ export default async function FinalePage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/events">
-        ← Events
-      </Link>
-      <h1 className="page-title">Day 5 finale</h1>
-      <p className="page-sub">The live stage, capture objectives and the five-egg escape.</p>
+    <div className="container page">
+      <div className="page-head"><div><div className="crumbs"><Link href="/events">Events</Link></div><h1 className="page-title">Day 5 finale</h1><p className="page-sub">The live stage, capture objectives and the five-egg escape.</p></div></div>
       {failed ? <ErrorState title="Finale status unavailable" /> : <FinaleLive initial={initial} />}
-    </>
+    </div>
   );
 }

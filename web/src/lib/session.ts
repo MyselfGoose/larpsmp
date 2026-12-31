@@ -1,8 +1,9 @@
+import { describeBrowser } from "./ua";
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { authQuery } from "./db-auth";
-import { generateSessionToken, hashToken, computeCommandVerifier, hashIp } from "./auth";
+import { generateSessionToken, hashToken, computeCommandVerifier, computeSessionProof, hashIp } from "./auth";
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const COOKIE_NAME = IS_PRODUCTION ? "__Host-larp_session" : "larp_session";
@@ -173,6 +174,16 @@ async function checkIsOperator(accountId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * Proof that a command comes from the browser holding this session's cookie.
+ * Never stored: it is put on the command row and the plugin clears it when it claims the row.
+ */
+export async function getSessionProof(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+  return token ? computeSessionProof(token) : null;
+}
+
 /** Revoke the current session (logout). */
 export async function revokeCurrentSession(): Promise<void> {
   const cookieStore = await cookies();
@@ -239,7 +250,7 @@ export async function listAccountSessions(
     id: r.id,
     createdAt: new Date(r.created_at),
     lastSeenAt: new Date(r.last_seen_at),
-    uaSummary: r.ua_summary,
+    uaSummary: describeBrowser(r.ua_summary),
     isCurrent: r.token_hash === currentHash,
   }));
 }

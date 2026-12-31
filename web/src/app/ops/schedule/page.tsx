@@ -1,119 +1,68 @@
 import type { Metadata } from "next";
+import { CommandForm } from "@/components/CommandForm";
+import { OpsHead } from "@/components/ops/OpsHead";
 import { requireCapability } from "@/lib/dal";
-import { appQuery } from "@/lib/db-app";
-import Link from "next/link";
+import { formatWhen, zoneLabel } from "@/lib/format";
+import { getCompetitionState, listSchedule } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Schedule — Ops",
-};
+export const metadata: Metadata = { title: "Schedule — Ops" };
+export const dynamic = "force-dynamic";
+
+const KINDS = ["day", "capture", "auction", "acehunt", "gladiators", "finale", "cutoff", "other"].map((k) => ({ value: k, label: k === "acehunt" ? "Ace Hunt" : k[0]!.toUpperCase() + k.slice(1) }));
 
 export default async function ScheduleOpsPage() {
-  await requireCapability("admin");
-
-  const schedule = await appQuery<{
-    id: string;
-    kind: string;
-    label: string;
-    starts_at: string | null;
-    ends_at: string | null;
-    notes: string | null;
-  }>(
-    `SELECT id, kind, label, starts_at, ends_at, notes
-     FROM competition_schedule
-     ORDER BY starts_at NULLS LAST, label`,
-  );
-
-  const state = await appQuery<{
-    timezone: string | null;
-    final_cutoff_at: string | null;
-    frozen_at: string | null;
-    results_published_at: string | null;
-  }>(
-    `SELECT timezone, final_cutoff_at, frozen_at, results_published_at
-     FROM competition_state
-     LIMIT 1`,
-  );
-
-  const comp = state[0];
-
+  const session = await requireCapability("admin_elevated");
+  const [rows, comp] = await Promise.all([listSchedule(), getCompetitionState()]);
+  const tz = comp.timezone;
+  const rv = "/ops/schedule";
   return (
-    <div className="ops-page">
-      <h1>Competition Schedule</h1>
-      <p className="me-subtitle">
-        <Link href="/ops">&larr; Ops</Link>
-      </p>
+    <>
+      <OpsHead title="Schedule & cutoff">The schedule is informational and shows on the public Events page. The final cutoff closes the bank: money freezes and the result is computed.</OpsHead>
+      <div className="grid grid--2">
+        <section className="panel">
+          <div className="panel__title">Competition state</div>
+          <dl className="kv">
+            <div><dt>Time zone</dt><dd>{tz}</dd></div>
+            <div><dt>Final cutoff</dt><dd>{comp.finalCutoffAt ? `${formatWhen(comp.finalCutoffAt, tz)} ${zoneLabel(comp.finalCutoffAt, tz)}` : <span className="muted">Not set</span>}</dd></div>
+            <div><dt>Bank closed</dt><dd>{comp.frozenAt ? formatWhen(comp.frozenAt, tz) : <span className="muted">Open</span>}</dd></div>
+            <div><dt>Results</dt><dd>{comp.resultsPublishedAt ? `Published ${formatWhen(comp.resultsPublishedAt, tz)}` : <span className="muted">Not published</span>}</dd></div>
+          </dl>
+        </section>
+        <CommandForm type="competition.timezone" title="Time zone" description="IANA name, e.g. Europe/London. Used for all public times." submitLabel="Set time zone" revalidate={rv} fields={{ timezone: { placeholder: tz } }} />
+      </div>
 
-      <section className="ops-section">
-        <h2>Competition State</h2>
-        <div className="me-profile-card">
-          <div className="me-profile-row">
-            <span className="me-label">Timezone</span>
-            <span>{comp?.timezone ?? "Not set"}</span>
-          </div>
-          <div className="me-profile-row">
-            <span className="me-label">Final cutoff</span>
-            <span>
-              {comp?.final_cutoff_at
-                ? new Date(comp.final_cutoff_at).toLocaleString()
-                : "Not set"}
-            </span>
-          </div>
-          <div className="me-profile-row">
-            <span className="me-label">Frozen</span>
-            <span>
-              {comp?.frozen_at
-                ? `Yes — ${new Date(comp.frozen_at).toLocaleString()}`
-                : "No"}
-            </span>
-          </div>
-          <div className="me-profile-row">
-            <span className="me-label">Results published</span>
-            <span>
-              {comp?.results_published_at
-                ? new Date(comp.results_published_at).toLocaleString()
-                : "Not yet"}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="ops-section">
-        <h2>Schedule ({schedule.length} entries)</h2>
-        {schedule.length === 0 ? (
-          <p className="me-empty">No schedule entries. Add them via the plugin or schedule editor.</p>
-        ) : (
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Kind</th>
-                <th>Label</th>
-                <th>Starts</th>
-                <th>Ends</th>
-                <th>Notes</th>
+      <h2 className="section__title" style={{ margin: "32px 0 12px" }}>Schedule</h2>
+      <div className="table-wrap" tabIndex={0} style={{ marginBottom: 16 }}>
+        <table className="data-table">
+          <thead><tr><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Kind</th><th scope="col">Label</th><th scope="col">Notes</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            {rows.length === 0 ? <tr><td className="empty" colSpan={6}>Nothing scheduled yet.</td></tr> : rows.map((r) => (
+              <tr key={r.id}>
+                <td className="num" style={{ textAlign: "left" }}>{r.startsAt ? formatWhen(r.startsAt, tz) : "—"}</td>
+                <td className="num" style={{ textAlign: "left" }}>{r.endsAt ? formatWhen(r.endsAt, tz) : "—"}</td>
+                <td>{r.kind}</td>
+                <td>{r.label}</td>
+                <td>{r.notes || <span className="muted">—</span>}</td>
+                <td><CommandForm type="competition.schedule_delete" submitLabel="Delete" revalidate={rv} fields={{ id: { value: r.id } }} bare danger confirm={`Delete “${r.label}”?`} /></td>
               </tr>
-            </thead>
-            <tbody>
-              {schedule.map((entry) => (
-                <tr key={entry.id}>
-                  <td>{entry.kind}</td>
-                  <td>{entry.label}</td>
-                  <td>
-                    {entry.starts_at
-                      ? new Date(entry.starts_at).toLocaleString()
-                      : "TBA"}
-                  </td>
-                  <td>
-                    {entry.ends_at
-                      ? new Date(entry.ends_at).toLocaleString()
-                      : "—"}
-                  </td>
-                  <td>{entry.notes ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <CommandForm type="competition.schedule_upsert" title="Add to schedule" description="Times are entered in your browser’s time zone and stored as exact instants." submitLabel="Add" revalidate={rv}
+        fields={{ id: { value: "" }, kind: { options: KINDS }, label: { label: "Label" }, startsAt: { label: "Starts" }, endsAt: { label: "Ends" }, notes: { label: "Notes" } }} />
+
+      {session.isOperator ? (
+        <>
+          <h2 className="section__title" style={{ margin: "32px 0 12px" }}>Final cutoff (operators only)</h2>
+          <div className="grid grid--3">
+            <CommandForm type="competition.cutoff_set" title="Schedule the cutoff" description="Leave empty to clear a scheduled cutoff." submitLabel="Save cutoff" revalidate={rv} fields={{ at: { label: "Cutoff at" } }} />
+            <CommandForm type="competition.cutoff_now" title="Close the bank now" description="Freezes all money immediately and records the result." submitLabel="Close the bank" revalidate={rv} danger confirm="Money freezes for everyone right now. This ends the competition." />
+            <CommandForm type="competition.results_publish" title="Publish results" description="Shows the final result on the public site." submitLabel="Publish" revalidate={rv}
+              fields={{ revealHidden: { label: "Reveal hidden balances", options: [{ value: "no", label: "No, keep them hidden" }, { value: "yes", label: "Yes, reveal everything" }] } }} danger confirm="The result goes public." />
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }

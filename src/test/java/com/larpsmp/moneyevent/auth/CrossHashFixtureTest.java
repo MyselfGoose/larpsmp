@@ -25,6 +25,10 @@ final class CrossHashFixtureTest {
     @Test
     void generateJavaHashFixture() throws IOException {
         PasswordHasher hasher = new PasswordHasher();
+        // The fixture is committed: keep a valid one instead of rewriting a tracked file every run.
+        if (Files.exists(JAVA_HASH_FILE) && hasher.verify(FIXTURE_PASSWORD, Files.readString(JAVA_HASH_FILE).trim())) {
+            return;
+        }
         String hash = hasher.hash(FIXTURE_PASSWORD);
 
         Files.createDirectories(FIXTURE_DIR);

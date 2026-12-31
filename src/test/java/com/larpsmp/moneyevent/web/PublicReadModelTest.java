@@ -279,6 +279,37 @@ final class PublicReadModelTest {
     }
 
     @Test
+    void hiddenTeamTotalsMaskWealthAndHistoryOnTheWebLikeInGame() throws Exception {
+        boolean previous = queryBoolean(
+                "SELECT team_totals_visible FROM economy_settings WHERE id = ?", (short) 1);
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "INSERT INTO standings_snapshots (team_id, wealth) VALUES (?, 800)", teamId);
+            exec(c, "UPDATE economy_settings SET team_totals_visible = FALSE WHERE id = 1");
+        }
+        try {
+            assertTrue(exists("SELECT 1 FROM public_team_standings WHERE team_id = ?", teamId),
+                    "the team itself stays listed");
+            assertNull(queryObject("SELECT wealth FROM public_team_standings WHERE team_id = ?", teamId));
+            assertNull(queryObject("SELECT rank FROM public_team_standings WHERE team_id = ?", teamId));
+            assertNull(queryObject("SELECT gap_to_leader FROM public_team_standings WHERE team_id = ?", teamId));
+            assertFalse(exists("SELECT 1 FROM public_wealth_history WHERE team_id = ?", teamId));
+        } finally {
+            try (Connection c = dataSource.getConnection()) {
+                exec(c, "UPDATE economy_settings SET team_totals_visible = ? WHERE id = 1", previous);
+                exec(c, "DELETE FROM standings_snapshots WHERE team_id = ?", teamId);
+            }
+        }
+        assertEquals(800L, queryLong("SELECT wealth FROM public_team_standings WHERE team_id = ?", teamId));
+    }
+
+    @Test
+    void liveViewNeverExposesOperatorIntel() throws Exception {
+        String def = queryString("SELECT pg_get_viewdef(?::regclass)", "public.public_live");
+        assertFalse(def.contains("intel"), "public_live must only read runtime->'public'");
+        assertFalse(def.contains("supported_commands") || def.contains("warnings") || def.contains("instance_id"));
+    }
+
+    @Test
     void globalVisibilityOffHidesEveryIndividualBalance() throws Exception {
         boolean previous = queryBoolean(
                 "SELECT player_balances_visible FROM economy_settings WHERE id = ?", (short) 1);

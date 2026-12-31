@@ -72,3 +72,37 @@ export function clampOffset(requested: number | undefined): number {
   if (requested == null || Number.isNaN(requested) || requested < 0) return 0;
   return Math.trunc(requested);
 }
+
+/** A ledger sentence: plain text and player references (rendered as links). */
+export type Segment = string | { player: string };
+
+/**
+ * Plain-English ledger line. Note the ledger's shape: admin ADD/REMOVE/SET and starting
+ * balances record the affected wallet as the *source*; kills credit the killer (destination).
+ */
+export function activitySentence(a: PublicActivityItem): Segment[] {
+  const p = (n: string | null): Segment => (n ? { player: n } : "someone");
+  const subject = a.destination ?? a.source;
+  switch (a.type) {
+    case "DEATH_PAYMENT": return [p(a.destination), " killed ", p(a.victim ?? a.source)];
+    case "RESCUE_PAYMENT": return [p(a.destination), " was paid for a rescue"];
+    case "TRANSFER": return [p(a.source), " paid ", p(a.destination)];
+    case "CAPTURE_REWARD": return [p(subject), " was paid for a capture"];
+    case "EVENT_REWARD": return [p(subject), " won an event reward"];
+    case "AUCTION_PAYMENT": return [p(a.source), " paid for an auction lot"];
+    case "STARTING_BALANCE": return [p(subject), " opened an account"];
+    case "ADD": return ["The bank credited ", p(subject)];
+    case "REMOVE": return ["The bank debited ", p(subject)];
+    case "SET": return ["The bank set ", p(subject), "’s balance"];
+    case "FINALE_KIT": return [p(a.source ?? a.destination), " bought a finale kit"];
+    case "FINALE_EGG": return [p(subject), " delivered an egg"];
+    default: return [a.type.toLowerCase().replace(/_/g, " "), ...(subject ? [" · ", p(subject)] : [])];
+  }
+}
+
+/** Whether the line moves money into (+) or out of (−) the subject, for signed display. */
+export function activitySign(type: string): 1 | -1 | 0 {
+  if (type === "REMOVE" || type === "AUCTION_PAYMENT" || type === "FINALE_KIT") return -1;
+  if (type === "SET" || type === "TRANSFER") return 0;
+  return 1;
+}

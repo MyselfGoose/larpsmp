@@ -17,25 +17,21 @@ export default async function AuctionsPage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/events">
-        ← Events
-      </Link>
-      <h1 className="page-title">Auctions</h1>
-      <p className="page-sub">Lot outcomes — winner and amount. Item contents stay a mystery.</p>
+    <div className="container page">
+      <div className="page-head"><div><div className="crumbs"><Link href="/events">Events</Link></div><h1 className="page-title">Auctions</h1><p className="page-sub">Lot outcomes — winner and amount. Item contents stay a mystery.</p></div></div>
       {failed ? (
         <ErrorState title="Auction history unavailable" />
       ) : rows && rows.length > 0 ? (
-        <div className="board">
-          <table className="standings">
+        <div className="table-wrap" tabIndex={0}>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Lot</th>
                 <th scope="col">Winner</th>
-                <th scope="col" className="right">
+                <th scope="col" className="num">
                   Amount
                 </th>
-                <th scope="col" className="right">
+                <th scope="col" className="num">
                   Status
                 </th>
               </tr>
@@ -48,7 +44,7 @@ export default async function AuctionsPage() {
                   <tr key={l.lot_id}>
                     <td data-area="name">
                       <span className="name">Lot #{l.lot_number}</span>
-                      {l.theme ? <div className="sub">{l.theme}</div> : null}
+                      {l.theme ? <div className="muted">{l.theme}</div> : null}
                     </td>
                     <td data-area="meta">
                       {l.winner_username ? (
@@ -56,7 +52,7 @@ export default async function AuctionsPage() {
                           <Link href={playerHref(l.winner_username)} className="name">
                             {l.winner_username}
                           </Link>
-                          <div className="sub">
+                          <div className="muted">
                             <TeamChip
                               name={l.winner_team_name}
                               color={l.winner_team_color}
@@ -66,15 +62,15 @@ export default async function AuctionsPage() {
                           </div>
                         </>
                       ) : (
-                        <span className="sub">No winner</span>
+                        <span className="muted">No winner</span>
                       )}
                     </td>
-                    <td data-area="value" className="right money">
+                    <td data-area="value" className="num money">
                       {amount == null ? "—" : formatMoney(amount)}
                     </td>
                     <td
                       data-area="value"
-                      className="right"
+                      className="num"
                       title={when ? formatDateTime(when) : undefined}
                     >
                       <span className="badge">{humanizeToken(l.status)}</span>
@@ -90,6 +86,6 @@ export default async function AuctionsPage() {
           Auction lots appear here once an auction runs.
         </EmptyState>
       )}
-    </>
+    </div>
   );
 }

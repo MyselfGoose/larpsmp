@@ -8,6 +8,14 @@ import {
   competitorProfileSchema,
   type CompetitorProfile,
   finaleLiveSchema,
+  liveSchema,
+  resultSchema,
+  scheduleSchema,
+  wealthPointSchema,
+  type FinalResult,
+  type Live,
+  type ScheduleItem,
+  type WealthPoint,
   type FinaleLive,
   gladiatorResultSchema,
   killStandingSchema,
@@ -36,7 +44,7 @@ export async function getTeamStandings(): Promise<TeamStanding[]> {
   const rows = await query(
     `SELECT team_id, team_slug, team_name, team_color, wealth, rank, gap_to_leader
        FROM public_team_standings
-      ORDER BY rank, team_name`,
+      ORDER BY rank NULLS LAST, team_name`,
   );
   return parseRows(teamStandingSchema, rows);
 }
@@ -265,4 +273,45 @@ export async function getActivityFeed(offset = 0, limit = 50): Promise<ActivityP
   const hasMore = raw.length > limit;
   const page = hasMore ? raw.slice(0, limit) : raw;
   return { rows: parseRows(recentActivitySchema, page), offset, limit, hasMore };
+}
+
+/** Live strip + competition state; null when the competition row is missing. */
+export async function getLive(): Promise<Live | null> {
+  const rows = await query(
+    `SELECT beat_at, processor_state, runtime, timezone, final_cutoff_at, frozen_at, results_published_at
+       FROM public_live`,
+  );
+  return parseRows(liveSchema, rows)[0] ?? null;
+}
+
+export async function getSchedule(): Promise<ScheduleItem[]> {
+  const rows = await query(
+    `SELECT id, kind, label, starts_at, ends_at, notes FROM public_schedule ORDER BY starts_at NULLS LAST, label`,
+  );
+  return parseRows(scheduleSchema, rows);
+}
+
+/** Team wealth history (empty while team totals are hidden). Thinned to at most ~400 points per team. */
+export async function getWealthHistory(): Promise<WealthPoint[]> {
+  const rows = await query(
+    `WITH numbered AS (
+        SELECT taken_at, team_id, team_slug, team_name, team_color, wealth,
+               row_number() OVER (PARTITION BY team_id ORDER BY taken_at) AS n,
+               count(*) OVER (PARTITION BY team_id) AS total
+          FROM public_wealth_history)
+     SELECT taken_at, team_id, team_slug, team_name, team_color, wealth
+       FROM numbered
+      WHERE total <= 400 OR n % CEIL(total / 400.0)::int = 0 OR n = total
+      ORDER BY taken_at`,
+  );
+  return parseRows(wealthPointSchema, rows);
+}
+
+export async function getResults(): Promise<FinalResult[]> {
+  const rows = await query(
+    `SELECT version, team_id, team_slug, team_name, team_color, rank, wealth, tied, tiebreak_note,
+            results_published_at
+       FROM public_results ORDER BY rank, team_name`,
+  );
+  return parseRows(resultSchema, rows);
 }

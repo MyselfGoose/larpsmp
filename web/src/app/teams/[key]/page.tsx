@@ -1,129 +1,63 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ErrorState } from "@/components/ui";
+import { SeriesMark } from "@/components/SeriesMark";
+import { ErrorState, Money, PageHead, Section } from "@/components/ui";
 import { getTeamDetail } from "@/lib/queries";
-import { formatMoney, formatRank, formatTier, playerHref, teamColor } from "@/lib/format";
+import { formatMoney, formatTier, ordinal, playerHref, teamInk } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
-  const { key } = await params;
   try {
-    const detail = await getTeamDetail(decodeURIComponent(key));
+    const detail = await getTeamDetail(decodeURIComponent((await params).key));
     if (detail) return { title: detail.team.team_name };
-  } catch {
-    // fall through to default title
-  }
+  } catch { /* default title */ }
   return { title: "Team" };
 }
 
 export default async function TeamDetailPage({ params }: { params: Promise<{ key: string }> }) {
-  const { key } = await params;
   let detail;
   try {
-    detail = await getTeamDetail(decodeURIComponent(key));
+    detail = await getTeamDetail(decodeURIComponent((await params).key));
   } catch (error) {
     console.error("team detail failed:", error);
-    return (
-      <>
-        <Link className="back" href="/teams">
-          ← Teams
-        </Link>
-        <ErrorState title="Team unavailable" />
-      </>
-    );
+    return <div className="container page"><ErrorState title="Team unavailable" /></div>;
   }
-
   if (!detail) notFound();
   const { team, roster } = detail;
   const competitors = roster.filter((r) => r.competitor);
-  const spectators = roster.filter((r) => r.spectator);
-
+  const spectators = roster.filter((r) => r.spectator && !r.competitor);
+  const ink = teamInk(team.team_color);
   return (
-    <>
-      <Link className="back" href="/teams">
-        ← Teams
-      </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 0 6px" }}>
-        <span
-          className="team-dot"
-          style={{ background: teamColor(team.team_color), width: 20, height: 20 }}
-          aria-hidden="true"
-        />
-        <h1 className="page-title" style={{ margin: 0 }}>
-          {team.team_name}
-        </h1>
+    <div className="container page">
+      <PageHead title={team.team_name} crumbs={<Link href="/teams">Teams</Link>} sub={team.rank ? `${ordinal(team.rank)} place${team.rank > 1 && team.gap_to_leader != null ? ` · ${formatMoney(team.gap_to_leader)} behind the leader` : ""}` : "Team totals are hidden right now"}>
+        <SeriesMark seed={team.team_slug} color={ink} size={96} />
+      </PageHead>
+      <div className="cols">
+        <Section title="Roster">
+          {roster.length === 0 ? (
+            <div className="notice"><h3>No members yet</h3><p>Admins assign players to teams from the operations centre.</p></div>
+          ) : (
+            <ul className="rows">
+              {[...competitors, ...spectators].map((m) => (
+                <li key={m.username}>
+                  <Link className="row row--link" href={playerHref(m.username)} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+                    <span className="row__who"><span>{m.username}<span className="row__sub">{m.competitor ? formatTier(m.tier) : "Spectator · doesn’t count toward wealth"}</span></span></span>
+                    <span className="row__value">{m.captain ? <span className="chip chip--neutral">Captain</span> : null}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+        <Section title="Team wealth">
+          <p className="figure"><Money value={team.wealth} /></p>
+          <dl className="kv" style={{ marginTop: 16 }}>
+            <div><dt>Competitors</dt><dd className="num">{competitors.length}</dd></div>
+            <div><dt>Captain</dt><dd>{roster.find((r) => r.captain)?.username ?? <span className="muted">Not chosen</span>}</dd></div>
+          </dl>
+        </Section>
       </div>
-
-      <div className="stat-row" style={{ marginTop: 14 }}>
-        <div className="stat">
-          <div className="label">Wealth rank</div>
-          <div className="value">{formatRank(team.rank)}</div>
-        </div>
-        <div className="stat">
-          <div className="label">Team wealth</div>
-          <div className="value money">{formatMoney(team.wealth)}</div>
-        </div>
-        <div className="stat">
-          <div className="label">Competitors</div>
-          <div className="value num">{competitors.length}</div>
-        </div>
-      </div>
-
-      <section className="section" aria-labelledby="roster">
-        <div className="section-head">
-          <h2 id="roster">Roster</h2>
-        </div>
-        {roster.length === 0 ? (
-          <div className="notice">
-            <h3>No members yet</h3>
-          </div>
-        ) : (
-          <div className="board">
-            <table className="standings">
-              <thead>
-                <tr>
-                  <th scope="col">Player</th>
-                  <th scope="col">Tier</th>
-                  <th scope="col">Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {roster.map((m) => (
-                  <tr key={m.username}>
-                    <td data-area="name">
-                      <Link href={playerHref(m.username)} className="name">
-                        {m.username}
-                      </Link>
-                      {m.captain ? (
-                        <span className="badge captain" style={{ marginLeft: 8 }}>
-                          Captain
-                        </span>
-                      ) : null}
-                    </td>
-                    <td data-area="meta">{formatTier(m.tier)}</td>
-                    <td data-area="value">
-                      {m.competitor ? (
-                        <span className="badge">Competitor</span>
-                      ) : m.spectator ? (
-                        <span className="badge spectator">Spectator</span>
-                      ) : (
-                        <span className="sub">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {spectators.length > 0 ? (
-          <p className="sub" style={{ marginTop: 10 }}>
-            {spectators.length} spectator{spectators.length === 1 ? "" : "s"} do not count toward team
-            wealth.
-          </p>
-        ) : null}
-      </section>
-    </>
+    </div>
   );
 }

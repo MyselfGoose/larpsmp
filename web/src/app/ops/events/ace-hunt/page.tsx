@@ -1,105 +1,56 @@
 import type { Metadata } from "next";
+import { CommandForm } from "@/components/CommandForm";
+import { CommandLog } from "@/components/ops/CommandLog";
+import { OpsHead } from "@/components/ops/OpsHead";
+import { RuntimePanel, ids, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
-import { getEventHeartbeat } from "../runtime";
 import { appQuery } from "@/lib/db-app";
-import Link from "next/link";
-import { EventCommandForm } from "../EventCommandForm";
+import { getOpsStatus, listAccounts, listTeams, recentCommands } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Ace Hunt — Ops",
-};
+export const metadata: Metadata = { title: "Ace Hunt — Ops" };
+export const dynamic = "force-dynamic";
 
 export default async function AceHuntOpsPage() {
-  await requireCapability("admin");
-  const hb = await getEventHeartbeat();
-  const aceHunt = hb.runtime.aceHunt as Record<string, unknown> | undefined;
-
-  const results = await appQuery<{
-    id: string;
-    session_id: string;
-    ace_username: string | null;
-    ace_team_name: string | null;
-    killer_username: string | null;
-    killer_team_name: string | null;
-    survived: boolean;
-    created_at: string;
-  }>(
-    `SELECT id, session_id, ace_username, ace_team_name,
-            killer_username, killer_team_name, survived, created_at
-     FROM public_ace_hunt_results
-     ORDER BY created_at DESC
-     LIMIT 50`,
-  );
-
+  await requireCapability("admin_elevated");
+  const [status, teams, accounts, log, deaths] = await Promise.all([
+    getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "acehunt.", limit: 10 }),
+    appQuery<{ session_id: string; ace_username: string | null; ace_team_name: string | null; killer_username: string | null; hunt_scored: boolean; death_order: number | null; died_at: Date }>(
+      `SELECT session_id, ace_username, ace_team_name, killer_username, hunt_scored, death_order, died_at FROM public_ace_hunt_results ORDER BY died_at DESC LIMIT 20`),
+  ]);
+  const h = status.pub.acehunt ?? {};
+  const name = (id: string) => teams.find((t) => t.id === id)?.name ?? "Unknown";
+  const teamOpts = teams.map((t) => ({ value: t.slug, label: t.name }));
+  const competitors = accounts.filter((a) => a.participation === "COMPETITOR").map((a) => ({ value: a.username, label: `${a.username}${a.teamName ? ` (${a.teamName})` : ""}` }));
+  const rv = "/ops/events/ace-hunt";
   return (
-    <div className="ops-page">
-      <h1>Ace Hunt Operations</h1>
-      <p className="me-subtitle">
-        <Link href="/ops/events">&larr; Events</Link>
-        {hb.stale && " — Server offline or stale"}
-      </p>
-
-      <section className="ops-section">
-        <h2>Live State</h2>
-        {!aceHunt ? (
-          <p className="me-empty">No Ace Hunt runtime data available.</p>
-        ) : (
-          <div className="me-profile-card">
-            <div className="me-profile-row">
-              <span className="me-label">Phase</span>
-              <span>{(aceHunt.phase as string) ?? "Idle"}</span>
-            </div>
-            {aceHunt.acesAlive != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Aces alive</span>
-                <span>{String(aceHunt.acesAlive)} / 3</span>
-              </div>
-            )}
+    <>
+      <OpsHead title="Ace Hunt">Each team protects its ace and hunts another team’s. Set aces and pairings, then prep, begin and stop.</OpsHead>
+      <div className="grid grid--2">
+        <RuntimePanel title="Live state" online={status.online} active={h.active === true} idle="No Ace Hunt session."
+          rows={[["Phase", str(h.phase)], ["Aces alive", ids(h.livingAceTeams).map(name).join(", ") || "None"], ["Fell in order", ids(h.deathOrderTeams).map(name).join(" → ") || "None yet"]]} />
+        <section className="panel">
+          <div className="panel__title">Run the hunt</div>
+          <div className="controls">
+            <CommandForm type="acehunt.prep" submitLabel="Prep" bare revalidate={rv} />
+            <CommandForm type="acehunt.begin" submitLabel="Begin" bare revalidate={rv} confirm="The hunt starts for every team." />
+            <CommandForm type="acehunt.stop" submitLabel="Stop" bare danger confirm="Ends the hunt now." revalidate={rv} />
+            <CommandForm type="acehunt.cycle" submitLabel="Cycle pairings" bare revalidate={rv} />
+            <CommandForm type="acehunt.reload" submitLabel="Reload config" bare revalidate={rv} />
           </div>
-        )}
-      </section>
-
-      <section className="ops-section">
-        <h2>Controls</h2>
-        <EventCommandForm
-          actions={[
-            { type: "acehunt.prep", label: "Prep (assign aces)" },
-            { type: "acehunt.begin", label: "Begin hunt" },
-            { type: "acehunt.stop", label: "Stop hunt" },
-            { type: "acehunt.cycle", label: "Cycle (new round)" },
-          ]}
-        />
-      </section>
-
-      <section className="ops-section">
-        <h2>Results ({results.length})</h2>
-        {results.length === 0 ? (
-          <p className="me-empty">No Ace Hunt results yet.</p>
-        ) : (
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Ace</th>
-                <th>Team</th>
-                <th>Outcome</th>
-                <th>Killer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {results.map((r) => (
-                <tr key={r.id}>
-                  <td>{new Date(r.created_at).toLocaleString()}</td>
-                  <td>{r.ace_username ?? "—"}</td>
-                  <td>{r.ace_team_name ?? "—"}</td>
-                  <td>{r.survived ? "Survived" : "Eliminated"}</td>
-                  <td>{r.killer_username ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+        </section>
+      </div>
+      <div className="grid grid--3" style={{ marginTop: 16 }}>
+        <CommandForm type="acehunt.ace" title="Set a team’s ace" submitLabel="Set ace" revalidate={rv} fields={{ team: { options: teamOpts }, player: { options: competitors } }} />
+        <CommandForm type="acehunt.ace_clear" title="Clear a team’s ace" submitLabel="Clear" revalidate={rv} fields={{ team: { options: teamOpts } }} />
+        <CommandForm type="acehunt.hunt" title="Set a pairing" submitLabel="Set pairing" revalidate={rv} fields={{ hunterTeam: { label: "Hunter team", options: teamOpts }, targetTeam: { label: "Target team", options: teamOpts } }} />
+      </div>
+      <div className="grid grid--2" style={{ marginTop: 16 }}>
+        <section className="panel">
+          <div className="panel__title">Ace deaths</div>
+          {deaths.length === 0 ? <p className="muted">None yet.</p> : <ul className="ledger">{deaths.map((d) => <li key={`${d.session_id}-${d.died_at}`}><span className="num">{d.death_order ?? "–"}</span><span>{d.ace_username ?? "Ace"} ({d.ace_team_name ?? "?"}){d.killer_username ? ` killed by ${d.killer_username}` : ""}</span><span>{d.hunt_scored ? <span className="chip chip--ok">Scored</span> : null}</span></li>)}</ul>}
+        </section>
+        <section className="panel"><div className="panel__title">Recent Ace Hunt commands</div><CommandLog rows={log} empty="No Ace Hunt commands yet." /></section>
+      </div>
+    </>
   );
 }

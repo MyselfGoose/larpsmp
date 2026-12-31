@@ -1,16 +1,43 @@
 package com.larpsmp.moneyevent.admin;
 
-import com.larpsmp.moneyevent.auth.AccountRepository;
 import com.larpsmp.moneyevent.auth.AccountIdentity;
+import com.larpsmp.moneyevent.auth.AccountRepository;
 import com.larpsmp.moneyevent.wallet.MoneyAuditContext;
 import com.larpsmp.moneyevent.wallet.MoneyService;
 import com.larpsmp.moneyevent.wallet.TransactionResult;
+import com.larpsmp.moneyevent.wallet.TransactionStatus;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.jetbrains.annotations.Nullable;
 
+/**
+ * Settlement-keyed admin money changes for web commands.
+ *
+ * <p>Uses the same {@link MoneyService} funnel as {@code /larp money}; the only difference is the
+ * {@code ADMIN_CMD} settlement key (the web command id), which makes a re-run after a crash return
+ * the original transaction instead of paying twice. Must be called on the main thread, like the
+ * in-game command.
+ */
 public final class AdminOperations {
+
+    public enum MoneyAction { GIVE, TAKE, SET }
+
+    public record MoneyResult(
+            boolean success,
+            String code,
+            String message,
+            @Nullable Long balanceBefore,
+            @Nullable Long balanceAfter,
+            @Nullable UUID transactionId,
+            boolean replayed) {
+
+        static MoneyResult rejected(String code, String message) {
+            return new MoneyResult(false, code, message, null, null, null, false);
+        }
+    }
 
     private final MoneyService money;
     private final AccountRepository accounts;
@@ -22,78 +49,47 @@ public final class AdminOperations {
         this.logger = logger;
     }
 
-    public record MoneyResult(
-            boolean success,
-            String code,
-            String message,
-            Long balanceBefore,
-            Long balanceAfter,
-            UUID transactionId) {
-
-        public static MoneyResult ok(TransactionResult tx) {
-            return new MoneyResult(true, "applied", "OK",
-                    tx.sourceBalanceBefore(), tx.sourceBalanceAfter(), tx.transactionId());
-        }
-
-        public static MoneyResult rejected(String code, String message) {
-            return new MoneyResult(false, code, message, null, null, null);
-        }
-    }
-
-    public MoneyResult give(UUID targetAccountId, long amount, String reason,
-                            UUID actorAccountId, String actorUsername, String settlementKey) {
-        return moneyChange("give", targetAccountId, amount, reason, actorAccountId, actorUsername, settlementKey);
-    }
-
-    public MoneyResult take(UUID targetAccountId, long amount, String reason,
-                            UUID actorAccountId, String actorUsername, String settlementKey) {
-        return moneyChange("take", targetAccountId, amount, reason, actorAccountId, actorUsername, settlementKey);
-    }
-
-    public MoneyResult set(UUID targetAccountId, long amount, String reason,
-                           UUID actorAccountId, String actorUsername, String settlementKey) {
-        return moneyChange("set", targetAccountId, amount, reason, actorAccountId, actorUsername, settlementKey);
-    }
-
-    private MoneyResult moneyChange(String action, UUID targetAccountId, long amount,
-                                    String reason, UUID actorAccountId, String actorUsername,
-                                    String settlementKey) {
+    /** Resolve the Minecraft identity that keys a wallet (off main is fine: plain JDBC). */
+    public Optional<UUID> minecraftUuidOf(UUID accountId) {
         try {
-            Optional<AccountIdentity> targetIdentity = accounts.findIdentityByAccountId(targetAccountId);
-            if (targetIdentity.isEmpty()) {
-                return MoneyResult.rejected("target_not_found",
-                        "Account " + targetAccountId + " has no linked Minecraft identity");
-            }
-            UUID targetMinecraftUuid = targetIdentity.get().minecraftUuid();
-
-            Optional<AccountIdentity> actorIdentity = accounts.findIdentityByAccountId(actorAccountId);
-            UUID actorMinecraftUuid = actorIdentity.map(AccountIdentity::minecraftUuid).orElse(null);
-
-            MoneyAuditContext context = new MoneyAuditContext(
-                    "MONEY_" + action.toUpperCase(),
-                    "web:money." + action,
-                    actorUsername + " (web)",
-                    "WEB");
-
-            TransactionResult result = switch (action) {
-                case "give" -> money.adminAdd(targetMinecraftUuid, amount, reason,
-                        actorMinecraftUuid, context, settlementKey);
-                case "take" -> money.adminRemove(targetMinecraftUuid, amount, reason,
-                        actorMinecraftUuid, context, settlementKey);
-                case "set" -> money.adminSet(targetMinecraftUuid, amount, reason,
-                        actorMinecraftUuid, context, settlementKey);
-                default -> throw new IllegalArgumentException("Unknown action: " + action);
-            };
-
-            if (!result.successful()) {
-                return MoneyResult.rejected("transaction_failed",
-                        result.failureReason() != null ? result.failureReason() : "Transaction failed");
-            }
-
-            return MoneyResult.ok(result);
-        } catch (SQLException e) {
-            logger.severe("AdminOperations.moneyChange failed: " + e.getMessage());
-            return MoneyResult.rejected("internal_error", "Database error during money operation");
+            return accounts.findIdentityByAccountId(accountId).map(AccountIdentity::minecraftUuid);
+        } catch (SQLException exception) {
+            logger.log(Level.WARNING, "Identity lookup failed for " + accountId, exception);
+            return Optional.empty();
         }
+    }
+
+    public MoneyResult change(MoneyAction action, UUID targetMinecraftUuid, long amount, String reason,
+                              @Nullable UUID actorMinecraftUuid, String actorUsername, String settlementKey) {
+        String verb = action.name().toLowerCase(java.util.Locale.ROOT);
+        MoneyAuditContext context = new MoneyAuditContext(
+                "MONEY_" + action.name(), "web:money." + verb, actorUsername + " (web)", "WEB");
+        TransactionResult result;
+        try {
+            result = switch (action) {
+                case GIVE -> money.adminAdd(targetMinecraftUuid, amount, reason, actorMinecraftUuid, context, settlementKey);
+                case TAKE -> money.adminRemove(targetMinecraftUuid, amount, reason, actorMinecraftUuid, context, settlementKey);
+                case SET -> money.adminSet(targetMinecraftUuid, amount, reason, actorMinecraftUuid, context, settlementKey);
+            };
+        } catch (RuntimeException exception) {
+            logger.log(Level.SEVERE, "Admin money change failed", exception);
+            return MoneyResult.rejected("storage_failure", "Database error; no money was moved.");
+        }
+        if (result.status() == TransactionStatus.SUCCESS) {
+            boolean replayed = result.sourceBalanceAfter() == null;
+            return new MoneyResult(true, "applied", replayed ? "Already applied earlier (no second payment)." : "Applied.",
+                    result.sourceBalanceBefore(), result.sourceBalanceAfter(), result.transactionId(), replayed);
+        }
+        String message = result.failureReason() == null || result.failureReason().isBlank()
+                ? result.status().name() : result.failureReason();
+        return MoneyResult.rejected(switch (result.status()) {
+            case FROZEN -> "competition_frozen";
+            case INSUFFICIENT_FUNDS -> "insufficient_funds";
+            case WALLET_NOT_FOUND -> "wallet_not_found";
+            case INVALID_AMOUNT -> "invalid_amount";
+            case INVALID_REASON -> "invalid_reason";
+            case STORAGE_FAILURE -> "storage_failure";
+            default -> "transaction_failed";
+        }, message);
     }
 }

@@ -1,79 +1,45 @@
 import type { Metadata } from "next";
-import { requireAccount } from "@/lib/dal";
-import { getWalletHistory } from "@/lib/private/player";
 import Link from "next/link";
+import { EmptyState } from "@/components/ui";
+import { requireAccount } from "@/lib/dal";
+import { formatMoney } from "@/lib/format";
+import { walletLabel } from "@/lib/wallet-labels";
+import { getWalletHistory } from "@/lib/private/player";
 
-export const metadata: Metadata = {
-  title: "Wallet History",
-};
+export const metadata: Metadata = { title: "Wallet" };
+export const dynamic = "force-dynamic";
 
-function formatMoney(amount: number): string {
-  return amount >= 0 ? `+$${amount.toLocaleString()}` : `-$${Math.abs(amount).toLocaleString()}`;
-}
+const PAGE = 50;
 
-function typeLabel(type: string): string {
-  const labels: Record<string, string> = {
-    STARTING_BALANCE: "Starting balance",
-    ADMIN_ADD: "Admin give",
-    ADMIN_REMOVE: "Admin take",
-    ADMIN_SET: "Admin set",
-    KILL_REWARD: "Kill reward",
-    DEATH_PENALTY: "Death penalty",
-    TEAM_KILL_SHARE: "Kill share",
-    PAY: "Payment sent",
-    PAY_RECEIVE: "Payment received",
-    CAPTURE_REWARD: "Capture reward",
-    RESCUE_REWARD: "Rescue reward",
-    AUCTION_BID: "Auction bid",
-    AUCTION_REFUND: "Auction refund",
-    AUCTION_PAYMENT: "Auction payment",
-    GLADIATOR_REWARD: "Gladiator reward",
-    FINALE_KIT: "Finale kit",
-    FINALE_EGG_REWARD: "Egg reward",
-    ACE_HUNT_REWARD: "Ace Hunt reward",
-  };
-  return labels[type] ?? type.replace(/_/g, " ").toLowerCase();
-}
-
-export default async function WalletPage() {
+export default async function WalletPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await requireAccount();
-  const { entries, total } = await getWalletHistory(session.accountId);
-
+  const page = Math.max(0, Math.min(1000, Number.parseInt((await searchParams).page ?? "0", 10) || 0));
+  const { entries, total } = await getWalletHistory(session.accountId, PAGE, page * PAGE);
+  if (total === 0) return <EmptyState title="No transactions yet">Your starting balance, kills, deaths and rewards appear here as the plugin records them.</EmptyState>;
   return (
-    <div className="me-page">
-      <h1>Wallet History</h1>
-      <p className="me-subtitle">
-        <Link href="/me">&larr; Dashboard</Link> &middot; {total} transaction{total !== 1 ? "s" : ""}
-      </p>
-
-      {entries.length === 0 ? (
-        <p className="me-empty">No transactions yet.</p>
-      ) : (
-        <table className="ops-table">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Type</th>
-              <th className="ops-table__right">Amount</th>
-              <th className="ops-table__right">Balance</th>
-              <th>Reason</th>
-            </tr>
-          </thead>
+    <>
+      <p className="muted" style={{ marginBottom: 12 }}>{total} transaction{total === 1 ? "" : "s"} · newest first · UK time</p>
+      <div className="table-wrap" tabIndex={0}>
+        <table className="data-table">
+          <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">With</th><th scope="col" className="num">Change</th><th scope="col" className="num">Balance</th><th scope="col">Note</th></tr></thead>
           <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id}>
-                <td>{new Date(entry.createdAt).toLocaleString()}</td>
-                <td>{typeLabel(entry.type)}</td>
-                <td className="ops-table__right">{formatMoney(entry.amount)}</td>
-                <td className="ops-table__right">
-                  {entry.balanceAfter !== null ? `$${entry.balanceAfter.toLocaleString()}` : "—"}
-                </td>
-                <td>{entry.reason ?? "—"}</td>
+            {entries.map((e) => (
+              <tr key={e.id}>
+                <td className="num" style={{ textAlign: "left" }}>{new Date(e.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}</td>
+                <td>{walletLabel(e.type)}</td>
+                <td>{e.counterparty ?? <span className="muted">—</span>}</td>
+                <td className={`num ledger__amt ${e.delta < 0 ? "ledger__amt--out" : e.delta > 0 ? "ledger__amt--in" : ""}`}>{e.delta > 0 ? "+" : e.delta < 0 ? "−" : ""}{formatMoney(Math.abs(e.delta))}</td>
+                <td className="num">{e.balanceAfter != null ? formatMoney(e.balanceAfter) : <span className="muted">—</span>}</td>
+                <td>{e.reason ?? <span className="muted">—</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      )}
-    </div>
+      </div>
+      <nav aria-label="Wallet pages" style={{ display: "flex", justifyContent: "space-between", marginTop: 16 }}>
+        {page > 0 ? <Link className="button" href={`/me/wallet?page=${page - 1}`}>Newer</Link> : <span />}
+        {(page + 1) * PAGE < total ? <Link className="button" href={`/me/wallet?page=${page + 1}`}>Older</Link> : <span />}
+      </nav>
+    </>
   );
 }

@@ -50,7 +50,10 @@ import com.larpsmp.moneyevent.auth.AuthService;
 import com.larpsmp.moneyevent.auth.WebSessionRepository;
 import com.larpsmp.moneyevent.auth.AuthSessionManager;
 import com.larpsmp.moneyevent.admin.AdminOperations;
-import com.larpsmp.moneyevent.webqueue.CommandProcessor;
+import com.larpsmp.moneyevent.webqueue.RuntimeSnapshot;
+import com.larpsmp.moneyevent.webqueue.WebCommandCatalog;
+import com.larpsmp.moneyevent.webqueue.WebCommandHandlers;
+import com.larpsmp.moneyevent.webqueue.WebCommandProcessor;
 import com.larpsmp.moneyevent.webqueue.CompetitionService;
 import com.larpsmp.moneyevent.webqueue.HeartbeatWriter;
 import com.larpsmp.moneyevent.webqueue.StandingsSnapshotWriter;
@@ -161,8 +164,11 @@ public final class MoneyEventPlugin extends JavaPlugin {
     private GladiatorTickTask gladiatorTickTask;
     private FinaleTickTask finaleTickTask;
     private Thread commandProcessorThread;
-    private CommandProcessor commandProcessor;
+    private WebCommandProcessor commandProcessor;
     private HeartbeatWriter heartbeatWriter;
+    private BukkitTask heartbeatSampleTask;
+    private EmailChallengeService emailChallengeService;
+    private WebSessionRepository webSessionRepository;
     private java.util.concurrent.ScheduledExecutorService heartbeatExecutor;
     private boolean databaseReady;
 
@@ -204,7 +210,15 @@ public final class MoneyEventPlugin extends JavaPlugin {
                 boolean resendConfigured = authConfig.integrations().resendConfigured();
                 boolean pepperConfigured = authConfig.integrations().hasExplicitEmailCodePepper();
                 boolean emailConfigured = authConfig.integrations().emailChallengesReady();
-                if (resendConfigured && !pepperConfigured) {
+                String emailMode = env.get("LARPSMP_EMAIL_MODE", "resend").trim().toLowerCase(java.util.Locale.ROOT);
+                if ("sink".equals(emailMode)) {
+                    java.nio.file.Path sinkDir = java.nio.file.Path.of(env.get("LARPSMP_EMAIL_SINK_DIR",
+                            getDataFolder().toPath().resolve("mail-sink").toString()));
+                    emailSender = new com.larpsmp.moneyevent.email.FileSinkEmailSender(sinkDir);
+                    emailConfigured = true;
+                    getLogger().warning("LARPSMP_EMAIL_MODE=sink: emails are written to " + sinkDir.toAbsolutePath()
+                            + " instead of being sent. Development only; never use this on a live server.");
+                } else if (resendConfigured && !pepperConfigured) {
                     getLogger().severe("Resend is configured but LARPSMP_EMAIL_CODE_PEPPER is missing. "
                             + "Email verification and recovery are disabled until an explicit pepper is set.");
                 } else if (emailConfigured) {
@@ -235,7 +249,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         getLogger()
                 );
 
-                WebSessionRepository webSessionRepository = new WebSessionRepository(dataSource);
+                this.emailChallengeService = emailChallengeService;
+                webSessionRepository = new WebSessionRepository(dataSource);
                 authService = new AuthService(
                         accountRepository,
                         passwordHasher,
@@ -841,60 +856,85 @@ public final class MoneyEventPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new SpawnProtectionListener(spawnService), this);
             getServer().getPluginManager().registerEvents(new SpawnBlockListener(spawnService), this);
 
-            // Web command processor and heartbeat (Phase 3).
+            // Web command processor, heartbeat, competition clock and standings snapshots.
             boolean webCommandsEnabled = getConfig().getBoolean("web-commands.enabled", true);
+            CompetitionService competitionService = new CompetitionService(
+                    moneyService, teamService, dataSource, getLogger());
+            competitionService.restoreFromDatabase();
+            StandingsSnapshotWriter snapshotWriter = new StandingsSnapshotWriter(
+                    teamService, moneyService, dataSource, getLogger());
+            heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "larpsmp-heartbeat");
+                t.setDaemon(true);
+                return t;
+            });
+            heartbeatExecutor.scheduleAtFixedRate(snapshotWriter, 60, 300, TimeUnit.SECONDS);
+            heartbeatExecutor.scheduleAtFixedRate(competitionService::checkCutoff, 10, 10, TimeUnit.SECONDS);
             if (webCommandsEnabled) {
-                String jdbcUrl = authConfig.database().jdbcUrl();
-                if (authConfig.database().username() != null) {
-                    // DriverManager needs the user/password in the URL or as properties;
-                    // the simplest approach is to append them as properties.
-                    String sep = jdbcUrl.contains("?") ? "&" : "?";
-                    jdbcUrl = jdbcUrl + sep + "user=" + authConfig.database().username()
-                            + "&password=" + authConfig.database().password();
-                }
-                heartbeatWriter = new HeartbeatWriter(dataSource, getLogger());
-                heartbeatWriter.setPluginVersion(getPluginMeta().getVersion());
-                commandProcessor = new CommandProcessor(
-                        jdbcUrl,
-                        dataSource,
-                        heartbeatWriter,
-                        task -> getServer().getScheduler().runTask(this, task),
+                WebCommandCatalog catalog = WebCommandCatalog.loadBundled();
+                heartbeatWriter = new HeartbeatWriter(dataSource, getPluginMeta().getVersion(), catalog, getLogger());
+                AdminOperations adminOperations = new AdminOperations(moneyService, moneyAccounts, getLogger());
+                final AccountSessionManager sessionsForKick = accountSessionManager;
+                WebCommandHandlers handlers = new WebCommandHandlers(
+                        controller::larp,
+                        adminOperations,
+                        moneyService,
+                        moneyAccounts,
+                        emailChallengeService,
+                        webSessionRepository,
+                        rememberSessions,
+                        teamService,
+                        auctionService,
+                        competitionService,
+                        (accountId, message) -> sessionsForKick.findByAccountId(accountId)
+                                .map(session -> getServer().getPlayer(session.minecraftUuid()))
+                                .ifPresent(player -> player.kick(net.kyori.adventure.text.Component.text(message))),
                         getLogger());
-                AdminOperations adminOperations = new AdminOperations(
-                        moneyService, moneyAccounts, getLogger());
-                commandProcessor.setAdminOperations(adminOperations);
+                commandProcessor = new WebCommandProcessor(
+                        new WebCommandProcessor.ListenConfig(
+                                authConfig.database().jdbcUrl(),
+                                authConfig.database().username(),
+                                authConfig.database().password()),
+                        dataSource,
+                        catalog,
+                        handlers,
+                        task -> getServer().getScheduler().runTask(this, task),
+                        heartbeatWriter.instanceId(),
+                        getLogger());
+                commandProcessor.setChangeListener(type -> {
+                    if (type.startsWith("money.") || type.startsWith("team.") || type.startsWith("role.")
+                            || type.startsWith("gladiators.payout")) {
+                        heartbeatExecutor.execute(() -> snapshotWriter.takeSnapshot("command:" + type));
+                    }
+                });
                 commandProcessorThread = new Thread(commandProcessor, "larpsmp-command-processor");
                 commandProcessorThread.setDaemon(true);
                 commandProcessorThread.start();
 
-                CompetitionService competitionService = new CompetitionService(
-                        moneyService, teamService, dataSource, getLogger());
-                competitionService.restoreFromDatabase();
-
-                StandingsSnapshotWriter snapshotWriter = new StandingsSnapshotWriter(
-                        teamService, moneyService, dataSource, getLogger());
-
-                heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-                    Thread t = new Thread(r, "larpsmp-heartbeat");
-                    t.setDaemon(true);
-                    return t;
-                });
-                final String instanceId = heartbeatWriter.instanceId();
-                heartbeatExecutor.scheduleAtFixedRate(() -> {
-                    try {
-                        double[] tps = getServer().getTPS();
-                        float currentTps = tps.length > 0 ? (float) tps[0] : -1;
-                        int online = getServer().getOnlinePlayers().size();
-                        heartbeatWriter.beat(
-                                currentTps, online,
-                                commandProcessor.state(), 0, "[]", "{}");
-                    } catch (Exception e) {
-                        getLogger().log(java.util.logging.Level.WARNING, "Heartbeat tick failed", e);
+                RuntimeSnapshot runtimeSnapshot = new RuntimeSnapshot(
+                        captureService, auctionService, aceHuntService, gladiatorService, finaleService, moneyService);
+                final HeartbeatWriter beatWriter = heartbeatWriter;
+                final WebCommandProcessor processor = commandProcessor;
+                final java.util.concurrent.atomic.AtomicInteger beatCounter = new java.util.concurrent.atomic.AtomicInteger();
+                // Sample on the main thread once a second; write every 5 s, or every second while an event is live.
+                heartbeatSampleTask = getServer().getScheduler().runTaskTimer(this, () -> {
+                    boolean live = runtimeSnapshot.anyLive();
+                    if (!live && beatCounter.getAndIncrement() % 5 != 0) {
+                        return;
                     }
-                }, 0, 5, TimeUnit.SECONDS);
-                heartbeatExecutor.scheduleAtFixedRate(snapshotWriter, 60, 300, TimeUnit.SECONDS);
-                heartbeatExecutor.scheduleAtFixedRate(competitionService::checkCutoff, 10, 10, TimeUnit.SECONDS);
-                getLogger().info("Web command processor started (instance " + instanceId + ").");
+                    double[] tps = getServer().getTPS();
+                    HeartbeatWriter.Snapshot sample = new HeartbeatWriter.Snapshot(
+                            tps.length > 0 ? (float) Math.min(20.0, tps[0]) : -1f,
+                            getServer().getOnlinePlayers().size(),
+                            runtimeSnapshot.build());
+                    ScheduledExecutorService executor = heartbeatExecutor;
+                    if (executor != null && !executor.isShutdown()) {
+                        executor.execute(() -> beatWriter.beat(sample, processor.state(), processor.queueDepth(),
+                                teamService.rosterWarnings()));
+                    }
+                }, 20L, 20L);
+                getLogger().info("Web command processor started (instance " + heartbeatWriter.instanceId()
+                        + ", protocol " + catalog.protocol() + ", " + catalog.all().size() + " command types).");
             } else {
                 getLogger().info("Web command processor disabled (web-commands.enabled=false).");
             }
@@ -927,6 +967,10 @@ public final class MoneyEventPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (heartbeatSampleTask != null) {
+            heartbeatSampleTask.cancel();
+            heartbeatSampleTask = null;
+        }
         if (commandProcessor != null) {
             commandProcessor.shutdown();
             try {
@@ -939,6 +983,9 @@ public final class MoneyEventPlugin extends JavaPlugin {
         }
         shutdownExecutor(heartbeatExecutor, "heartbeat executor");
         heartbeatExecutor = null;
+        if (heartbeatWriter != null) {
+            heartbeatWriter.markStopped();
+        }
         heartbeatWriter = null;
 
         if (autosaveTask != null) {

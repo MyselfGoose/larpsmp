@@ -11,11 +11,22 @@ const MAX_CONCURRENT_VERIFICATIONS = 2;
  * Verify a password against an Argon2id PHC hash from the accounts table.
  * Returns true if the password matches.
  */
+/** All verification slots stayed busy: the caller must NOT count this as a failed login. */
+export class VerifierBusyError extends Error {
+  constructor() { super("password verifier busy"); }
+}
+
+const SLOT_WAIT_MS = 3000;
+
 export async function verifyPassword(password: string, encodedHash: string): Promise<boolean> {
   if (!password || !encodedHash) return false;
 
-  if (activeVerifications >= MAX_CONCURRENT_VERIFICATIONS) {
-    return false;
+  // Wait briefly for a slot instead of failing: under a burst, a correct password must not be
+  // reported as wrong (that would also count against the victim's rate limit).
+  const deadline = Date.now() + SLOT_WAIT_MS;
+  while (activeVerifications >= MAX_CONCURRENT_VERIFICATIONS) {
+    if (Date.now() >= deadline) throw new VerifierBusyError();
+    await new Promise((r) => setTimeout(r, 25));
   }
 
   activeVerifications++;
@@ -97,19 +108,28 @@ export function generateSessionToken(): string {
   return randomBytes(32).toString("hex");
 }
 
-/** HMAC-SHA256 for command verifier (session proof). */
+/**
+ * Session proof sent with each web command: derived from the raw cookie token, which only the
+ * browser holds (the database stores only hashes). The plugin checks sha256(proof) against the
+ * session's command_verifier, so a row inserted by anyone without the cookie is rejected.
+ */
+export function computeSessionProof(rawToken: string): string {
+  return createHash("sha256").update(rawToken + ":larp-cmd-v1").digest("hex");
+}
+
+/** Stored per session: sha256(proof). */
 export function computeCommandVerifier(rawToken: string): string {
-  const hmac = createHash("sha256")
-    .update(rawToken + ":larp-cmd-v1")
-    .digest("hex");
-  return createHash("sha256").update(hmac).digest("hex");
+  return createHash("sha256").update(computeSessionProof(rawToken)).digest("hex");
 }
 
 // --- Rate limiting ---
 
 const RATE_LIMIT_WINDOW_MINUTES = 15;
+// Only FAILED attempts count: a player signing in on several devices must never lock themselves out.
 const MAX_PER_IDENTIFIER_IP = 5;
+const MAX_PER_IDENTIFIER = 20; // any IP: caps spread-out guessing against one account
 const MAX_PER_IP = 30;
+
 
 export async function checkRateLimit(
   identifier: string,
@@ -121,7 +141,7 @@ export async function checkRateLimit(
   // Check per (identifier + IP)
   const perIdIpRows = await authQuery<{ cnt: string }>(
     `SELECT COUNT(*)::text AS cnt FROM web_auth_attempts
-     WHERE identifier = $1 AND ip_hash = $2 AND attempted_at > $3`,
+     WHERE identifier = $1 AND ip_hash = $2 AND attempted_at > $3 AND NOT success`,
     [trimmed, ipHash, windowStart.toISOString()],
   );
   const perIdIp = parseInt(perIdIpRows[0]?.cnt ?? "0", 10);
@@ -129,10 +149,22 @@ export async function checkRateLimit(
     return { allowed: false, retryAfterSeconds: RATE_LIMIT_WINDOW_MINUTES * 60 };
   }
 
+  // Account-wide cap (any IP). Skipped for an IP that has signed in to this account before,
+  // so a stranger spraying wrong passwords cannot lock the real player out of their own account.
+  const perIdRows = await authQuery<{ cnt: string; known: boolean }>(
+    `SELECT COUNT(*) FILTER (WHERE attempted_at > $2 AND NOT success)::text AS cnt,
+            bool_or(success AND ip_hash = $3 AND attempted_at > now() - interval '30 days') AS known
+     FROM web_auth_attempts WHERE identifier = $1`,
+    [trimmed, windowStart.toISOString(), ipHash],
+  );
+  if (!perIdRows[0]?.known && parseInt(perIdRows[0]?.cnt ?? "0", 10) >= MAX_PER_IDENTIFIER) {
+    return { allowed: false, retryAfterSeconds: RATE_LIMIT_WINDOW_MINUTES * 60 };
+  }
+
   // Check per IP
   const perIpRows = await authQuery<{ cnt: string }>(
     `SELECT COUNT(*)::text AS cnt FROM web_auth_attempts
-     WHERE ip_hash = $1 AND attempted_at > $2`,
+     WHERE ip_hash = $1 AND attempted_at > $2 AND NOT success`,
     [ipHash, windowStart.toISOString()],
   );
   const perIp = parseInt(perIpRows[0]?.cnt ?? "0", 10);

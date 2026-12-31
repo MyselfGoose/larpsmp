@@ -1,5 +1,5 @@
+import { payloadHash as computeHash } from "./command-hash";
 import "server-only";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { appQuery } from "./db-app";
 
@@ -30,17 +30,6 @@ export interface WebCommand {
   result: Record<string, unknown> | null;
 }
 
-function computePayloadHash(
-  type: string,
-  version: number,
-  payload: Record<string, unknown>,
-  preconditions: Record<string, unknown> | null,
-  reason: string | null,
-): string {
-  const canonical = JSON.stringify({ type, version, payload, preconditions, reason });
-  return createHash("sha256").update(canonical).digest("hex");
-}
-
 /**
  * Submit a command to the web_commands queue.
  * Uses INSERT ... ON CONFLICT DO NOTHING for idempotency.
@@ -49,7 +38,7 @@ export async function submitCommand(cmd: CommandSubmission): Promise<WebCommand>
   const version = cmd.version ?? 1;
   const payload = cmd.payload ?? {};
   const preconditions = cmd.preconditions ?? null;
-  const payloadHash = computePayloadHash(cmd.type, version, payload, preconditions, cmd.reason ?? null);
+  const payloadHash = computeHash(cmd.type, version, payload, preconditions, cmd.reason ?? null);
 
   // Insert with conflict guard
   await appQuery(

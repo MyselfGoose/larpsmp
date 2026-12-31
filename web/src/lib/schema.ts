@@ -17,9 +17,10 @@ export const teamStandingSchema = z.object({
   team_slug: z.string(),
   team_name: z.string(),
   team_color: z.string(),
-  wealth: money,
-  rank,
-  gap_to_leader: money,
+  // V030: NULL while `/larp visibility teamtotals hide` is on (same as the in-game sidebar).
+  wealth: money.nullable(),
+  rank: rank.nullable(),
+  gap_to_leader: money.nullable(),
 });
 export type TeamStanding = z.infer<typeof teamStandingSchema>;
 
@@ -192,6 +193,52 @@ export const finaleLiveSchema = z.object({
   spectator_usernames: z.array(z.string()),
 });
 export type FinaleLive = z.infer<typeof finaleLiveSchema>;
+
+// V030 live strip: plugin heartbeat runtime.public + competition state (one row).
+export const liveSchema = z.object({
+  beat_at: timestampNullable,
+  processor_state: z.string().nullable(),
+  runtime: z.record(z.string(), z.unknown()),
+  timezone: z.string(),
+  final_cutoff_at: timestampNullable,
+  frozen_at: timestampNullable,
+  results_published_at: timestampNullable,
+});
+export type Live = z.infer<typeof liveSchema>;
+
+export const scheduleSchema = z.object({
+  id: uuid,
+  kind: z.string(),
+  label: z.string(),
+  starts_at: timestampNullable,
+  ends_at: timestampNullable,
+  notes: z.string().nullable(),
+});
+export type ScheduleItem = z.infer<typeof scheduleSchema>;
+
+export const wealthPointSchema = z.object({
+  taken_at: timestamp,
+  team_id: uuid,
+  team_slug: z.string(),
+  team_name: z.string(),
+  team_color: z.string(),
+  wealth: money,
+});
+export type WealthPoint = z.infer<typeof wealthPointSchema>;
+
+export const resultSchema = z.object({
+  version: z.number().int(),
+  team_id: uuid,
+  team_slug: z.string(),
+  team_name: z.string(),
+  team_color: z.string(),
+  rank,
+  wealth: money,
+  tied: z.boolean(),
+  tiebreak_note: z.string().nullable(),
+  results_published_at: timestamp,
+});
+export type FinalResult = z.infer<typeof resultSchema>;
 
 /** Parse a batch of rows; throws a boundary error (logged server-side, never shown raw). */
 export function parseRows<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {

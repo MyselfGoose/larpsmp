@@ -1,76 +1,50 @@
-# DESIGN.md — LarpSMP public site
+# DESIGN — MINT (with Back Office)
 
-**World: OVERPRINT.** The site is a *limited-ink screenprint broadside of the money war* — the
-live standings as a printed artifact, not a glowing dashboard. It replaces the previous dark-SaaS /
-esports scoreboard look (blue-black surfaces, neon-blue radial glows, gradient-text hero, eyebrow
-kickers, identical card grids). Energy comes from **ink, halftone grain and overprint — never from
-light or glow.** Mode: Operate / Read (people scan live data), so ambition shows as precision and a
-committed world, not spectacle.
+Replaces OVERPRINT (previous version: `git show e4f506e:web/DESIGN.md`). Chosen 2026-12-31 after rendering four directions on the same live data (`/lab/{mint,wire,dossier,exchange}`, dev only; screenshots in `design/screenshots/lab/`).
 
-Implemented in `src/app/globals.css` (tokens + components, class-driven so every page inherits) and
-`src/app/layout.tsx` (fonts + masthead). All data, queries, team identity and functionality are
-unchanged.
+| Direction | Verdict |
+|---|---|
+| **MINT** (chosen) | Only direction where team identity is real (procedural series marks) and money is the hero. Reads well at 390 px; strips cleanly to Back Office for ops. |
+| MATCHDAY WIRE | Very legible, but generic esports and tiring on history pages. Kept: one flat high-contrast **live strip**. |
+| FIELD DOSSIER | Military framing ("theatre", "forces") is the cliché to avoid; weak for money. Dropped. |
+| EXCHANGE (own) | Strong money metaphor; drifted to trading-app tropes and glyph arrows; split-flaps tire in tables. Kept: the **final cutoff as "the bank closes"**. |
 
-## Color — full palette on warm dark stock
+## World
+LarpSMP is the issuing bank of a five-day money war. Security printing, not fintech: an intaglio-dark ground, foil for money, each team a *series* with its own guilloche rosette in its ink. Ornament is allowed only where it carries identity (series marks) or value (wealth plates). Everything else is ruled sections and well-set numbers.
 
-Physical scene: checked on phones across a 5-day event and on a shared screen at the live finale,
-often indoors/evening → a warm dark stock, not a light one, and not blue-black.
+## Tokens (`src/app/globals.css :root`)
+- Ground `--ground #101311`, raised `--raised #161A17`, sunken `--sunken #0C0E0D`, rule `--rule #2C332E`, rule-soft `--rule-soft #1E2420`.
+- Text `--text #ECEDE6`, muted `--muted #A7ADA3` (≥ 7:1 / ≥ 4.6:1 on ground).
+- **Foil** `--foil #C9A04A`: money values and the leader only. Never for decoration or links.
+- Team inks (text-safe on ground): red `#EA5A42`, blue `#7D93FF`, yellow `#E9B53A`, green `#7DD58A`, aqua `#4FD1D9`, gold `#E3B341`, light_purple `#C08BFF`, white `#ECEDE6`, gray `#A7ADA3`. Teams store colour **names**; map with `teamInk()`.
+- Status: live/ok `#7DD58A`, warn `#E9B53A`, danger `#F07A66`. Colour is never the only signal: chips carry words.
+- Back Office (`/ops`): ground `#141617`, raised `#1B1E20`, same text/foil/status. No rosettes, no textures.
+- Spacing base 4 px; steps 4/8/12/16/24/32/48/64. Radius 2 px (plates, chips) — printed matter, not pills.
 
-| Role | Token | Value |
-|------|-------|-------|
-| Stock (ground) | `--ink` | `#15110d` |
-| Plate / raised | `--ink-2` / `--ink-3` | `#1c1710` / `#251f16` |
-| Hairline ruling | `--rule` / `--rule-2` | `#3a3326` / `#594f3b` |
-| Text | `--paper` | `#f4eee2` |
-| Muted / faint | `--muted` / `--faint` | `#bdb199` / `#8d8168` |
-| **Money foil (brass)** | `--brass` / `--brass-bright` / `--brass-deep` | `#d7a94a` / `#f2d48a` / `#a97e2e` |
-| Spot inks (teams) | `--ink-blue` / `--ink-red` / `--ink-yellow` | `#4b68e0` / `#e2513c` / `#ecba3d` |
-| Live signal | `--live` | `#94c25a` |
+## Type (self-hosted via `next/font/google`)
+- **Display/denomination:** Big Shoulders (600/800), uppercase for legends and team names; numerals for wealth plates. Never in buttons, labels or table cells.
+- **UI:** Hanken Grotesk 400/500/600/700, everything else.
+- **Data:** Spline Sans Mono for times, ledger amounts, IDs. Not as a "technical" costume for labels.
+- Tabular numerals everywhere money appears. Scale (rem): 0.8125 / 0.875 / 1 / 1.125 / 1.375 / 1.75 / 2.5; plates use `clamp(3rem, 7vw, 6rem)`.
 
-**Rule:** brass is reserved for money and the leader — nothing else. Team colors are product truth
-and come from the database per team (the spot-ink tokens are the print-tuned house equivalents).
-Back-compat aliases (`--gold`, `--accent`, `--surface*`, `--text*`, `--team-*`, `--medal-*`) map onto
-these so existing page markup inherits the world. Contrast: body/brass/muted all clear WCAG AA on
-`--ink`; team color appears only on non-text dots (names stay `--paper`).
+## Components
+- **Live strip** (`.strip`): flat light bar with status word, event, phase, clock. Present only when something is live or the server is offline/frozen; absent otherwise.
+- **Wealth plates** (`.plates`): leader plate wider with large series mark, foil denomination, share bar; others smaller. Mobile: leader plate then compact rows.
+- **Series mark** (`<SeriesMark>`): deterministic rosette from the team slug; sizes 20 / 64 / 220.
+- **Ledger** (`.ledger`): ruled rows (time · description · amount). Tables become ranked rows on mobile, except the ops ledger (horizontal scroll, sticky first column).
+- **Section** (`.section` + `.section__title`): the default container is a ruled section, not a card. Cards only for separate objects (lots, bouts, sessions).
+- **Status chip** (`.chip--ok|wait|warn|error`): Queued → Running → Done / Rejected (reason) / Expired / Unknown outcome.
+- **Command form** (`<CommandForm>`): manifest-driven fields, reason, preview where meaningful, inline confirm for destructive actions, step-up note.
+- **Console** (`/ops` layout): left rail on desktop, top tabs on mobile, server status in the header.
 
-## Type — poster display + ledger mono
+## Rules
+1. Money is the hero; set it large, tabular, foil only for money and the leader.
+2. Live state is unmistakable when present and absent when not. Never fake it.
+3. Every empty state says what will appear and when.
+4. No eyebrows/kickers above headings, no section numbers, no hard offset shadows, no side-bar accent borders, no gradient text, no emoji or Unicode glyphs as icons (inline SVG, 1.5 px stroke).
+5. Focus: 2 px foil outline, offset 2 px. Touch targets ≥ 44 px. `prefers-reduced-motion` disables all motion. `forced-colors` respected.
+6. Motion: 150–200 ms state transitions only; the series mark may draw in once on a team page.
+7. Times in the competition zone with the zone named once per page.
 
-Self-hosted via `next/font/google` (variable):
-
-- **Display** — `Bricolage Grotesque` (`--font-display`): headings, masthead, page titles, big numbers.
-- **UI/body** — `Hanken Grotesk` (`--font-sans`): default body voice.
-- **Ledger** — `Spline Sans Mono` (`--font-mono`), tabular: all money, ranks, stats, countdowns,
-  table numerics, and small-caps labels. Mono is used for *measurement*, not as a costume.
-
-Display tracking floor ≈ −0.03em; headings `line-height` 1.08. Labels are uppercase mono at
-0.12–0.18em tracking.
-
-## Signatures & motion
-
-- **Off-register print registration** on the home headline: two faint ink ghosts (red `+2,1`, blue
-  `−2,−1`, `mix-blend: screen`) that slide into register once on load. The one authored moment.
-- **Printed ranking** is the hero — rank in a brass/mono stamp, team in display, wealth in brass
-  mono; the leader row is printed larger with a brass wash (full treatment, never a one-sided bar).
-- **Halftone grain**: a dot field (`--halftone`) on plates + a static fractal-noise paper overlay
-  (`body::after`, blended, ~5% — no animation).
-- Theming reaches browser surfaces: brass text selection, warm scrollbars, brass focus ring.
-- **Reduced motion**: a global rule disables all animation/transition; the registration ghost lands
-  statically in place.
-
-## Component language
-
-Printed plates with hairline ruling and a brass top-rule instead of glowing rounded cards; low radius
-(3–4px); flat offset shadows only (no colored halos). Nav = uppercase tabs with a brass underline on
-the current page. Buttons = brass "foil" with a hard `--brass-deep` drop. The home "rules of the war"
-is a ruled ledger-note set and the directory is a printed index — neither is an icon-card grid.
-
-## Craft-floor conformance (deliberate)
-
-Removed: eyebrow/kicker above headings (ban), gradient text (ban), zero-offset neon halos, identical
-icon-card grids as page structure, system display face. The small-caps label class is kept only for
-**functional** data labels (table headers, stat labels), never as a decorative kicker.
-
-## Known, out-of-scope
-
-- The dev DB holds junk seed teams (many `$0` rows); the real event has three teams. Data, not design.
-- The home win board lists all teams (existing query behavior), fine at the real roster size.
+## Verification loop
+Screenshot 390 / 768 / 1280 / 1440 (`node scripts/shots.mjs`), critique against these rules, fix, repeat. Keyboard pass and console check on every changed page.

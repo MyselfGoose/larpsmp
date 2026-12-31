@@ -16,14 +16,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Redirect authenticated users away from login
-  if (pathname === "/login" && hasSession) {
-    return NextResponse.redirect(new URL("/me", request.url));
-  }
+  // No cookie-based redirect away from /login: a stale or revoked cookie would loop
+  // /login -> /me -> /login. The login page checks the real session itself.
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/me/:path*", "/ops/:path*", "/login"],
+  matcher: ["/me/:path*", "/ops/:path*"],
 };

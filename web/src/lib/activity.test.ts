@@ -5,6 +5,7 @@ import {
   clampLimit,
   clampOffset,
   toPublicActivityItem,
+  activitySentence,
 } from "./activity.ts";
 
 test("assertNoForbiddenFields passes a clean public row", () => {
@@ -94,4 +95,9 @@ test("clampOffset floors to a non-negative integer", () => {
   assert.equal(clampOffset(NaN), 0);
   assert.equal(clampOffset(50), 50);
   assert.equal(clampOffset(50.7), 50);
+});
+
+test("admin ADD names the credited wallet (stored as source), never 'null'", () => {
+  const s = activitySentence({ id: "1", type: "ADD", amount: 25, source: "tom", destination: null, victim: null, refKind: null, at: "2026-12-31T00:00:00Z" });
+  assert.deepEqual(s, ["The bank credited ", { player: "tom" }]);
 });

@@ -93,6 +93,10 @@ GRANT SELECT ON TABLE public_auction_lots TO :"role";
 GRANT SELECT ON TABLE public_recent_activity TO :"role";
 GRANT SELECT ON TABLE public_finale_live TO :"role";
 GRANT SELECT ON TABLE public_competitors TO :"role";
+GRANT SELECT ON TABLE public_live TO :"role";
+GRANT SELECT ON TABLE public_schedule TO :"role";
+GRANT SELECT ON TABLE public_wealth_history TO :"role";
+GRANT SELECT ON TABLE public_results TO :"role";
 
 -- Column-scoped reads on game tables for the authenticated DAL (no hashes, no verifiers).
 GRANT SELECT (id, username, email_verified, created_at, updated_at, last_login_at) ON TABLE accounts TO :"role";
@@ -106,6 +110,12 @@ GRANT SELECT ON TABLE wallets TO :"role";
 GRANT SELECT ON TABLE economy_settings TO :"role";
 GRANT SELECT ON TABLE hidden_balance_accounts TO :"role";
 GRANT SELECT ON TABLE combat_kills TO :"role";
+GRANT SELECT ON TABLE economy_kill_money_player_overrides TO :"role";
+GRANT SELECT ON TABLE economy_kill_money_events TO :"role";
+GRANT SELECT ON TABLE competitor_tiers TO :"role";
+GRANT SELECT ON TABLE account_minecraft_identities TO :"role";
+GRANT SELECT ON TABLE auction_representatives TO :"role";
+GRANT SELECT ON TABLE auction_sessions TO :"role";
 
 -- web_sessions: read-only for session validation (no token_hash needed here, but useful for
 -- listing the user's own sessions; command_verifier is excluded).
@@ -163,6 +173,10 @@ PUBLIC_VIEWS=(
   public_recent_activity
   public_finale_live
   public_competitors
+  public_live
+  public_schedule
+  public_wealth_history
+  public_results
 )
 
 GRANTS=""

@@ -23,6 +23,10 @@ public final class WebSessionRepository {
         this.dataSource = dataSource;
     }
 
+    public DataSource dataSource() {
+        return dataSource;
+    }
+
     /**
      * Revoke all active web sessions for an account.
      * @return the number of sessions revoked

@@ -107,6 +107,90 @@ public final class EmailChallengeRepository {
         }
     }
 
+    /** Create a challenge bound to one web session (admin elevation). */
+    /** Issue history for one account and purpose, whatever state the codes are in. */
+    public record IssueStats(@Nullable Instant lastSentAt, int sentLastHour,
+                             @Nullable Instant oldestInLastHour) {
+    }
+
+    public IssueStats issueStats(UUID accountId, EmailChallengePurpose purpose) throws SQLException {
+        String sql = """
+                SELECT max(last_sent_at),
+                       count(*) FILTER (WHERE created_at > now() - interval '1 hour'),
+                       min(created_at) FILTER (WHERE created_at > now() - interval '1 hour')
+                FROM auth_email_challenges
+                WHERE account_id = ? AND purpose = ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, accountId);
+            statement.setString(2, purpose.name());
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                Timestamp last = rs.getTimestamp(1);
+                Timestamp oldest = rs.getTimestamp(3);
+                return new IssueStats(last == null ? null : last.toInstant(), rs.getInt(2),
+                        oldest == null ? null : oldest.toInstant());
+            }
+        }
+    }
+
+    public void createForWebSession(
+            UUID accountId,
+            UUID webSessionId,
+            String codeHash,
+            Instant expiresAt,
+            int maxAttempts
+    ) throws SQLException {
+        Instant now = Instant.now();
+        String sql = """
+                INSERT INTO auth_email_challenges (
+                    id, account_id, purpose, code_hash, expires_at,
+                    attempt_count, max_attempts, consumed_at, created_at, last_sent_at, web_session_id
+                )
+                VALUES (?, ?, 'WEB_ADMIN_MFA', ?, ?, 0, ?, NULL, ?, ?, ?)
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, UUID.randomUUID());
+            statement.setObject(2, accountId);
+            statement.setString(3, codeHash);
+            statement.setTimestamp(4, Timestamp.from(expiresAt));
+            statement.setInt(5, maxAttempts);
+            statement.setTimestamp(6, Timestamp.from(now));
+            statement.setTimestamp(7, Timestamp.from(now));
+            statement.setObject(8, webSessionId);
+            statement.executeUpdate();
+        }
+    }
+
+    /** Latest unconsumed admin challenge for exactly this account and web session. */
+    public Optional<EmailChallenge> findLatestActiveForWebSession(UUID accountId, UUID webSessionId)
+            throws SQLException {
+        String sql = """
+                SELECT id, account_id, purpose, code_hash, expires_at, attempt_count,
+                       max_attempts, consumed_at, created_at, last_sent_at
+                FROM auth_email_challenges
+                WHERE account_id = ?
+                  AND purpose = 'WEB_ADMIN_MFA'
+                  AND web_session_id = ?
+                  AND consumed_at IS NULL
+                ORDER BY created_at DESC
+                LIMIT 1
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, accountId);
+            statement.setObject(2, webSessionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(mapChallenge(resultSet));
+            }
+        }
+    }
+
     public void incrementAttempts(UUID challengeId) throws SQLException {
         String sql = """
                 UPDATE auth_email_challenges

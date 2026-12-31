@@ -1,123 +1,55 @@
 import type { Metadata } from "next";
+import { CommandForm } from "@/components/CommandForm";
+import { CommandLog } from "@/components/ops/CommandLog";
+import { OpsHead } from "@/components/ops/OpsHead";
+import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
-import { getEventHeartbeat } from "../runtime";
 import { appQuery } from "@/lib/db-app";
-import Link from "next/link";
-import { EventCommandForm } from "../EventCommandForm";
+import { getOpsStatus, listTeams, recentCommands } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Capture — Ops",
-};
+export const metadata: Metadata = { title: "Capture — Ops" };
+export const dynamic = "force-dynamic";
 
 export default async function CaptureOpsPage() {
-  await requireCapability("admin");
-  const hb = await getEventHeartbeat();
-  const capture = hb.runtime.capture as Record<string, unknown> | undefined;
-
-  const history = await appQuery<{
-    id: string;
-    team_name: string;
-    team_color_hex: string | null;
-    point_name: string | null;
-    day_key: string;
-    capture_time_ms: string | null;
-    payout: string | null;
-    created_at: string;
-  }>(
-    `SELECT ch.capture_id AS id, ch.winning_team_name AS team_name, ch.winning_team_color AS team_color_hex,
-            ch.point_id AS point_name, ch.day_key, NULL::bigint AS capture_time_ms, NULL::numeric AS payout, ch.completed_at AS created_at
-     FROM public_capture_history ch
-     ORDER BY ch.completed_at DESC
-     LIMIT 50`,
-  );
-
+  await requireCapability("admin_elevated");
+  const [status, teams, log, history] = await Promise.all([
+    getOpsStatus(), listTeams(), recentCommands({ typePrefix: "capture.", limit: 10 }),
+    appQuery<{ capture_id: string; day_key: string; point_id: string; winning_team_name: string | null; completed_at: Date }>(
+      `SELECT capture_id, day_key, point_id, winning_team_name, completed_at FROM public_capture_history ORDER BY completed_at DESC LIMIT 30`),
+  ]);
+  const c = status.pub.capture ?? {};
+  const team = teams.find((t) => t.id === c.teamId)?.name;
+  const points = [...new Set(history.map((h) => h.point_id))];
+  const rv = "/ops/events/capture";
   return (
-    <div className="ops-page">
-      <h1>Capture Operations</h1>
-      <p className="me-subtitle">
-        <Link href="/ops/events">&larr; Events</Link>
-        {hb.stale && " — Server offline or stale"}
-      </p>
-
-      <section className="ops-section">
-        <h2>Live State</h2>
-        {!capture ? (
-          <p className="me-empty">No capture runtime data available.</p>
-        ) : (
-          <div className="me-profile-card">
-            <div className="me-profile-row">
-              <span className="me-label">Phase</span>
-              <span>{(capture.phase as string) ?? "Idle"}</span>
-            </div>
-            {capture.activePoint != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Active point</span>
-                <span>{String(capture.activePoint)}</span>
-              </div>
-            )}
-            {capture.pointValue != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Point value</span>
-                <span>${String(capture.pointValue)}</span>
-              </div>
-            )}
-            {capture.occupancy != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Occupancy</span>
-                <span>{JSON.stringify(capture.occupancy)}</span>
-              </div>
-            )}
+    <>
+      <OpsHead title="Capture">One capture session runs at a time. The holding team earns the point’s reward when progress reaches 100%.</OpsHead>
+      <div className="grid grid--2">
+        <RuntimePanel title="Live state" online={status.online} active={c.active === true} idle="No capture is running."
+          rows={[["Point", c.pointId as string], ["Status", str(c.status)], ["Holding", team ?? (c.teamId ? "Unknown team" : "Contested / nobody")], ["Progress", typeof c.percent === "number" ? `${Math.floor(c.percent)}%` : null], ["Day", c.dayKey as string]]} />
+        <section className="panel">
+          <div className="panel__title">Controls</div>
+          <CommandForm type="capture.start" submitLabel="Start capture" revalidate={rv} compact fields={{ point: { label: "Point", help: points.length ? `Known points: ${points.join(", ")}` : "Point id from the capture config" } }} />
+          <div className="controls" style={{ marginTop: 12 }}>
+            <CommandForm type="capture.pause" submitLabel="Pause" bare revalidate={rv} />
+            <CommandForm type="capture.resume" submitLabel="Resume" bare revalidate={rv} />
+            <CommandForm type="capture.stop" submitLabel="Stop" bare danger confirm="Stops the session without paying anyone." revalidate={rv} />
+            <CommandForm type="capture.reload" submitLabel="Reload config" bare revalidate={rv} />
           </div>
-        )}
-      </section>
-
-      <section className="ops-section">
-        <h2>Controls</h2>
-        <EventCommandForm
-          actions={[
-            { type: "capture.start", label: "Start capture" },
-            { type: "capture.pause", label: "Pause capture" },
-            { type: "capture.resume", label: "Resume capture" },
-            { type: "capture.stop", label: "Stop capture" },
-          ]}
-        />
-      </section>
-
-      <section className="ops-section">
-        <h2>Recent Captures ({history.length})</h2>
-        {history.length === 0 ? (
-          <p className="me-empty">No captures recorded yet.</p>
-        ) : (
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Team</th>
-                <th>Point</th>
-                <th>Day</th>
-                <th className="ops-table__right">Payout</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((h) => (
-                <tr key={h.id}>
-                  <td>{new Date(h.created_at).toLocaleString()}</td>
-                  <td>
-                    <span style={h.team_color_hex ? { color: h.team_color_hex } : undefined}>
-                      {h.team_name}
-                    </span>
-                  </td>
-                  <td>{h.point_name ?? "—"}</td>
-                  <td>{h.day_key}</td>
-                  <td className="ops-table__right">
-                    {h.payout ? `$${parseInt(h.payout, 10).toLocaleString()}` : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+        </section>
+      </div>
+      <div className="grid grid--2" style={{ marginTop: 16 }}>
+        <section className="panel">
+          <div className="panel__title">Completed captures</div>
+          {history.length === 0 ? <p className="muted">None yet.</p> : (
+            <ul className="ledger">{history.map((h) => <li key={h.capture_id}><time>{new Date(h.completed_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}</time><span>Point {h.point_id} · {h.day_key}</span><span>{h.winning_team_name ?? "No winner"}</span></li>)}</ul>
+          )}
+        </section>
+        <section className="panel">
+          <div className="panel__title">Recent capture commands</div>
+          <CommandLog rows={log} empty="No capture commands yet." />
+        </section>
+      </div>
+    </>
   );
 }

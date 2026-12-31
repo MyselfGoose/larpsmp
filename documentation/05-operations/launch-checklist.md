@@ -35,9 +35,9 @@ status.
 1. **Back up first**: `pg_dump` the production database before the first start and before every later
    migration.
 2. Migrations are applied automatically on plugin enable, in order, tracked in `schema_migrations`
-   (current head **V029**). They are append-only; never edit an applied `Vxxx__*.sql`.
+   (current head **V030**). They are append-only; never edit an applied `Vxxx__*.sql`.
    - Do **not** apply migration SQL by hand with `psql`.
-3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at V029.
+3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at V030.
 
 ## 4. Web roles (run after every migration)
 
@@ -56,20 +56,35 @@ LARPSMP_WEB_APP_PASSWORD='...' \
 | `larpsmp_web_auth` | Login and session management (reads password hashes) |
 | `larpsmp_web_app` | Authenticated reads + command insertion (no hash access) |
 
-**Re-run it after any migration that adds or recreates a view or table the roles need.**
+**Re-run it after any migration that adds or recreates a view or table the roles need.** V030 added
+`public_live`, `public_schedule`, `public_wealth_history` and `public_results`; without the re-run the
+public site shows "unavailable" for the live strip, schedule and chart.
+
+Use **three different passwords** and keep the `web_auth` one out of anything but the web host: that
+role can create sessions (it cannot set MFA columns, which only the plugin writes).
+
+Make sure Postgres does **not** log statements or parameters for the web roles (`log_statement`,
+`auto_explain.log_parameter_max_length`): web commands carry the session proof and, for admin MFA, the
+code as query parameters.
 
 ## 5. Website (`web/`)
 
-1. Set `web/.env.local` (never commit):
+1. Set `web/.env.local` (never commit; see `web/.env.example`):
    - `DATABASE_URL` — public reader role
-   - `DATABASE_AUTH_URL` — web_auth role
-   - `DATABASE_APP_URL` — web_app role
-   - `SITE_ORIGIN` — the public URL (e.g. `https://larpsmp.example.com`)
+   - `AUTH_DATABASE_URL` — web_auth role
+   - `APP_DATABASE_URL` — web_app role
+   - `SITE_ORIGIN` — the exact public origin (e.g. `https://larpsmp.example.com`, no trailing slash).
+     **Required in production**: without it every Server Action (login, commands) is refused.
+   - `TRUSTED_PROXY_HOPS` — how many proxies in front of Next append to `X-Forwarded-For`.
+     `1` for Caddy alone (default). `2` if a CDN such as Cloudflare sits in front of Caddy. Wrong values
+     either let attackers dodge login rate limits or make everyone share one limit.
 2. Build and start:
    ```bash
    cd web && npm ci && npm run build && npm start
    ```
-   Next.js binds to `127.0.0.1:3000` (not `0.0.0.0`). Caddy is the only public listener.
+   `npm start` binds to `127.0.0.1:3000`. Caddy must be the only public listener: if Next were exposed
+   directly, `X-Forwarded-For` would be client-controlled. (`npm run start:lan` binds `0.0.0.0` for LAN
+   testing only.)
 
 ## 6. Caddy reverse proxy
 
@@ -82,7 +97,8 @@ larpsmp.example.com {
 }
 ```
 
-Caddy overwrites `X-Forwarded-*` headers, preventing spoofing.
+Caddy (with no `trusted_proxies` configured) replaces any client-sent `X-Forwarded-For` with the real
+peer address, so `TRUSTED_PROXY_HOPS=1` is correct for this setup.
 
 ## 7. systemd (recommended)
 
@@ -94,8 +110,15 @@ Startup order: PostgreSQL → Paper plugin (runs migrations) → `create-web-rol
 
 ## 8. Pre-event verification
 
-- `./gradlew build` green (plugin: 240+ tests).
-- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green (web: 18+ tests).
+- `./gradlew build` green (plugin: 268 tests on 2026-12-31).
+- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green (web unit: 36 tests).
+- End-to-end against the **local dev stack only** (Paper running with `LARPSMP_EMAIL_MODE=sink`, dev
+  fixtures loaded): `cd web && LARP_FIXTURE_PASSWORD=<dev fixture password> npm run e2e` (105 tests:
+  routes, roles, forged requests, real MFA via the mail sink, a real command round trip). It refuses
+  any non-localhost URL; never point it at real competition data. Each fresh run uses one admin code
+  for the fixture admin `ana` (cap: 6 per hour); valid elevated state is reused between runs.
+- Production build check: `npm run build && npx next start -p 3100`, then
+  `E2E_BASE_URL=http://127.0.0.1:3100 E2E_SKIP_AUTH=1 E2E_PROD=1 npx playwright test e2e/public.spec.ts`.
 - Boot the dev Paper server; exercise:
   - Signup → email verify → login → `/logout` → auto-admit on rejoin.
   - Web login at `/login`, player dashboard at `/me`.
@@ -144,6 +167,8 @@ Run a full finale end-to-end at least once before the event:
 | Web offline | Game is unaffected. Restart the web service |
 | DB down | Plugin refuses joins, web shows stale data. Restart Postgres |
 | Admin email MFA down | Plugin or Resend offline → admin elevation unavailable. Use in-game commands |
+| "Too many codes were requested" | An account asked for 6 admin codes within an hour (anti-guessing cap). Wait the minutes shown, or use in-game commands |
+| Command EXPIRED "server restarted before this ran" | Plugin restarted between claiming and running it. Nothing changed; re-send if still wanted |
 | Command stuck PENDING | Plugin not processing. Check heartbeat `processor_state`. Restart plugin if needed; commands expire after their TTL |
-| Command OUTCOME_UNKNOWN | A crash during execution. Check the live game state and re-submit if needed. Money commands reconcile automatically via settlement keys |
+| Command OUTCOME_UNKNOWN | A crash during execution (non-money). Check the live game state and re-submit if needed. Money commands reconcile automatically via settlement keys (APPLIED or FAILED, never re-run) |
 | Hidden balance leak suspected | Check `public_*` views for the account. Toggle visibility. Cached responses clear within ~3s via pulse |

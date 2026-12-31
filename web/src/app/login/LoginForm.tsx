@@ -9,13 +9,14 @@ export function LoginForm() {
   const [state, formAction, isPending] = useActionState(loginAction, initialState);
 
   return (
-    <form action={formAction} className="login-form">
+    <form action={formAction}>
       {state.error && (
-        <div className="form-error" role="alert">
+        <div className="callout callout--error" role="alert">
           {state.error}
         </div>
       )}
 
+      <div className="field">
       <label htmlFor="identifier">Username or email</label>
       <input
         id="identifier"
@@ -26,7 +27,9 @@ export function LoginForm() {
         autoFocus
         disabled={isPending}
       />
+      </div>
 
+      <div className="field">
       <label htmlFor="password">Password</label>
       <input
         id="password"
@@ -36,8 +39,9 @@ export function LoginForm() {
         required
         disabled={isPending}
       />
+      </div>
 
-      <button type="submit" disabled={isPending}>
+      <button type="submit" className="button button--primary" disabled={isPending}>
         {isPending ? "Signing in…" : "Sign in"}
       </button>
     </form>

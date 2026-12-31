@@ -41,15 +41,14 @@ test("ordinal handles the teens and the ones correctly", () => {
   assert.equal(ordinal(22), "22nd");
 });
 
-test("teamColor accepts known accents and any #RRGGBB, else neutral", () => {
-  assert.equal(teamColor("#5555FF"), "#5555FF");
-  assert.equal(teamColor("#ff5555"), "#FF5555");
+test("teamColor maps Minecraft colour names and safe hex, never arbitrary CSS", () => {
+  assert.equal(teamColor("red"), "#EA5A42");
+  assert.equal(teamColor("Blue"), "#7D93FF");
+  assert.equal(teamColor("#5555FF"), "#7D93FF");
   assert.equal(teamColor("#123abc"), "#123ABC");
-  assert.equal(teamColor("red"), "var(--accent-neutral)");
-  assert.equal(teamColor(null), "var(--accent-neutral)");
-  assert.equal(teamColor("#fff"), "var(--accent-neutral)");
-  // Must never let arbitrary CSS through.
-  assert.equal(teamColor("#000; background:url(x)"), "var(--accent-neutral)");
+  assert.equal(teamColor(null), "#A7ADA3");
+  assert.equal(teamColor("#fff"), "#A7ADA3");
+  assert.equal(teamColor("#000; background:url(x)"), "#A7ADA3");
 });
 
 test("formatTier labels or dashes", () => {

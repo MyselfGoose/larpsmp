@@ -10,10 +10,19 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
+import org.jetbrains.annotations.Nullable;
 
+/**
+ * Competition clock: schedule, timezone, final cutoff (money freeze) and results.
+ *
+ * <p>The freeze is time-based: once {@code now ≥ final_cutoff_at} the plugin freezes money and
+ * records results version 1 once. Results are published by an operator. All methods use plain JDBC
+ * and must run off the main thread.
+ */
 public final class CompetitionService {
 
     private final MoneyService money;
@@ -21,41 +30,52 @@ public final class CompetitionService {
     private final DataSource dataSource;
     private final Logger logger;
 
-    public CompetitionService(MoneyService money, TeamService teams,
-                              DataSource dataSource, Logger logger) {
+    public CompetitionService(MoneyService money, TeamService teams, DataSource dataSource, Logger logger) {
         this.money = money;
         this.teams = teams;
         this.dataSource = dataSource;
         this.logger = logger;
     }
 
+    private void ensureStateRow(Connection conn) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+                "INSERT INTO competition_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING")) {
+            stmt.executeUpdate();
+        }
+    }
+
     public void restoreFromDatabase() {
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(
-                     "SELECT frozen_at FROM competition_state WHERE id = 1")) {
-            ResultSet rs = stmt.executeQuery();
-            if (rs.next()) {
-                Timestamp frozenAt = rs.getTimestamp("frozen_at");
-                if (frozenAt != null) {
-                    money.setFrozen(true);
-                    logger.info("Competition frozen since " + frozenAt.toInstant());
+        try (Connection conn = dataSource.getConnection()) {
+            ensureStateRow(conn);
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT frozen_at, final_cutoff_at FROM competition_state WHERE id = 1");
+                 ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    Timestamp frozenAt = rs.getTimestamp("frozen_at");
+                    if (frozenAt != null) {
+                        money.setFrozen(true);
+                        logger.info("Competition frozen since " + frozenAt.toInstant());
+                    }
                 }
             }
         } catch (SQLException e) {
             logger.log(Level.WARNING, "Failed to read competition state", e);
         }
+        checkCutoff();
     }
 
     public void checkCutoff() {
-        if (money.isFrozen()) return;
+        if (money.isFrozen()) {
+            return;
+        }
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(
-                     "SELECT final_cutoff_at FROM competition_state WHERE id = 1")) {
-            ResultSet rs = stmt.executeQuery();
+                     "SELECT final_cutoff_at, now() FROM competition_state WHERE id = 1");
+             ResultSet rs = stmt.executeQuery()) {
             if (rs.next()) {
-                Timestamp cutoff = rs.getTimestamp("final_cutoff_at");
-                if (cutoff != null && Instant.now().isAfter(cutoff.toInstant())) {
-                    freeze("auto_cutoff");
+                Timestamp cutoff = rs.getTimestamp(1);
+                if (cutoff != null && !rs.getTimestamp(2).toInstant().isBefore(cutoff.toInstant())) {
+                    freeze("final cutoff reached", null);
                 }
             }
         } catch (SQLException e) {
@@ -63,29 +83,51 @@ public final class CompetitionService {
         }
     }
 
-    public synchronized void freeze(String reason) {
-        if (money.isFrozen()) return;
-        money.setFrozen(true);
-        Instant now = Instant.now();
-        try (Connection conn = dataSource.getConnection()) {
-            try (PreparedStatement stmt = conn.prepareStatement(
-                    "UPDATE competition_state SET frozen_at = ?, updated_at = ? WHERE id = 1")) {
-                stmt.setTimestamp(1, Timestamp.from(now));
-                stmt.setTimestamp(2, Timestamp.from(now));
-                stmt.executeUpdate();
+    /**
+     * Freeze money and record results v1. The results snapshot is taken while holding the
+     * MoneyService lock, so it contains exactly the commits before the freeze.
+     */
+    public void freeze(String reason, @Nullable UUID actorAccountId) {
+        synchronized (money) {
+            if (money.isFrozen()) {
+                return;
             }
-            recordResults(conn);
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Failed to persist freeze", e);
+            money.setFrozen(true);
+            try (Connection conn = dataSource.getConnection()) {
+                conn.setAutoCommit(false);
+                try {
+                    ensureStateRow(conn);
+                    try (PreparedStatement stmt = conn.prepareStatement(
+                            "UPDATE competition_state SET frozen_at = now(), "
+                                    + "final_cutoff_at = COALESCE(final_cutoff_at, now()), updated_at = now() WHERE id = 1")) {
+                        stmt.executeUpdate();
+                    }
+                    recordResults(conn, reason, actorAccountId);
+                    conn.commit();
+                } catch (SQLException exception) {
+                    conn.rollback();
+                    throw exception;
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to persist freeze (money stays frozen in memory)", e);
+            }
         }
         logger.info("Competition frozen: " + reason);
     }
 
-    private void recordResults(Connection conn) throws SQLException {
-        int version = nextResultsVersion(conn);
+    private void recordResults(Connection conn, String reason, @Nullable UUID actor) throws SQLException {
+        int existing;
+        try (PreparedStatement stmt = conn.prepareStatement("SELECT count(*) FROM competition_results");
+             ResultSet rs = stmt.executeQuery()) {
+            rs.next();
+            existing = rs.getInt(1);
+        }
+        if (existing > 0) {
+            return; // v1 is written once; corrections create later versions.
+        }
         List<Team> allTeams = teams.listTeams();
-
-        record TeamWealth(Team team, long wealth) {}
+        record TeamWealth(Team team, long wealth) {
+        }
         List<TeamWealth> ranked = allTeams.stream()
                 .map(t -> {
                     try {
@@ -96,32 +138,136 @@ public final class CompetitionService {
                 })
                 .sorted((a, b) -> Long.compare(b.wealth, a.wealth))
                 .toList();
-
         try (PreparedStatement stmt = conn.prepareStatement(
-                "INSERT INTO competition_results (version, team_id, rank, wealth, tied, reason) " +
-                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")) {
-            int rank = 1;
+                "INSERT INTO competition_results (version, team_id, rank, wealth, tied, reason, recorded_by) "
+                        + "VALUES (1, ?, ?, ?, ?, ?, ?)")) {
+            int rank = 0;
+            long previous = Long.MIN_VALUE;
             for (int i = 0; i < ranked.size(); i++) {
-                boolean tied = i > 0 && ranked.get(i).wealth == ranked.get(i - 1).wealth;
-                stmt.setInt(1, version);
-                stmt.setObject(2, ranked.get(i).team.id());
-                stmt.setInt(3, tied ? rank : i + 1);
-                stmt.setLong(4, ranked.get(i).wealth);
-                stmt.setBoolean(5, tied);
-                stmt.setString(6, "auto_freeze");
+                long wealth = ranked.get(i).wealth;
+                if (wealth != previous) {
+                    rank = i + 1;
+                }
+                boolean tied = (i > 0 && wealth == ranked.get(i - 1).wealth)
+                        || (i + 1 < ranked.size() && wealth == ranked.get(i + 1).wealth);
+                stmt.setObject(1, ranked.get(i).team.id());
+                stmt.setInt(2, rank);
+                stmt.setLong(3, wealth);
+                stmt.setBoolean(4, tied);
+                stmt.setString(5, reason);
+                stmt.setObject(6, actor);
                 stmt.addBatch();
-                if (!tied) rank = i + 1;
+                previous = wealth;
             }
             stmt.executeBatch();
         }
     }
 
-    private int nextResultsVersion(Connection conn) throws SQLException {
-        try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT COALESCE(MAX(version), 0) + 1 AS v FROM competition_results")) {
-            ResultSet rs = stmt.executeQuery();
-            rs.next();
-            return rs.getInt("v");
+    public UUID upsertSchedule(@Nullable UUID id, String kind, String label, Instant startsAt,
+                               @Nullable Instant endsAt, @Nullable String notes) throws SQLException {
+        if (endsAt != null && endsAt.isBefore(startsAt)) {
+            throw new IllegalArgumentException("End time is before start time.");
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            if (id != null) {
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE competition_schedule SET kind = ?, label = ?, starts_at = ?, ends_at = ?, notes = ?, "
+                                + "updated_at = now() WHERE id = ?")) {
+                    stmt.setString(1, kind);
+                    stmt.setString(2, label);
+                    stmt.setTimestamp(3, Timestamp.from(startsAt));
+                    stmt.setTimestamp(4, endsAt == null ? null : Timestamp.from(endsAt));
+                    stmt.setString(5, notes == null ? "" : notes);
+                    stmt.setObject(6, id);
+                    if (stmt.executeUpdate() == 0) {
+                        throw new IllegalArgumentException("That schedule entry no longer exists.");
+                    }
+                    return id;
+                }
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "INSERT INTO competition_schedule (kind, label, starts_at, ends_at, notes) VALUES (?, ?, ?, ?, ?) RETURNING id")) {
+                stmt.setString(1, kind);
+                stmt.setString(2, label);
+                stmt.setTimestamp(3, Timestamp.from(startsAt));
+                stmt.setTimestamp(4, endsAt == null ? null : Timestamp.from(endsAt));
+                stmt.setString(5, notes == null ? "" : notes);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    rs.next();
+                    return rs.getObject(1, UUID.class);
+                }
+            }
+        }
+    }
+
+    public boolean deleteSchedule(UUID id) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement("DELETE FROM competition_schedule WHERE id = ?")) {
+            stmt.setObject(1, id);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    public void setTimezone(String zoneId) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            ensureStateRow(conn);
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE competition_state SET timezone = ?, updated_at = now() WHERE id = 1")) {
+                stmt.setString(1, zoneId);
+                stmt.executeUpdate();
+            }
+        }
+    }
+
+    /** Set or clear the fixed cutoff. Refused once frozen. */
+    public void setCutoff(@Nullable Instant at) throws SQLException {
+        if (money.isFrozen()) {
+            throw new IllegalStateException("The competition is already frozen; the cutoff can no longer change.");
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            ensureStateRow(conn);
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE competition_state SET final_cutoff_at = ?, updated_at = now() WHERE id = 1")) {
+                stmt.setTimestamp(1, at == null ? null : Timestamp.from(at));
+                stmt.executeUpdate();
+            }
+        }
+        checkCutoff();
+    }
+
+    /** Publish the latest results version. Requires the freeze to have happened. */
+    public int publishResults(boolean revealHidden) throws SQLException {
+        if (!money.isFrozen()) {
+            throw new IllegalStateException("Results are recorded at the final cutoff. Declare the cutoff first.");
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int version;
+                try (PreparedStatement stmt = conn.prepareStatement("SELECT COALESCE(max(version), 0) FROM competition_results");
+                     ResultSet rs = stmt.executeQuery()) {
+                    rs.next();
+                    version = rs.getInt(1);
+                }
+                if (version == 0) {
+                    throw new IllegalStateException("No results were recorded at the cutoff.");
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE competition_results SET reveal_hidden = ? WHERE version = ?")) {
+                    stmt.setBoolean(1, revealHidden);
+                    stmt.setInt(2, version);
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        "UPDATE competition_state SET results_published_at = now(), updated_at = now() WHERE id = 1")) {
+                    stmt.executeUpdate();
+                }
+                conn.commit();
+                return version;
+            } catch (SQLException | RuntimeException exception) {
+                conn.rollback();
+                throw exception;
+            }
         }
     }
 }

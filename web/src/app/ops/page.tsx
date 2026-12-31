@@ -1,118 +1,68 @@
 import type { Metadata } from "next";
-import { requireCapability } from "@/lib/dal";
-import { getHeartbeat } from "@/lib/commands";
 import Link from "next/link";
+import { CommandLog } from "@/components/ops/CommandLog";
+import { OpsHead } from "@/components/ops/OpsHead";
+import { requireCapability } from "@/lib/dal";
+import { formatMoney, formatWhen } from "@/lib/format";
+import { getCompetitionState, getOpsStatus, listTeams, recentCommands } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Operations Centre",
-};
+export const metadata: Metadata = { title: "Operations" };
+export const dynamic = "force-dynamic";
 
-function HeartbeatStatus({
-  heartbeat,
-  stale,
-  ageSeconds,
-}: {
-  heartbeat: Awaited<ReturnType<typeof getHeartbeat>>;
-  stale: boolean;
-  ageSeconds: number;
-}) {
-  if (!heartbeat) {
-    return (
-      <div className="ops-heartbeat ops-heartbeat--offline">
-        <span className="ops-heartbeat__dot" />
-        <span>Server offline — no heartbeat received</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`ops-heartbeat ${stale ? "ops-heartbeat--stale" : "ops-heartbeat--online"}`}>
-      <span className="ops-heartbeat__dot" />
-      <dl className="ops-heartbeat__stats">
-        <div>
-          <dt>Instance</dt>
-          <dd>{heartbeat.instanceId}</dd>
-        </div>
-        <div>
-          <dt>Processor</dt>
-          <dd>{heartbeat.processorState}</dd>
-        </div>
-        {heartbeat.tps != null && (
-          <div>
-            <dt>TPS</dt>
-            <dd>{heartbeat.tps.toFixed(1)}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Online</dt>
-          <dd>{heartbeat.onlineCount}</dd>
-        </div>
-        <div>
-          <dt>Queue</dt>
-          <dd>{heartbeat.queueDepth}</dd>
-        </div>
-        {heartbeat.pluginVersion && (
-          <div>
-            <dt>Version</dt>
-            <dd>{heartbeat.pluginVersion}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Beat age</dt>
-          <dd>{stale ? `${ageSeconds}s (stale)` : `${ageSeconds}s`}</dd>
-        </div>
-      </dl>
-    </div>
-  );
-}
+const EVENTS = [
+  ["capture", "Capture", "/ops/events/capture"], ["auction", "Auction", "/ops/events/auction"], ["acehunt", "Ace Hunt", "/ops/events/ace-hunt"],
+  ["gladiators", "Gladiators", "/ops/events/gladiator"], ["finale", "Finale", "/ops/events/finale"],
+] as const;
 
 export default async function OpsPage() {
-  const session = await requireCapability("admin");
-  const heartbeat = await getHeartbeat();
-
-  const now = new Date();
-  const ageMs = heartbeat ? now.getTime() - heartbeat.beatAt.getTime() : 0;
-  const stale = heartbeat ? ageMs > 15_000 : true;
-
+  const session = await requireCapability("admin_elevated");
+  const [status, comp, teams, commands] = await Promise.all([getOpsStatus(), getCompetitionState(), listTeams(), recentCommands({ limit: 12 })]);
+  const tz = comp.timezone;
   return (
-    <div className="ops-page">
-      <h1>Operations Centre</h1>
-      <p>Welcome, {session.username}.</p>
-
-      <section className="ops-section">
-        <h2>Server Status</h2>
-        <HeartbeatStatus heartbeat={heartbeat} stale={stale} ageSeconds={Math.round(ageMs / 1000)} />
-      </section>
-
-      <nav className="ops-section">
-        <h2>Modules</h2>
-        <ul className="ops-nav">
-          <li><Link href="/ops/accounts">Accounts</Link></li>
-          <li><Link href="/ops/teams">Teams</Link></li>
-          <li><Link href="/ops/economy">Economy</Link></li>
-          <li><Link href="/ops/events">Events</Link></li>
-          <li><Link href="/ops/schedule">Schedule</Link></li>
-          <li><Link href="/ops/audit">Audit Log</Link></li>
-        </ul>
-      </nav>
-
-      <section className="ops-section">
-        <h2>Admin Session</h2>
-        {session.mfaVerifiedAt ? (
-          <p className="ops-status ops-status--elevated">
-            Session elevated. Full command access available.
-          </p>
-        ) : (
-          <div>
-            <p className="ops-status">
-              Session not elevated. Sensitive operations require admin MFA.
-            </p>
-            <Link href="/ops/elevate" className="button button--secondary">
-              Elevate session
+    <>
+      <OpsHead title="Overview">Signed in as {session.username}{session.isOperator ? " (operator)" : ""}. Everything here is a request to the plugin; it checks permissions and game state again before acting.</OpsHead>
+      <div className="grid grid--3">
+        {EVENTS.map(([key, label, href]) => {
+          const e = status.pub[key] ?? {};
+          const live = e.active === true;
+          return (
+            <Link key={key} href={href} className="panel" style={{ textDecoration: "none" }}>
+              <div className="panel__title">{label} <span className={`chip ${live ? "chip--ok" : "chip--neutral"}`}>{live ? "Live" : "Idle"}</span></div>
+              <p className="muted">{live ? (typeof e.phase === "string" ? e.phase.toLowerCase().replace(/_/g, " ") : typeof e.status === "string" ? e.status.toLowerCase() : "running") : status.online ? "Not running" : "Server offline"}</p>
             </Link>
-          </div>
-        )}
+          );
+        })}
+        <Link href="/ops/schedule" className="panel" style={{ textDecoration: "none" }}>
+          <div className="panel__title">Competition <span className={`chip ${comp.resultsPublishedAt ? "chip--ok" : comp.frozenAt ? "chip--warn" : "chip--neutral"}`}>{comp.resultsPublishedAt ? "Results out" : comp.frozenAt ? "Bank closed" : "Running"}</span></div>
+          <p className="muted">{comp.finalCutoffAt ? `Cutoff ${formatWhen(comp.finalCutoffAt, tz)}` : "No final cutoff set"}</p>
+        </Link>
+      </div>
+      <div className="grid grid--2" style={{ marginTop: 16 }}>
+        <section className="panel">
+          <div className="panel__title">Team wealth <span className="panel__meta">true totals, ignoring visibility</span></div>
+          <ul className="rows">
+            {teams.map((t) => (
+              <li key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+                <span className="row__who"><span>{t.name}<span className="row__sub">{t.competitors} competitors · captain {t.captain ?? "none"}</span></span></span>
+                <span className="money">{formatMoney(t.wealth)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel">
+          <div className="panel__title">Server</div>
+          <dl className="kv">
+            <div><dt>Heartbeat</dt><dd>{status.ageSeconds == null ? "Never" : `${status.ageSeconds}s ago`}</dd></div>
+            <div><dt>Plugin</dt><dd>{status.pluginVersion ?? "—"}</dd></div>
+            <div><dt>Processor</dt><dd>{status.processorState ?? "—"}</dd></div>
+            <div><dt>Warnings</dt><dd>{status.warnings.length ? status.warnings.join("; ") : <span className="muted">None</span>}</dd></div>
+          </dl>
+        </section>
+      </div>
+      <section className="panel" style={{ marginTop: 16 }}>
+        <div className="panel__title">Recent commands <Link className="panel__meta" href="/ops/audit">Audit log</Link></div>
+        <CommandLog rows={commands} />
       </section>
-    </div>
+    </>
   );
 }

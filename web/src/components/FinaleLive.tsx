@@ -123,7 +123,6 @@ export function FinaleLive({ initial, pollMs = 3000 }: Props) {
       </div>
 
       <div className="finale-phase">
-        <div className="eyebrow">Day 5 finale</div>
         <h2>
           {phaseLabel(finale.phase)}
           {finale.paused && <span className="finale-paused"> paused</span>}
@@ -140,9 +139,9 @@ export function FinaleLive({ initial, pollMs = 3000 }: Props) {
           <div className="finale-card-head">
             <h3>Capture point {finale.capture_point} of 3</h3>
             {finale.capture_team_name && (
-              <span className="team-chip">
+              <span className="team-name">
                 <span
-                  className="team-dot"
+                  className="swatch"
                   style={{ background: teamColor(finale.capture_team_color) }}
                   aria-hidden="true"
                 />

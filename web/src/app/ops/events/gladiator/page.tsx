@@ -1,123 +1,60 @@
 import type { Metadata } from "next";
+import { CommandForm } from "@/components/CommandForm";
+import { CommandLog } from "@/components/ops/CommandLog";
+import { OpsHead } from "@/components/ops/OpsHead";
+import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
-import { getEventHeartbeat } from "../runtime";
 import { appQuery } from "@/lib/db-app";
-import Link from "next/link";
-import { EventCommandForm } from "../EventCommandForm";
+import { getOpsStatus, listAccounts, listTeams, recentCommands } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Gladiators — Ops",
-};
+export const metadata: Metadata = { title: "Gladiators — Ops" };
+export const dynamic = "force-dynamic";
 
 export default async function GladiatorOpsPage() {
-  await requireCapability("admin");
-  const hb = await getEventHeartbeat();
-  const gladiator = hb.runtime.gladiator as Record<string, unknown> | undefined;
-
-  const results = await appQuery<{
-    id: string;
-    session_id: string;
-    placement: string;
-    team_name: string | null;
-    team_color_hex: string | null;
-    player_username: string | null;
-    payout: string | null;
-    created_at: string;
-  }>(
-    `SELECT id, session_id, placement, team_name, team_color_hex,
-            player_username, payout, created_at
-     FROM public_gladiator_results
-     ORDER BY created_at DESC
-     LIMIT 50`,
-  );
-
+  await requireCapability("admin_elevated");
+  const [status, teams, accounts, log, fights] = await Promise.all([
+    getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "gladiators.", limit: 10 }),
+    appQuery<{ fight_id: string; bout_index: number; fight_kind: string; team_a_name: string | null; team_b_name: string | null; winning_team_name: string | null; status: string }>(
+      `SELECT fight_id, bout_index, fight_kind, team_a_name, team_b_name, winning_team_name, status FROM public_gladiator_results
+        WHERE session_id = (SELECT session_id FROM public_gladiator_results ORDER BY started_at DESC NULLS LAST LIMIT 1) ORDER BY bout_index`),
+  ]);
+  const g = status.pub.gladiators ?? {};
+  const teamOpts = teams.map((t) => ({ value: t.slug, label: t.name }));
+  const players = accounts.filter((a) => a.participation === "COMPETITOR").map((a) => ({ value: a.username, label: `${a.username}${a.teamName ? ` (${a.teamName})` : ""}` }));
+  const rv = "/ops/events/gladiator";
   return (
-    <div className="ops-page">
-      <h1>Gladiator Operations</h1>
-      <p className="me-subtitle">
-        <Link href="/ops/events">&larr; Events</Link>
-        {hb.stale && " — Server offline or stale"}
-      </p>
-
-      <section className="ops-section">
-        <h2>Live State</h2>
-        {!gladiator ? (
-          <p className="me-empty">No Gladiator runtime data available.</p>
-        ) : (
-          <div className="me-profile-card">
-            <div className="me-profile-row">
-              <span className="me-label">Phase</span>
-              <span>{(gladiator.phase as string) ?? "Idle"}</span>
-            </div>
-            {gladiator.currentFight != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Current fight</span>
-                <span>{JSON.stringify(gladiator.currentFight)}</span>
-              </div>
-            )}
-            {gladiator.boutsRemaining != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Bouts remaining</span>
-                <span>{String(gladiator.boutsRemaining)}</span>
-              </div>
-            )}
+    <>
+      <OpsHead title="Gladiators">Set each team’s three fighters, open the event, then run bouts one at a time. The payout runs once, after the last bout.</OpsHead>
+      <div className="grid grid--2">
+        <RuntimePanel title="Live state" online={status.online} active={g.active === true} idle="Gladiators isn’t open."
+          rows={[["Phase", str(g.phase)], ["Bout", typeof g.scheduleIndex === "number" && typeof g.scheduleLength === "number" ? `${Math.min(g.scheduleIndex + 1, g.scheduleLength)} of ${g.scheduleLength}` : null], ["Fight on", g.fightActive === true ? "Yes" : "No"], ["Fights recorded", g.fightsRecorded as number], ["Payout", g.payoutCompleted === true ? "Paid" : "Not yet"]]} />
+        <section className="panel">
+          <div className="panel__title">Run the event</div>
+          <div className="controls">
+            <CommandForm type="gladiators.open" submitLabel="Open" bare revalidate={rv} />
+            <CommandForm type="gladiators.fight" submitLabel="Bout" bare revalidate={rv} fields={{ action: { options: [{ value: "start", label: "Start bout" }, { value: "skip", label: "Skip bout" }, { value: "cancel", label: "Cancel bout" }] } }} />
+            <CommandForm type="gladiators.barriers" submitLabel="Barriers" bare revalidate={rv} fields={{ action: { options: [{ value: "fill", label: "Raise" }, { value: "clear", label: "Lower" }] } }} />
+            <CommandForm type="gladiators.payout" submitLabel="Pay out" bare revalidate={rv} confirm="Pays the gladiator rewards. Runs once per session." />
+            <CommandForm type="gladiators.stop" submitLabel="Stop" bare danger confirm="Ends Gladiators now." revalidate={rv} />
+            <CommandForm type="gladiators.reload" submitLabel="Reload config" bare revalidate={rv} />
           </div>
-        )}
-      </section>
-
-      <section className="ops-section">
-        <h2>Controls</h2>
-        <EventCommandForm
-          actions={[
-            { type: "gladiators.open", label: "Open session" },
-            { type: "gladiators.fight.start", label: "Start fight" },
-            { type: "gladiators.fight.skip", label: "Skip fight" },
-            { type: "gladiators.fight.cancel", label: "Cancel fight" },
-            { type: "gladiators.stop", label: "Stop session" },
-            { type: "gladiators.payout", label: "Payout results" },
-          ]}
-        />
-      </section>
-
-      <section className="ops-section">
-        <h2>Results ({results.length})</h2>
-        {results.length === 0 ? (
-          <p className="me-empty">No gladiator results yet.</p>
-        ) : (
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Placement</th>
-                <th>Player</th>
-                <th>Team</th>
-                <th className="ops-table__right">Payout</th>
-              </tr>
-            </thead>
-            <tbody>
-              {results.map((r) => (
-                <tr key={r.id}>
-                  <td>{new Date(r.created_at).toLocaleString()}</td>
-                  <td>{r.placement}</td>
-                  <td>{r.player_username ?? "—"}</td>
-                  <td>
-                    {r.team_name ? (
-                      <span style={r.team_color_hex ? { color: r.team_color_hex } : undefined}>
-                        {r.team_name}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="ops-table__right">
-                    {r.payout ? `$${parseInt(r.payout, 10).toLocaleString()}` : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+          <div style={{ marginTop: 12 }}><CommandForm type="gladiators.winner" title="Declare bout winner" submitLabel="Declare" compact revalidate={rv} fields={{ team: { options: teamOpts } }} /></div>
+        </section>
+      </div>
+      <div className="grid grid--3" style={{ marginTop: 16 }}>
+        <CommandForm type="gladiators.lineup" title="Set lineup" submitLabel="Save lineup" revalidate={rv} fields={{ team: { options: teamOpts }, p1: { label: "Fighter 1", options: players }, p2: { label: "Fighter 2", options: players }, p3: { label: "Fighter 3", options: players } }} />
+        <CommandForm type="gladiators.lineup_clear" title="Clear lineup" submitLabel="Clear" revalidate={rv} fields={{ team: { options: teamOpts } }} />
+        <CommandForm type="gladiators.quota" title="Fight quota" submitLabel="Set quota" revalidate={rv} fields={{ player: { options: players }, count: { label: "Fights" } }} />
+        <CommandForm type="gladiators.duel" title="Challenge duel" submitLabel="Set duel" revalidate={rv} fields={{ playerA: { label: "Player A", options: players }, playerB: { label: "Player B", options: players } }} />
+        <section className="cmd-form"><h3 className="cmd-form__title">Cancel pending duel</h3><div style={{ marginTop: 12 }}><CommandForm type="gladiators.duel_cancel" submitLabel="Cancel duel" bare revalidate={rv} /></div></section>
+      </div>
+      <div className="grid grid--2" style={{ marginTop: 16 }}>
+        <section className="panel">
+          <div className="panel__title">Bouts</div>
+          {fights.length === 0 ? <p className="muted">No bouts recorded yet.</p> : <ul className="ledger">{fights.map((f) => <li key={f.fight_id}><span className="num">{f.bout_index + 1}</span><span>{f.team_a_name ?? "?"} vs {f.team_b_name ?? "?"}<span className="row__sub">{f.fight_kind.toLowerCase()} · {f.status.toLowerCase()}</span></span><span>{f.winning_team_name ?? "—"}</span></li>)}</ul>}
+        </section>
+        <section className="panel"><div className="panel__title">Recent Gladiators commands</div><CommandLog rows={log} empty="No Gladiators commands yet." /></section>
+      </div>
+    </>
   );
 }

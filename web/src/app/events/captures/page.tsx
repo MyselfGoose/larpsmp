@@ -17,23 +17,19 @@ export default async function CapturesPage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/events">
-        ← Events
-      </Link>
-      <h1 className="page-title">Capture history</h1>
-      <p className="page-sub">Each completed capture point, newest first.</p>
+    <div className="container page">
+      <div className="page-head"><div><div className="crumbs"><Link href="/events">Events</Link></div><h1 className="page-title">Capture history</h1><p className="page-sub">Each completed capture point, newest first.</p></div></div>
       {failed ? (
         <ErrorState title="Capture history unavailable" />
       ) : rows && rows.length > 0 ? (
-        <div className="board">
-          <table className="standings">
+        <div className="table-wrap" tabIndex={0}>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Day</th>
                 <th scope="col">Point</th>
                 <th scope="col">Winner</th>
-                <th scope="col" className="right">
+                <th scope="col" className="num">
                   When
                 </th>
               </tr>
@@ -42,7 +38,7 @@ export default async function CapturesPage() {
               {rows.map((c) => (
                 <tr key={c.capture_id}>
                   <td data-area="name">{c.day_key}</td>
-                  <td data-area="meta" className="sub">
+                  <td data-area="meta" className="muted">
                     {c.point_id}
                   </td>
                   <td data-area="meta">
@@ -53,7 +49,7 @@ export default async function CapturesPage() {
                       id={c.winning_team_id}
                     />
                   </td>
-                  <td data-area="value" className="right sub" title={formatDateTime(c.completed_at)}>
+                  <td data-area="value" className="num muted" title={formatDateTime(c.completed_at)}>
                     {timeAgo(c.completed_at)}
                   </td>
                 </tr>
@@ -66,6 +62,6 @@ export default async function CapturesPage() {
           Capture winners appear here once points are contested.
         </EmptyState>
       )}
-    </>
+    </div>
   );
 }

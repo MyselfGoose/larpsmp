@@ -1,35 +1,29 @@
+import { BoardTabs } from "@/components/BoardTabs";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
-import { EmptyState, ErrorState } from "@/components/ui";
+import { EmptyState, ErrorState, PageHead } from "@/components/ui";
+import { getSession } from "@/lib/session";
 import { getKillStandings } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kill leaders" };
 
-export default async function KillLeaderboardPage() {
+export default async function Page() {
   let rows;
-  let failed = false;
   try {
     rows = await getKillStandings();
   } catch (error) {
-    console.error("kill leaderboard failed:", error);
-    failed = true;
+    console.error("kills leaderboard failed:", error);
+    return <div className="container page"><ErrorState /></div>;
   }
-
+  const me = (await getSession().catch(() => null))?.username;
   return (
-    <>
-      <h1 className="page-title">Kill leaders</h1>
-      <p className="page-sub">
-        Competitor-versus-competitor kills only. Event kills and friendly fire don’t count.
-      </p>
-      {failed ? (
-        <ErrorState />
-      ) : rows && rows.length > 0 ? (
-        <LiveLeaderboard variant="kills" endpoint="/api/standings/kills" initialRows={rows} />
+    <div className="container page">
+      <PageHead title="Kill leaders" sub="Competitor-on-competitor kills outside events. Event kills and friendly fire don’t count here."><BoardTabs current="kills" /></PageHead>
+      {rows.length > 0 ? (
+        <div style={{ maxWidth: 760 }}><LiveLeaderboard variant="kills" endpoint="/api/standings/kills" initialRows={rows} highlight={me} /></div>
       ) : (
-        <EmptyState title="No kills recorded yet">
-          The kill board fills in as competitors fight.
-        </EmptyState>
+        <EmptyState title="No kills yet">The first death payout puts someone on this board.</EmptyState>
       )}
-    </>
+    </div>
   );
 }

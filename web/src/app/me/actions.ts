@@ -24,8 +24,8 @@ export async function revokeSessionAction(
   if (!session) return { error: "Not signed in." };
 
   const sessionId = formData.get("sessionId");
-  if (typeof sessionId !== "string" || !sessionId) {
-    return { error: "Missing session ID." };
+  if (typeof sessionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+    return { error: "Session not found or already revoked." };
   }
 
   const revoked = await revokeSessionById(sessionId, session.accountId);

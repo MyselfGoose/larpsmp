@@ -71,6 +71,11 @@ export async function requireValidOrigin(): Promise<void> {
     throw new Error("Missing Origin header");
   }
 
+  // In production the exact site origin must be configured; never fall back to "any origin".
+  if (!siteOrigin && process.env.NODE_ENV === "production") {
+    throw new Error("SITE_ORIGIN is not configured");
+  }
+
   if (siteOrigin && origin !== siteOrigin) {
     throw new Error("Invalid Origin header");
   }

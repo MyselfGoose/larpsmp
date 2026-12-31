@@ -1,128 +1,46 @@
 import type { Metadata } from "next";
+import { CommandForm } from "@/components/CommandForm";
+import { CommandLog } from "@/components/ops/CommandLog";
+import { OpsHead } from "@/components/ops/OpsHead";
+import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
-import { getEventHeartbeat } from "../runtime";
-import { appQuery } from "@/lib/db-app";
-import Link from "next/link";
-import { EventCommandForm } from "../EventCommandForm";
+import { getOpsStatus, recentCommands } from "@/lib/private/ops";
 
-export const metadata: Metadata = {
-  title: "Finale — Ops",
-};
+export const metadata: Metadata = { title: "Finale — Ops" };
+export const dynamic = "force-dynamic";
 
 export default async function FinaleOpsPage() {
-  await requireCapability("admin");
-  const hb = await getEventHeartbeat();
-  const finale = hb.runtime.finale as Record<string, unknown> | undefined;
-
-  const live = await appQuery<{
-    session_id: string;
-    phase: string;
-    stage_number: string | null;
-    capture_percent: string | null;
-    team_name: string | null;
-    team_color_hex: string | null;
-    team_points: string | null;
-  }>(
-    `SELECT session_id, phase, stage_number, capture_percent,
-            team_name, team_color_hex, team_points
-     FROM public_finale_live
-     ORDER BY team_points DESC NULLS LAST`,
-  );
-
+  await requireCapability("admin_elevated");
+  const [status, log] = await Promise.all([getOpsStatus(), recentCommands({ typePrefix: "finale.", limit: 10 })]);
+  const f = status.pub.finale ?? {};
+  const intel = status.intel.finale ?? {};
+  const rv = "/ops/events/finale";
+  const problems = [
+    typeof intel.restoreFailures === "number" && intel.restoreFailures > 0 ? `${intel.restoreFailures} body restore failure(s)` : null,
+    intel.eggRewardPending === true ? "An egg reward is pending settlement" : null,
+    intel.capturePending === true ? "A capture reward is pending settlement" : null,
+  ].filter(Boolean) as string[];
   return (
-    <div className="ops-page">
-      <h1>Finale Operations</h1>
-      <p className="me-subtitle">
-        <Link href="/ops/events">&larr; Events</Link>
-        {hb.stale && " — Server offline or stale"}
-      </p>
-
-      <section className="ops-section">
-        <h2>Live State</h2>
-        {!finale ? (
-          <p className="me-empty">No Finale runtime data available.</p>
-        ) : (
-          <div className="me-profile-card">
-            <div className="me-profile-row">
-              <span className="me-label">Phase</span>
-              <span>{(finale.phase as string) ?? "Idle"}</span>
-            </div>
-            {finale.stage != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Stage</span>
-                <span>{String(finale.stage)}</span>
-              </div>
-            )}
-            {finale.eggCarrier != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Egg carrier</span>
-                <span>{String(finale.eggCarrier)}</span>
-              </div>
-            )}
-            {finale.eggsCollected != null && (
-              <div className="me-profile-row">
-                <span className="me-label">Eggs collected</span>
-                <span>{String(finale.eggsCollected)}</span>
-              </div>
-            )}
+    <>
+      <OpsHead title="Finale">Day 5: two capture stages with intermissions, then the five-egg escape. Pause stops timers for everyone.</OpsHead>
+      {problems.length ? <p className="callout callout--warn" style={{ marginBottom: 16 }}>{problems.join(" · ")}</p> : null}
+      <div className="grid grid--2">
+        <RuntimePanel title="Live state" online={status.online} active={f.active === true} idle="The finale isn’t running."
+          rows={[["Phase", str(f.phase)], ["Stage", f.stage as number], ["Paused", f.paused === true ? "Yes" : "No"], ["Capture point", typeof f.capturePointIndex === "number" ? f.capturePointIndex + 1 : null], ["Egg", typeof f.eggIndex === "number" ? `${f.eggIndex} · ${str(f.eggState) ?? ""}` : null], ["Eggs delivered", f.eggsDelivered as number], ["Participants", f.participants as number]]} />
+        <section className="panel">
+          <div className="panel__title">Controls</div>
+          <div className="controls">
+            <CommandForm type="finale.start" submitLabel="Start finale" bare revalidate={rv} confirm="Teleports and kits every competitor." />
+            <CommandForm type="finale.pause" submitLabel="Pause" bare revalidate={rv} />
+            <CommandForm type="finale.resume" submitLabel="Resume" bare revalidate={rv} />
+            <CommandForm type="finale.skip_stage" submitLabel="Skip stage" bare revalidate={rv} confirm="Moves straight to the next stage." />
+            <CommandForm type="finale.egg" submitLabel="Egg" bare revalidate={rv} fields={{ action: { options: [{ value: "return", label: "Return egg" }, { value: "skip", label: "Skip egg" }] } }} />
+            <CommandForm type="finale.stop" submitLabel="Stop finale" bare danger confirm="Ends the finale for everyone." revalidate={rv} />
+            <CommandForm type="finale.reload" submitLabel="Reload config" bare revalidate={rv} />
           </div>
-        )}
-      </section>
-
-      <section className="ops-section">
-        <h2>Controls</h2>
-        <EventCommandForm
-          actions={[
-            { type: "finale.start", label: "Start finale" },
-            { type: "finale.pause", label: "Pause finale" },
-            { type: "finale.resume", label: "Resume finale" },
-            { type: "finale.skip_stage", label: "Skip stage" },
-            { type: "finale.egg.return", label: "Return egg" },
-            { type: "finale.egg.skip", label: "Skip egg" },
-            { type: "finale.stop", label: "Stop finale" },
-          ]}
-        />
-      </section>
-
-      <section className="ops-section">
-        <h2>Finale Live Data</h2>
-        {live.length === 0 ? (
-          <p className="me-empty">No finale live data.</p>
-        ) : (
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Team</th>
-                <th>Phase</th>
-                <th>Stage</th>
-                <th className="ops-table__right">Points</th>
-                <th className="ops-table__right">Capture %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {live.map((r, i) => (
-                <tr key={i}>
-                  <td>
-                    {r.team_name ? (
-                      <span style={r.team_color_hex ? { color: r.team_color_hex } : undefined}>
-                        {r.team_name}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>{r.phase}</td>
-                  <td>{r.stage_number ?? "—"}</td>
-                  <td className="ops-table__right">{r.team_points ?? "—"}</td>
-                  <td className="ops-table__right">
-                    {r.capture_percent ? `${parseFloat(r.capture_percent).toFixed(1)}%` : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </div>
+        </section>
+      </div>
+      <section className="panel" style={{ marginTop: 16 }}><div className="panel__title">Recent finale commands</div><CommandLog rows={log} empty="No finale commands yet." /></section>
+    </>
   );
 }

@@ -40,3 +40,25 @@ Quick smoke after `./scripts/dev-server.sh`:
 6. `/larp teams` dialog: assign team, captain, tier
 7. Sidebar Team Money updates when roster or balances change
 8. Restart Paper; confirm wallets, teams, tiers, bodies persist
+
+## Website end-to-end tests (Playwright, 2026-12-31)
+
+Runs against the **local dev stack only** (the config refuses any non-localhost URL):
+
+1. Postgres (Docker, 5433) with the dev fixtures (`scripts/seed-dev-fixtures.sql`): fixture players use
+   `@fixture.invalid` emails and share one dev-only password. Never give a real account that password.
+2. Paper with the plugin and the dev mail sink: `LARPSMP_EMAIL_MODE=sink` (admin codes are written to
+   `dev-server/plugins/MoneyEvent/mail-sink/` instead of being emailed).
+3. `cd web && npm run dev`, then:
+
+```bash
+cd web && LARP_FIXTURE_PASSWORD='<dev fixture password>' npm run e2e
+```
+
+Global setup signs in `rex` (captain), `tom` (member) and `ana` (admin) and runs the real admin MFA flow
+for `ana`, including one deliberately wrong code. Admin codes are capped at 6 per account per hour, so a
+still-valid elevated session in `web/e2e/.auth/` is reused; `E2E_FRESH_MFA=1` forces a new code. Some
+tests send real (state-preserving) commands, so never run the suite against real competition data.
+
+Helpers: `node scripts/shots.mjs <outDir> <baseUrl> <paths> [widths] [storageState]` (screenshots) and
+`node scripts/page-audit.mjs <baseUrl> <paths> [widths] [storageState]` (overflow, console errors, axe).

@@ -38,14 +38,29 @@ export function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
+/** Minecraft colour names (how teams store colour) to text-safe inks on the MINT ground. */
+const TEAM_INK: Record<string, string> = {
+  red: "#EA5A42", dark_red: "#D9533F", blue: "#7D93FF", dark_blue: "#7D93FF", aqua: "#4FD1D9",
+  dark_aqua: "#4FB8C0", yellow: "#E9B53A", gold: "#E3B341", green: "#7DD58A", dark_green: "#6CC07A",
+  light_purple: "#C08BFF", dark_purple: "#B07CF0", white: "#ECEDE6", gray: "#A7ADA3", dark_gray: "#8C9289",
+  black: "#A7ADA3",
+};
+const HEX_INK: Record<string, string> = { "#5555FF": "#7D93FF", "#FF5555": "#EA5A42", "#FFFF55": "#E9B53A" };
+
+/** Safe CSS colour for a team, from a colour name or #RRGGBB; never passes arbitrary DB text to CSS. */
+export function teamInk(color: string | null | undefined): string {
+  if (!color) return "#A7ADA3";
+  const key = color.trim().toLowerCase();
+  if (TEAM_INK[key]) return TEAM_INK[key];
+  const upper = key.toUpperCase();
+  if (HEX_INK[upper]) return HEX_INK[upper];
+  if (/^#[0-9A-F]{6}$/.test(upper)) return upper;
+  return "#A7ADA3";
+}
+
 /** Normalize a team color to a safe CSS hex; returns a neutral accent when unrecognized. */
 export function teamColor(hex: string | null | undefined): string {
-  if (!hex) return "var(--accent-neutral)";
-  const upper = hex.toUpperCase();
-  if (TEAM_HEX.has(upper)) return upper;
-  // Accept any plausible #RRGGBB the DB provides, else neutral (never inject arbitrary CSS).
-  if (/^#[0-9A-F]{6}$/.test(upper)) return upper;
-  return "var(--accent-neutral)";
+  return teamInk(hex);
 }
 
 /** Tier label, e.g. 1 -> "Tier 1"; null -> "—". */
@@ -121,4 +136,19 @@ export function teamHref(slug: string | null | undefined, id: string): string {
 /** URL path for a player profile. */
 export function playerHref(username: string): string {
   return `/players/${encodeURIComponent(username)}`;
+}
+
+/** Time of day in the competition zone, e.g. "14:20". */
+export function formatClock(when: Date, timeZone = "Europe/London"): string {
+  return when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+}
+
+/** Day + time in the competition zone, e.g. "Sat 2 Jan, 19:00". */
+export function formatWhen(when: Date, timeZone = "Europe/London"): string {
+  return when.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
+}
+
+/** Short zone label, e.g. "GMT" / "BST". */
+export function zoneLabel(when: Date, timeZone = "Europe/London"): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "short" }).formatToParts(when).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
 }

@@ -27,6 +27,10 @@ describe("cross-language Argon2id compatibility", () => {
     const valid = await verify(nodeHash, FIXTURE_PASSWORD);
     assert.ok(valid, "Node should verify its own hash");
 
+    // The fixture is committed: only (re)write it when missing or no longer valid.
+    if (existsSync(NODE_HASH_FILE) && (await verify(readFileSync(NODE_HASH_FILE, "utf-8").trim(), FIXTURE_PASSWORD))) {
+      return;
+    }
     mkdirSync(FIXTURE_DIR, { recursive: true });
     writeFileSync(NODE_HASH_FILE, nodeHash, "utf-8");
   });

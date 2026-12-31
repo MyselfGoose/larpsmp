@@ -1,3 +1,4 @@
+import { walletDelta } from "@/lib/wallet-labels";
 import "server-only";
 import { appQuery } from "../db-app";
 
@@ -27,7 +28,7 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
     tier: string | null;
     is_captain: boolean;
     participation: string | null;
-    balance: string;
+    balance: number | string;
     balance_hidden: boolean;
   }>(
     `SELECT
@@ -43,8 +44,8 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
        COALESCE(hba.account_id IS NOT NULL, false) AS balance_hidden
      FROM accounts a
      LEFT JOIN account_participation ap ON ap.account_id = a.id
-     LEFT JOIN team_memberships tm ON tm.account_id = a.id
-     LEFT JOIN teams t ON t.id = tm.team_id
+     LEFT JOIN team_memberships tm ON tm.account_id = a.id AND EXISTS (SELECT 1 FROM teams x WHERE x.id = tm.team_id AND x.archived_at IS NULL)
+     LEFT JOIN teams t ON t.id = tm.team_id AND t.archived_at IS NULL
      LEFT JOIN competitor_tiers ct ON ct.account_id = a.id
      LEFT JOIN wallets w ON w.account_id = a.id
      LEFT JOIN hidden_balance_accounts hba ON hba.account_id = a.id
@@ -60,25 +61,22 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
   let contributionPercent: number | null = null;
 
   if (r.team_id) {
-    const rankRows = await appQuery<{ rank: string }>(
-      `SELECT COUNT(*) + 1 AS rank FROM wallets
-       WHERE balance > (SELECT COALESCE(balance, 0) FROM wallets WHERE account_id = $1)
-         AND account_id IN (SELECT account_id FROM account_participation WHERE competitor = true)`,
+    // Rank and team wealth follow the same visibility rules as the in-game sidebar and the
+    // public site: hidden balances have no public rank, hidden team totals stay hidden here too.
+    const rankRows = await appQuery<{ rank: number }>(
+      `SELECT rank FROM public_player_standings WHERE account_id = $1`,
       [accountId],
     );
-    rank = parseInt(rankRows[0]?.rank ?? "0", 10);
+    rank = rankRows[0]?.rank != null ? Number(rankRows[0].rank) : null;
 
-    const twRows = await appQuery<{ wealth: string }>(
-      `SELECT COALESCE(SUM(w.balance), 0) AS wealth
-       FROM wallets w
-       JOIN team_memberships tm ON tm.account_id = w.account_id
-       WHERE tm.team_id = $1`,
+    const twRows = await appQuery<{ wealth: number | null }>(
+      `SELECT wealth FROM public_team_standings WHERE team_id = $1`,
       [r.team_id],
     );
-    teamWealth = parseInt(twRows[0]?.wealth ?? "0", 10);
+    teamWealth = twRows[0]?.wealth != null ? Number(twRows[0].wealth) : null;
 
-    if (teamWealth > 0) {
-      contributionPercent = Math.round((parseInt(r.balance, 10) / teamWealth) * 100);
+    if (teamWealth != null && teamWealth > 0 && r.participation === "COMPETITOR") {
+      contributionPercent = Math.round((Number(r.balance) / teamWealth) * 100);
     }
   }
 
@@ -91,7 +89,7 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
     tier: r.tier,
     isCaptain: r.is_captain,
     participation: r.participation,
-    balance: parseInt(r.balance, 10),
+    balance: Number(r.balance),
     balanceHidden: r.balance_hidden,
     rank,
     teamWealth,
@@ -102,37 +100,52 @@ export async function getPlayerProfile(accountId: string): Promise<PlayerProfile
 export interface WalletEntry {
   id: string;
   type: string;
-  amount: number;
-  balanceBefore: number | null;
+  /** Signed from this player's point of view: positive = money in. */
+  delta: number;
   balanceAfter: number | null;
   reason: string | null;
+  counterparty: string | null;
   createdAt: string;
 }
 
+/** The player's own ledger (successful rows only), newest first. */
 export async function getWalletHistory(
   accountId: string,
   limit: number = 50,
   offset: number = 0,
 ): Promise<{ entries: WalletEntry[]; total: number }> {
-  const countRows = await appQuery<{ cnt: string }>(
-    `SELECT COUNT(*)::text AS cnt FROM wallet_transactions WHERE account_id = $1`,
+  const countRows = await appQuery<{ cnt: number }>(
+    `SELECT COUNT(*)::int AS cnt FROM wallet_transactions
+     WHERE status = 'SUCCESS' AND (source_account_id = $1 OR destination_account_id = $1)`,
     [accountId],
   );
-  const total = parseInt(countRows[0]?.cnt ?? "0", 10);
+  const total = countRows[0]?.cnt ?? 0;
 
   const rows = await appQuery<{
     id: string;
     type: string;
-    amount: string;
-    balance_before: string | null;
-    balance_after: string | null;
-    reason: string | null;
+    amount: number;
+    is_out: boolean;
+    single: boolean;
+    balance_before: number | null;
+    balance_after: number | null;
+    reason: string;
+    counterparty: string | null;
     created_at: string;
   }>(
-    `SELECT id, type, amount, balance_before, balance_after, reason, created_at
-     FROM wallet_transactions
-     WHERE account_id = $1
-     ORDER BY created_at DESC
+    `SELECT wt.id, wt.type, wt.amount,
+            (wt.source_account_id = $1) AS is_out,
+            (wt.destination_account_id IS NULL) AS single,
+            CASE WHEN wt.source_account_id = $1 THEN wt.source_balance_before ELSE wt.destination_balance_before END AS balance_before,
+            CASE WHEN wt.source_account_id = $1 THEN wt.source_balance_after ELSE wt.destination_balance_after END AS balance_after,
+            wt.reason,
+            CASE WHEN wt.source_account_id = $1 THEN da.username ELSE sa.username END AS counterparty,
+            wt.created_at
+     FROM wallet_transactions wt
+     LEFT JOIN accounts sa ON sa.id = wt.source_account_id
+     LEFT JOIN accounts da ON da.id = wt.destination_account_id
+     WHERE wt.status = 'SUCCESS' AND (wt.source_account_id = $1 OR wt.destination_account_id = $1)
+     ORDER BY wt.created_at DESC, wt.id
      LIMIT $2 OFFSET $3`,
     [accountId, limit, offset],
   );
@@ -141,10 +154,12 @@ export async function getWalletHistory(
     entries: rows.map((r) => ({
       id: r.id,
       type: r.type,
-      amount: parseInt(r.amount, 10),
-      balanceBefore: r.balance_before ? parseInt(r.balance_before, 10) : null,
-      balanceAfter: r.balance_after ? parseInt(r.balance_after, 10) : null,
-      reason: r.reason,
+      // Single-wallet rows (ADD/REMOVE/SET/STARTING_BALANCE) store the wallet as the source, so the
+      // direction comes from the wallet's own before/after balances, not from which side it is on.
+      delta: walletDelta(r),
+      balanceAfter: r.balance_after,
+      reason: r.reason || null,
+      counterparty: r.counterparty,
       createdAt: r.created_at,
     })),
     total,
@@ -153,12 +168,12 @@ export async function getWalletHistory(
 
 export interface KillRecord {
   id: string;
-  killerAccountId: string;
   killerUsername: string;
-  victimAccountId: string;
   victimUsername: string;
-  killerTeamName: string | null;
-  victimTeamName: string | null;
+  otherTeamName: string | null;
+  cause: string;
+  eventKill: boolean;
+  friendlyFire: boolean;
   createdAt: string;
 }
 
@@ -166,54 +181,48 @@ export async function getPlayerKills(accountId: string): Promise<{
   kills: KillRecord[];
   deaths: KillRecord[];
 }> {
-  const killRows = await appQuery<{
-    id: string;
+  const rows = await appQuery<{
+    death_id: string;
     killer_account_id: string;
     killer_username: string;
-    victim_account_id: string;
     victim_username: string;
-    killer_team_name: string | null;
-    victim_team_name: string | null;
+    other_team_name: string | null;
+    cause: string;
+    event_kill: boolean;
+    friendly_fire: boolean;
     created_at: string;
   }>(
-    `SELECT ck.id, ck.killer_account_id,
-       ka.username AS killer_username, ck.victim_account_id,
-       va.username AS victim_username,
-       kt.display_name AS killer_team_name, vt.display_name AS victim_team_name,
-       ck.created_at
+    `SELECT ck.death_id, ck.killer_account_id,
+            ka.username AS killer_username, va.username AS victim_username,
+            ot.display_name AS other_team_name,
+            ck.cause, ck.event_kill, ck.friendly_fire, ck.created_at
      FROM combat_kills ck
      JOIN accounts ka ON ka.id = ck.killer_account_id
      JOIN accounts va ON va.id = ck.victim_account_id
-     LEFT JOIN team_memberships ktm ON ktm.account_id = ck.killer_account_id
-     LEFT JOIN teams kt ON kt.id = ktm.team_id
-     LEFT JOIN team_memberships vtm ON vtm.account_id = ck.victim_account_id
-     LEFT JOIN teams vt ON vt.id = vtm.team_id
+     LEFT JOIN team_memberships otm
+       ON otm.account_id = CASE WHEN ck.killer_account_id = $1 THEN ck.victim_account_id ELSE ck.killer_account_id END
+     LEFT JOIN teams ot ON ot.id = otm.team_id AND ot.archived_at IS NULL
      WHERE ck.killer_account_id = $1 OR ck.victim_account_id = $1
-     ORDER BY ck.created_at DESC`,
+     ORDER BY ck.created_at DESC
+     LIMIT 200`,
     [accountId],
   );
 
   const kills: KillRecord[] = [];
   const deaths: KillRecord[] = [];
-
-  for (const r of killRows) {
+  for (const r of rows) {
     const record: KillRecord = {
-      id: r.id,
-      killerAccountId: r.killer_account_id,
+      id: r.death_id,
       killerUsername: r.killer_username,
-      victimAccountId: r.victim_account_id,
       victimUsername: r.victim_username,
-      killerTeamName: r.killer_team_name,
-      victimTeamName: r.victim_team_name,
+      otherTeamName: r.other_team_name,
+      cause: r.cause,
+      eventKill: r.event_kill,
+      friendlyFire: r.friendly_fire,
       createdAt: r.created_at,
     };
-    if (r.killer_account_id === accountId) {
-      kills.push(record);
-    } else {
-      deaths.push(record);
-    }
+    (r.killer_account_id === accountId ? kills : deaths).push(record);
   }
-
   return { kills, deaths };
 }
 
@@ -241,7 +250,7 @@ export async function getTeamRoster(
     username: string;
     tier: string | null;
     is_captain: boolean;
-    balance: string;
+    balance: number | string;
     is_hidden: boolean;
   }>(
     `SELECT
@@ -270,8 +279,47 @@ export async function getTeamRoster(
       username: r.username,
       tier: r.tier,
       isCaptain: r.is_captain,
-      balance: visible ? parseInt(r.balance, 10) : null,
+      balance: visible ? Number(r.balance) : null,
       balanceVisible: visible,
     };
   });
+}
+
+export interface AuctionRepState {
+  /** Open (SETUP/ACTIVE) auction session, if any. */
+  sessionOpen: boolean;
+  /** Bidders lock once the first lot opens. */
+  locked: boolean;
+  rep: string | null;
+  candidates: string[];
+}
+
+/** The team's auction bidder for the current session, and who the captain may pick. */
+export async function getAuctionRep(teamId: string): Promise<AuctionRepState> {
+  const sessions = await appQuery<{ session_id: string; locked: boolean }>(
+    `SELECT s.session_id,
+            EXISTS (SELECT 1 FROM public_auction_lots l WHERE l.session_id = s.session_id AND l.opened_at IS NOT NULL) AS locked
+       FROM auction_sessions s
+      WHERE s.status IN ('SETUP', 'ACTIVE')
+      ORDER BY s.started_at DESC LIMIT 1`,
+    [],
+  );
+  const candidates = await appQuery<{ username: string }>(
+    `SELECT a.username FROM team_memberships tm
+       JOIN accounts a ON a.id = tm.account_id
+       JOIN account_participation p ON p.account_id = tm.account_id AND p.competitor
+      WHERE tm.team_id = $1 ORDER BY a.username`,
+    [teamId],
+  );
+  const session = sessions[0];
+  let rep: string | null = null;
+  if (session) {
+    const reps = await appQuery<{ username: string }>(
+      `SELECT a.username FROM auction_representatives r JOIN accounts a ON a.id = r.account_id
+        WHERE r.session_id = $1 AND r.team_id = $2 ORDER BY r.registered_at DESC LIMIT 1`,
+      [session.session_id, teamId],
+    );
+    rep = reps[0]?.username ?? null;
+  }
+  return { sessionOpen: !!session, locked: session?.locked ?? false, rep, candidates: candidates.map((c) => c.username) };
 }

@@ -1,0 +1,28 @@
+.root { position: fixed; inset: 0; overflow: auto; z-index: 50; background: #E9E4D6; color: #1D2420; font-family: var(--lab-dossier-sans), system-ui; font-feature-settings: "tnum";
+  background-image: linear-gradient(#1D242012 1px, transparent 1px), linear-gradient(90deg, #1D242012 1px, transparent 1px); background-size: 48px 48px; }
+.sheet { max-width: 1180px; margin: 24px auto; padding: 0 clamp(12px, 3vw, 32px); }
+.frame { border: 2px solid #1D2420; background: #F3EFE4; }
+.title { display: grid; grid-template-columns: 1fr auto auto; border-bottom: 2px solid #1D2420; }
+.title > div { padding: 12px 16px; border-right: 1px solid #1D2420; font: 600 12px var(--lab-dossier-mono); text-transform: uppercase; letter-spacing: .08em; }
+.title > div:last-child { border-right: 0; }
+.title h1 { margin: 4px 0 0; font: 600 26px/1 var(--lab-dossier-sans); letter-spacing: -.01em; text-transform: none; }
+.stamp { display: inline-block; border: 2px solid #B23524; color: #B23524; padding: 2px 8px; transform: rotate(-3deg); font: 600 12px var(--lab-dossier-mono); }
+.body { display: grid; grid-template-columns: 1.2fr 1fr; }
+.cell { padding: 16px; border-right: 1px solid #1D2420; }
+.cell:last-child { border-right: 0; }
+.ref { font: 600 11px var(--lab-dossier-mono); color: #5B625C; letter-spacing: .1em; }
+.team { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px dashed #1D242055; }
+.team .tag { width: 40px; height: 40px; display: grid; place-items: center; border: 2px solid currentColor; font: 600 14px var(--lab-dossier-mono); }
+.team .n { font: 600 20px var(--lab-dossier-sans); }
+.team .w { font: 600 26px var(--lab-dossier-mono); }
+.file { font: 400 14px/1.45 var(--lab-dossier-mono); }
+.file li { padding: 6px 0; border-bottom: 1px dotted #1D242055; }
+.file time { color: #5B625C; margin-right: 10px; }
+.dossiers { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid #1D2420; }
+.card { padding: 14px 16px; border-right: 1px solid #1D2420; border-bottom: 1px solid #1D2420; font: 400 13px var(--lab-dossier-mono); }
+.card b { display: block; font: 600 17px var(--lab-dossier-sans); }
+@media (max-width: 760px) {
+  .title { grid-template-columns: 1fr; } .title > div { border-right: 0; border-bottom: 1px solid #1D2420; }
+  .body { grid-template-columns: 1fr; } .cell { border-right: 0; border-bottom: 1px solid #1D2420; }
+  .dossiers { grid-template-columns: 1fr 1fr; }
+}

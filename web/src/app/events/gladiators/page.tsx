@@ -25,12 +25,8 @@ export default async function GladiatorsPage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/events">
-        ← Events
-      </Link>
-      <h1 className="page-title">Gladiators</h1>
-      <p className="page-sub">Fight outcomes grouped by session.</p>
+    <div className="container page">
+      <div className="page-head"><div><div className="crumbs"><Link href="/events">Events</Link></div><h1 className="page-title">Gladiators</h1><p className="page-sub">Fight outcomes grouped by session.</p></div></div>
       {failed ? (
         <ErrorState title="Gladiators history unavailable" />
       ) : sessions.size > 0 ? (
@@ -45,16 +41,16 @@ export default async function GladiatorsPage() {
                     {fights.length} bout{fights.length === 1 ? "" : "s"}
                   </span>
                 </h2>
-                {when ? <span className="sub">{formatDateTime(when)}</span> : null}
+                {when ? <span className="muted">{formatDateTime(when)}</span> : null}
               </div>
-              <div className="board">
-                <table className="standings">
+              <div className="table-wrap" tabIndex={0}>
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Bout</th>
                       <th scope="col">Matchup</th>
                       <th scope="col">Winner</th>
-                      <th scope="col" className="right">
+                      <th scope="col" className="num">
                         Status
                       </th>
                     </tr>
@@ -68,19 +64,19 @@ export default async function GladiatorsPage() {
                         <td data-area="name">
                           <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                             <TeamChip name={f.team_a_name} color={f.team_a_color} link={false} />
-                            <span className="sub">vs</span>
+                            <span className="muted">vs</span>
                             <TeamChip name={f.team_b_name} color={f.team_b_color} link={false} />
                           </span>
-                          <div className="sub">{humanizeToken(f.fight_kind)}</div>
+                          <div className="muted">{humanizeToken(f.fight_kind)}</div>
                         </td>
                         <td data-area="meta">
                           {f.winning_team_name ? (
                             <TeamChip name={f.winning_team_name} color={f.winning_team_color} link={false} />
                           ) : (
-                            <span className="sub">—</span>
+                            <span className="muted">—</span>
                           )}
                         </td>
-                        <td data-area="value" className="right">
+                        <td data-area="value" className="num">
                           <span className="badge">{humanizeToken(f.status)}</span>
                         </td>
                       </tr>
@@ -96,6 +92,6 @@ export default async function GladiatorsPage() {
           Fight outcomes appear here once a Gladiators event runs.
         </EmptyState>
       )}
-    </>
+    </div>
   );
 }

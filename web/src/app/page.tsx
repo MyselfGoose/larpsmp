@@ -1,110 +1,65 @@
-import Link from "next/link";
+import { ActivityFeed } from "@/components/ActivityFeed";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
-import { EmptyState, ErrorState } from "@/components/ui";
-import { getTeamStandings } from "@/lib/queries";
+import { WealthPlates } from "@/components/WealthPlates";
+import { EmptyState, ErrorState, Section } from "@/components/ui";
+import { toPublicActivityItem } from "@/lib/activity";
+import { formatWhen, zoneLabel } from "@/lib/format";
+import { getActivityFeed, getKillStandings, getLive, getPlayerStandings, getSchedule, getTeamStandings } from "@/lib/queries";
 
-// Live data: render fresh on each request, then the client keeps polling.
 export const dynamic = "force-dynamic";
 
-const HEADLINE = "Team wealth decides the win.";
-
-export default async function HomePage() {
-  let teams;
-  let failed = false;
+async function load() {
   try {
-    teams = await getTeamStandings();
+    const [teams, players, killers, feed, live, schedule] = await Promise.all([
+      getTeamStandings(), getPlayerStandings(6), getKillStandings(3), getActivityFeed(0, 8), getLive(), getSchedule(),
+    ]);
+    return { ok: true as const, teams, players, killers, feed: feed.rows.map(toPublicActivityItem), live, schedule };
   } catch (error) {
-    console.error("home: team standings failed:", error);
-    failed = true;
+    console.error("home: load failed:", error);
+    return { ok: false as const };
   }
-
-  return (
-    <>
-      <section className="hero">
-        <h1 data-text={HEADLINE}>{HEADLINE}</h1>
-        <p className="lead">
-          Twelve players, three teams, one bank that decides it all. The richest team takes the
-          war — track the live board, then dig into player balances and kill leaders.
-        </p>
-      </section>
-
-      <section className="section" aria-labelledby="winboard">
-        <div className="section-head">
-          <h2 id="winboard">Team wealth · win board</h2>
-          <Link className="link" href="/leaderboards/teams">
-            Full standings →
-          </Link>
-        </div>
-        {failed ? (
-          <ErrorState />
-        ) : teams && teams.length > 0 ? (
-          <LiveLeaderboard variant="teams" endpoint="/api/standings/teams" initialRows={teams} />
-        ) : (
-          <EmptyState title="Rosters not assigned yet">
-            Team standings appear here once teams and competitors are set up.
-          </EmptyState>
-        )}
-      </section>
-
-      <section className="section" aria-labelledby="howwin">
-        <div className="section-head">
-          <h2 id="howwin">How the war is won</h2>
-        </div>
-        <div className="ledger-notes">
-          <div className="ledger-note">
-            <span className="mark">Team wealth</span>
-            <h3>The bank is the score</h3>
-            <p>
-              Each team’s standing is the combined bank balance of its competitors. The richest
-              team leads the board — nothing else counts toward the win.
-            </p>
-          </div>
-          <div className="ledger-note">
-            <span className="mark">Earn &amp; defend</span>
-            <h3>Every dollar is contested</h3>
-            <p>
-              Players earn through events, captures and combat, and bleed money on death payouts.
-              Hold what you take; a bad fight moves the board.
-            </p>
-          </div>
-          <div className="ledger-note">
-            <span className="mark">Bragging rights</span>
-            <h3>Your own leaderboards</h3>
-            <p>
-              Individual balances and kill counts keep their own rankings — personal glory stacked
-              on top of the team race.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="explore">
-        <div className="section-head">
-          <h2 id="explore">The rest of the record</h2>
-        </div>
-        <div className="index-list">
-          <IndexLink href="/leaderboards/players" title="Player balances" sub="Who’s banking the most" />
-          <IndexLink href="/leaderboards/kills" title="Kill leaders" sub="Top fighters by eliminations" />
-          <IndexLink href="/teams" title="Teams" sub="Rosters, captains and tiers" />
-          <IndexLink href="/events" title="Events" sub="Captures, auctions, the finale" />
-        </div>
-      </section>
-    </>
-  );
 }
 
-function IndexLink({ href, title, sub }: { href: string; title: string; sub: string }) {
+export default async function HomePage() {
+  const d = await load();
+  if (!d.ok) return <div className="container page"><ErrorState /></div>;
+  const tz = d.live?.timezone ?? "Europe/London";
+  const now = new Date();
+  const next = d.schedule.find((s) => s.starts_at && s.starts_at > now);
+  const cutoff = d.live?.final_cutoff_at;
+
   return (
-    <Link className="index-item" href={href}>
-      <span>
-        <span className="idx-title">{title}</span>
-        <span className="idx-sub" style={{ display: "block" }}>
-          {sub}
-        </span>
-      </span>
-      <span className="idx-arrow" aria-hidden="true">
-        →
-      </span>
-    </Link>
+    <div className="container page">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">The money war</h1>
+          <p className="page-sub">Twelve players, three teams, one bank. The team holding the most money when the bank closes wins.</p>
+        </div>
+        <dl className="kv" style={{ minWidth: 260 }}>
+          {cutoff ? <div><dt>Bank closes</dt><dd className="num">{formatWhen(cutoff, tz)} {zoneLabel(cutoff, tz)}</dd></div> : null}
+          {next?.starts_at ? <div><dt>Next up</dt><dd>{next.label} · <span className="num">{formatWhen(next.starts_at, tz)}</span></dd></div> : null}
+        </dl>
+      </div>
+
+      {d.teams.length > 0 ? (
+        <WealthPlates initial={d.teams} />
+      ) : (
+        <EmptyState title="Teams aren’t set up yet">The wealth board appears once admins create teams and assign competitors.</EmptyState>
+      )}
+
+      <div className="cols section">
+        <Section title="The ledger" link={{ href: "/activity", label: "Full ledger" }}>
+          <ActivityFeed initialRows={d.feed} limit={8} pager={false} groupDays={false} />
+        </Section>
+        <div>
+          <Section title="Richest players" link={{ href: "/leaderboards/players", label: "All players" }}>
+            {d.players.length ? <LiveLeaderboard variant="players" endpoint="/api/standings/players?limit=6" initialRows={d.players} /> : <EmptyState title="No public balances">Balances are hidden or no competitors are assigned yet.</EmptyState>}
+          </Section>
+          <Section title="Most kills" link={{ href: "/leaderboards/kills", label: "Kill board" }}>
+            {d.killers.length ? <LiveLeaderboard variant="kills" endpoint="/api/standings/kills?limit=3" initialRows={d.killers} /> : <EmptyState title="No kills yet">The first death payout puts someone on this board.</EmptyState>}
+          </Section>
+        </div>
+      </div>
+    </div>
   );
 }

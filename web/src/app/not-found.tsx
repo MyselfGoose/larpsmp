@@ -2,12 +2,12 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="notice" style={{ marginTop: 40 }}>
-      <h3>Not found</h3>
-      <p>We couldn’t find that page, team, or player.</p>
-      <Link className="btn" href="/">
-        Back to standings
-      </Link>
+    <div className="container page">
+      <div className="notice" style={{ maxWidth: 560 }}>
+        <h3>That page isn’t on the books</h3>
+        <p>No page, team or player matches this address. Names are case-sensitive in links.</p>
+        <Link className="button" href="/">Back to the board</Link>
+      </div>
     </div>
   );
 }

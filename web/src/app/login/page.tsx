@@ -17,22 +17,18 @@ export default async function LoginPage() {
   const authReady = isAuthAvailable();
 
   return (
-    <div className="login-page">
-      <h1>Sign in to LarpSMP</h1>
-      {!authReady ? (
-        <p className="login-hint" style={{ color: "var(--warning, #E9B53A)" }}>
-          Web login is not available yet. The auth database is not configured.
-          Use in-game commands for now.
-        </p>
-      ) : (
-        <>
-          <p className="login-hint">
-            Use your in-game LarpSMP account. If you haven&apos;t set up an account yet,
-            register in Minecraft first.
-          </p>
-          <LoginForm />
-        </>
-      )}
+    <div className="container">
+      <div className="auth">
+        <h1 className="page-title">Sign in</h1>
+        {!authReady ? (
+          <p className="callout callout--warn" style={{ marginTop: 16 }}>Web sign-in isn’t available right now. You can still use every command in-game.</p>
+        ) : (
+          <>
+            <p className="page-sub">Use your LarpSMP account from the server. No account yet? Join the server and run <code>/register</code> first.</p>
+            <LoginForm />
+          </>
+        )}
+      </div>
     </div>
   );
 }

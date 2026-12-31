@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { authenticateUser, checkRateLimit, recordAttempt, hashIp } from "@/lib/auth";
+import { authenticateUser, checkRateLimit, recordAttempt, hashIp, VerifierBusyError } from "@/lib/auth";
+import { clientIpFrom, trustedProxyHops } from "@/lib/client-ip";
 import { createSession } from "@/lib/session";
 import { requireValidOrigin } from "@/lib/dal";
 
@@ -37,7 +38,7 @@ export async function loginAction(
 
   const { identifier, password } = parsed.data;
   const hdrs = await headers();
-  const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = clientIpFrom(hdrs.get("x-forwarded-for"), hdrs.get("x-real-ip"), trustedProxyHops());
   const ipHashed = hashIp(ip);
 
   let rateLimit;
@@ -50,7 +51,13 @@ export async function loginAction(
     return { error: "Too many login attempts. Please try again later." };
   }
 
-  const user = await authenticateUser(identifier, password);
+  let user;
+  try {
+    user = await authenticateUser(identifier, password);
+  } catch (e) {
+    if (e instanceof VerifierBusyError) return { error: "Sign-in is busy right now. Try again in a few seconds." };
+    throw e;
+  }
 
   if (!user) {
     await recordAttempt(identifier, ipHashed, false);

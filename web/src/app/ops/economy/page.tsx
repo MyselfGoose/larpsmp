@@ -1,71 +1,108 @@
+import { OpsHead } from "@/components/ops/OpsHead";
 import type { Metadata } from "next";
 import { requireCapability } from "@/lib/dal";
 import { appQuery } from "@/lib/db-app";
-import { MoneyForm } from "./MoneyForm";
+import { CommandForm } from "@/components/CommandForm";
+import { MoneyPanel } from "./MoneyPanel";
 
-export const metadata: Metadata = {
-  title: "Economy — Operations",
-};
+export const metadata: Metadata = { title: "Economy · Ops" };
+export const dynamic = "force-dynamic";
 
-async function getAccountsWithBalances() {
-  return appQuery<{ id: string; username: string; balance: number; team_name: string | null }>(
-    `SELECT pa.id, pa.username, COALESCE(w.balance, 0) AS balance, pa.team_name
-     FROM private_accounts pa
-     LEFT JOIN wallets w ON w.account_id = pa.id
-     WHERE pa.competitor = true OR pa.spectator = true
-     ORDER BY pa.username`,
-  );
+async function load() {
+  const [accounts, settings, hidden, overrides] = await Promise.all([
+    appQuery<{ username: string; balance: number; team_name: string | null; competitor: boolean | null }>(
+      `SELECT pa.username, COALESCE(w.balance, 0)::bigint AS balance, t.display_name AS team_name, pa.competitor
+       FROM private_accounts pa
+       JOIN wallets w ON w.account_id = pa.id
+       LEFT JOIN teams t ON t.id = pa.team_id AND t.archived_at IS NULL
+       ORDER BY w.balance DESC, pa.username`,
+    ),
+    appQuery<{ kill_money_global: boolean; team_totals_visible: boolean; player_balances_visible: boolean }>(
+      "SELECT kill_money_global, team_totals_visible, player_balances_visible FROM economy_settings WHERE id = 1",
+    ),
+    appQuery<{ username: string }>(
+      "SELECT a.username FROM hidden_balance_accounts h JOIN accounts a ON a.id = h.account_id ORDER BY a.username",
+    ),
+    appQuery<{ username: string; enabled: boolean }>(
+      `SELECT a.username, o.enabled FROM economy_kill_money_player_overrides o JOIN accounts a ON a.id = o.account_id
+       ORDER BY a.username`,
+    ),
+  ]);
+  return { accounts, settings: settings[0] ?? null, hidden, overrides };
+}
+
+function Flag({ on, onLabel, offLabel }: { on: boolean | undefined; onLabel: string; offLabel: string }) {
+  if (on === undefined) return <span className="flag">unknown</span>;
+  return <span className={`flag ${on ? "flag--on" : "flag--off"}`}>{on ? onLabel : offLabel}</span>;
 }
 
 export default async function EconomyPage() {
-  await requireCapability("admin");
-  const accounts = await getAccountsWithBalances();
-
-  const totalWealth = accounts.reduce((sum, a) => sum + a.balance, 0);
+  await requireCapability("admin_elevated");
+  const { accounts, settings, hidden, overrides } = await load();
+  const total = accounts.reduce((sum, a) => sum + a.balance, 0);
+  const players = accounts.map((a) => ({ value: a.username, label: a.username }));
 
   return (
-    <div className="ops-page">
-      <h1>Economy</h1>
+    <>
+      <OpsHead title="Economy">Every change goes through the plugin&apos;s money service and lands in the ledger and the audit log. Visibility applies in-game and on the public site alike.</OpsHead>
 
-      <section className="ops-section">
-        <h2>Balances</h2>
-        <p>Total wealth: <strong>${totalWealth.toLocaleString()}</strong></p>
-        <table className="ops-table">
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th>Team</th>
-              <th className="ops-table__right">Balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((a) => (
-              <tr key={a.id}>
-                <td>{a.username}</td>
-                <td>{a.team_name ?? "—"}</td>
-                <td className="ops-table__right">${a.balance.toLocaleString()}</td>
-              </tr>
-            ))}
-            {accounts.length === 0 && (
-              <tr>
-                <td colSpan={3}>No participant accounts found.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="grid grid--2">
+        <section className="panel">
+          <h2 className="panel__title">Adjust a balance</h2>
+          <MoneyPanel accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
+        </section>
+
+        <section className="panel">
+          <h2 className="panel__title">Current settings</h2>
+          <dl className="kv">
+            <div><dt>Kill money</dt><dd><Flag on={settings?.kill_money_global} onLabel="On" offLabel="Off" /></dd></div>
+            <div><dt>Team totals</dt><dd><Flag on={settings?.team_totals_visible} onLabel="Shown" offLabel="Hidden" /></dd></div>
+            <div><dt>Player balances</dt><dd><Flag on={settings?.player_balances_visible} onLabel="Shown" offLabel="Hidden" /></dd></div>
+            <div><dt>Hidden players</dt><dd>{hidden.length ? hidden.map((h) => h.username).join(", ") : "None"}</dd></div>
+            <div><dt>Kill-money overrides</dt><dd>{overrides.length ? overrides.map((o) => `${o.username} ${o.enabled ? "on" : "off"}`).join(", ") : "None"}</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <section className="panel" style={{ marginTop: 16 }}>
+        <h2 className="panel__title">Balances <span className="panel__meta">${total.toLocaleString()} total</span></h2>
+        <div className="table-wrap" tabIndex={0}>
+          <table className="data-table">
+            <thead><tr><th>Player</th><th>Team</th><th>Role</th><th className="num">Balance</th></tr></thead>
+            <tbody>
+              {accounts.map((a) => (
+                <tr key={a.username}>
+                  <td>{a.username}</td>
+                  <td>{a.team_name ?? "—"}</td>
+                  <td>{a.competitor ? "Competitor" : "—"}</td>
+                  <td className="num">${a.balance.toLocaleString()}</td>
+                </tr>
+              ))}
+              {accounts.length === 0 && <tr><td colSpan={4} className="empty">No wallets yet. Players get one when they first join the server.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </section>
 
-      <section className="ops-section">
-        <h2>Money Command</h2>
-        <MoneyForm
-          accounts={accounts.map((a) => ({
-            id: a.id,
-            username: a.username,
-            balance: a.balance,
-            teamName: a.team_name,
-          }))}
-        />
+      <section className="panel">
+        <h2 className="panel__title">Kill money and rewards</h2>
+        <div className="grid grid--3">
+          <CommandForm compact type="killmoney.global" title="Kill money (global)" fields={{ state: { label: "State" } }} revalidate="/ops/economy" />
+          <CommandForm compact type="killmoney.player" title="Per-player override" fields={{ player: { options: players } }} revalidate="/ops/economy" />
+          <CommandForm compact type="killreward.set" title="Kill reward by victim tier" fields={{ tier: { label: "Victim tier (1-4)" }, amount: { label: "Reward ($)" } }} />
+          <CommandForm compact type="killmoney.event" title="Event kill money" fields={{ eventId: { label: "Event id", placeholder: "e.g. gladiators" } }} />
+          <CommandForm compact type="killmoney.event_player" title="Event participant" fields={{ eventId: { label: "Event id" }, player: { options: players } }} />
+        </div>
       </section>
-    </div>
+
+      <section className="panel">
+        <h2 className="panel__title">Public visibility</h2>
+        <div className="grid grid--3">
+          <CommandForm compact type="visibility.teamtotals" title="Team totals" revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.allplayers" title="All player balances" revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.player" title="One player" fields={{ player: { options: players } }} revalidate="/ops/economy" />
+        </div>
+      </section>
+    </>
   );
 }
