@@ -3,6 +3,8 @@
 import { requireValidOrigin } from "@/lib/dal";
 import { runCommand, type CommandView } from "@/lib/run-command";
 import { revalidatePath } from "next/cache";
+import { getSession } from "@/lib/session";
+import { requestCommandCancel } from "@/lib/private/ops";
 
 const RESERVED = new Set(["__type", "__key", "__reason", "__revalidate"]);
 
@@ -33,8 +35,8 @@ export async function executeCommandAction(_prev: CommandView | null, formData: 
   return view;
 }
 
-/** Request an admin email code bound to this browser session. */
-export async function requestMfaCodeAction(purpose: "elevate" | "step_up", key: string): Promise<CommandView> {
+/** Request a step-up email code bound to this browser session. */
+export async function requestMfaCodeAction(purpose: "step_up", key: string): Promise<CommandView> {
   try {
     await requireValidOrigin();
   } catch {
@@ -44,7 +46,7 @@ export async function requestMfaCodeAction(purpose: "elevate" | "step_up", key: 
 }
 
 /** Verify the emailed code. The code travels only in the secret column, which the plugin clears. */
-export async function verifyMfaCodeAction(purpose: "elevate" | "step_up", code: string, key: string): Promise<CommandView> {
+export async function verifyMfaCodeAction(purpose: "step_up", code: string, key: string): Promise<CommandView> {
   try {
     await requireValidOrigin();
   } catch {
@@ -60,4 +62,18 @@ export async function verifyMfaCodeAction(purpose: "elevate" | "step_up", code: 
   });
   if (view.ok) revalidatePath("/ops", "layout");
   return view;
+}
+
+/** Cancel a queued command (one the plugin has not started). Admins only; the plugin does the cancelling. */
+export async function cancelCommandAction(formData: FormData): Promise<void> {
+  try {
+    await requireValidOrigin();
+  } catch {
+    return;
+  }
+  const session = await getSession();
+  const id = String(formData.get("id") ?? "");
+  if (!session?.isAdmin || !/^[0-9a-f-]{36}$/i.test(id)) return;
+  await requestCommandCancel(id);
+  revalidatePath("/ops/commands");
 }

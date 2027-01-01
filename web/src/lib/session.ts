@@ -18,7 +18,6 @@ export interface WebSession {
   accountId: string;
   username: string;
   createdAt: Date;
-  mfaVerifiedAt: Date | null;
   stepUpAt: Date | null;
   isAdmin: boolean;
   isOperator: boolean;
@@ -90,12 +89,11 @@ export const getSession = cache(async (): Promise<WebSession | null> => {
       last_seen_at: string;
       idle_expires_at: string;
       absolute_expires_at: string;
-      mfa_verified_at: string | null;
       step_up_at: string | null;
       revoked_at: string | null;
     }>(
       `SELECT id, account_id, created_at, last_seen_at, idle_expires_at,
-              absolute_expires_at, mfa_verified_at, step_up_at, revoked_at
+              absolute_expires_at, step_up_at, revoked_at
        FROM web_sessions WHERE token_hash = $1`,
       [tokenHash],
     );
@@ -147,7 +145,6 @@ export const getSession = cache(async (): Promise<WebSession | null> => {
       accountId: row.account_id,
       username: accountRow.username,
       createdAt: new Date(row.created_at),
-      mfaVerifiedAt: row.mfa_verified_at ? new Date(row.mfa_verified_at) : null,
       stepUpAt: row.step_up_at ? new Date(row.step_up_at) : null,
       isAdmin,
       isOperator,

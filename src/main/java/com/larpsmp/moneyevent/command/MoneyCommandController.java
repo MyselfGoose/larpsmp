@@ -478,9 +478,11 @@ public final class MoneyCommandController {
         String username = arguments[1].trim();
         AccountAdminService.GrantResult result = accountAdmins.grantPluginAdmin(username, source.name());
         switch (result) {
-            case AccountAdminService.GrantResult.Granted granted ->
-                    source.send("Granted plugin admin to account '" + granted.account().username() + "'.",
-                            MessageKind.SUCCESS);
+            case AccountAdminService.GrantResult.Granted granted -> {
+                auditPermission(source, "admin.grant", granted.account());
+                source.send("Granted plugin admin to account '" + granted.account().username() + "'.",
+                        MessageKind.SUCCESS);
+            }
             case AccountAdminService.GrantResult.Already already ->
                     source.send("Account '" + already.account().username() + "' is already a plugin admin.",
                             MessageKind.INFO);
@@ -503,9 +505,11 @@ public final class MoneyCommandController {
         String username = arguments[1].trim();
         AccountAdminService.GrantResult result = accountAdmins.revokePluginAdmin(username);
         switch (result) {
-            case AccountAdminService.GrantResult.Revoked revoked ->
-                    source.send("Removed plugin admin from account '" + revoked.account().username() + "'.",
-                            MessageKind.SUCCESS);
+            case AccountAdminService.GrantResult.Revoked revoked -> {
+                auditPermission(source, "admin.revoke", revoked.account());
+                source.send("Removed plugin admin from account '" + revoked.account().username() + "'.",
+                        MessageKind.SUCCESS);
+            }
             case AccountAdminService.GrantResult.StillServerOperator still ->
                     source.send("Account '" + still.account().username()
                                     + "' is a server operator. Use /larp serverdeop first.",
@@ -548,6 +552,7 @@ public final class MoneyCommandController {
         AccountAdminService.GrantResult result = accountAdmins.grantServerOperator(username, source.name());
         switch (result) {
             case AccountAdminService.GrantResult.Granted granted -> {
+                auditPermission(source, "operator.grant", granted.account());
                 syncOnlineOp(granted.account().id());
                 source.send("Granted server operator to account '" + granted.account().username() + "'.",
                         MessageKind.SUCCESS);
@@ -575,6 +580,7 @@ public final class MoneyCommandController {
         AccountAdminService.GrantResult result = accountAdmins.revokeServerOperator(username);
         switch (result) {
             case AccountAdminService.GrantResult.Revoked revoked -> {
+                auditPermission(source, "operator.revoke", revoked.account());
                 syncOnlineOp(revoked.account().id());
                 source.send("Removed server operator from account '" + revoked.account().username() + "'.",
                         MessageKind.SUCCESS);
@@ -604,6 +610,18 @@ public final class MoneyCommandController {
         for (AccountServerOperatorRepository.OperatorRow row : operators) {
             source.send("- " + row.username(), MessageKind.INFO);
         }
+    }
+
+    /**
+     * Console and in-game permission changes go to the unified audit trail. A change made from the
+     * website is audited by the web command processor (its source is a {@code WebActorSource}).
+     */
+    private void auditPermission(CommandSource source, String action, Account target) {
+        if (source instanceof com.larpsmp.moneyevent.webqueue.WebActorSource) {
+            return;
+        }
+        accountAdmins.recordPermissionChange(source.isConsole() ? "CONSOLE" : "GAME", source.name(), action,
+                target, "APPLIED");
     }
 
     private boolean requireAccountAdminService(CommandSource source) {

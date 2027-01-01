@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { executeCommandAction } from "@/app/actions/commands";
 import { findCommand } from "@/lib/command-manifest";
 import type { CommandView } from "@/lib/run-command";
@@ -15,7 +15,22 @@ export interface FieldOverride {
   value?: string;
   /** Preselected option for a select (the user can still change it). */
   selected?: string;
+  /** Prefilled value for a text, number or date-time input (edit forms). For a date-time, an ISO instant. */
+  defaultValue?: string;
   help?: string;
+}
+
+/** A datetime-local input prefilled from an ISO instant, shown in the browser's own zone (set after mount to avoid a hydration mismatch). */
+function InstantInput({ id, name, required, iso }: { id: string; name: string; required: boolean; iso?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!iso || !ref.current) return;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    ref.current.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }, [iso]);
+  return <input ref={ref} id={id} type="datetime-local" data-instant={name} required={required} />;
 }
 
 export interface CommandFormProps {
@@ -101,7 +116,7 @@ export function CommandForm(props: CommandFormProps) {
           let control: React.ReactNode;
           if (p.kind === "enum") {
             control = (
-              <select id={id} name={name} required={!p.optional} defaultValue="">
+              <select id={id} name={name} required={!p.optional} defaultValue={o.selected ?? ""}>
                 <option value="" disabled={!p.optional}>{p.optional ? "(none)" : "Choose…"}</option>
                 {(o.options ?? p.values!.map((v) => ({ value: v, label: v.replace(/_/g, " ") }))).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
               </select>
@@ -116,13 +131,13 @@ export function CommandForm(props: CommandFormProps) {
           } else if (p.kind === "int") {
             control = (
               <input id={id} name={name} type="number" inputMode="numeric" step={1} min={p.min} max={p.max}
-                required={!p.optional} placeholder={o.placeholder} />
+                required={!p.optional} placeholder={o.placeholder} defaultValue={o.defaultValue} />
             );
           } else if (p.kind === "instant") {
             return (
               <div className="cmd-field" key={name}>
                 <label htmlFor={id}>{label}{p.optional && <span className="cmd-field__opt"> optional</span>}</label>
-                <input id={id} type="datetime-local" data-instant={name} required={!p.optional} />
+                <InstantInput id={id} name={name} required={!p.optional} iso={o.defaultValue} />
                 <input type="hidden" name={name} />
                 {o.help && <p className="cmd-field__help">{o.help}</p>}
               </div>
@@ -131,7 +146,7 @@ export function CommandForm(props: CommandFormProps) {
             const max = p.kind === "text" ? p.max ?? 64 : p.kind === "username" ? 16 : p.kind === "token" ? Math.min(32, p.max ?? 32) : undefined;
             control = (
               <input id={id} name={name} type="text" autoComplete="off" spellCheck={false} maxLength={max}
-                required={!p.optional} placeholder={o.placeholder ?? (p.kind === "username" ? "Minecraft name" : undefined)} />
+                required={!p.optional} defaultValue={o.defaultValue} placeholder={o.placeholder ?? (p.kind === "username" ? "Minecraft name" : undefined)} />
             );
           }
           return (

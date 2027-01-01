@@ -36,7 +36,8 @@ public final class AdminPolicyGuard {
 
     /** Commands that change a player's standing in the competition (as opposed to their money). */
     static final Set<String> STANDING_TYPES = Set.of(
-            "role.set", "role.clear", "tier.set", "tier.clear", "team.assign", "team.unassign", "visibility.player");
+            "role.set", "role.clear", "tier.set", "tier.clear", "team.assign", "team.unassign", "visibility.player",
+            "admin.grant", "admin.revoke");
 
     private final PolicyService policy;
 
@@ -50,6 +51,11 @@ public final class AdminPolicyGuard {
         boolean standing = STANDING_TYPES.contains(spec.type());
         Relation relation = Relation.OTHER;
         long prior = 0;
+        if ((spec.type().equals("admin.grant") || spec.type().equals("admin.revoke"))
+                && competitorTeamOf(conn, actorAccountId) != null && !isServerOperator(conn, actorAccountId)) {
+            return Decision.deny("competing_admin_appoint", "An admin who is competing cannot appoint or remove "
+                    + "administrators from the website. Ask an operator or a non-competing admin.");
+        }
         if (money || standing) {
             relation = relation(conn, spec, params, actorAccountId);
         }
@@ -87,6 +93,13 @@ public final class AdminPolicyGuard {
             }
         } else if (spec.requiresStepUp(params)) {
             stepUp = true;
+        }
+
+        // Lock-out guard: an admin never removes their own admin role from the website. The server
+        // console (/larp deop) stays the recovery path, and another admin can still do it on request.
+        if (spec.type().equals("admin.revoke") && relation == Relation.SELF) {
+            return Decision.deny("self_revoke", "You cannot remove your own admin role from the website. "
+                    + "Ask another admin, or use the server console.");
         }
 
         if ((money || standing) && relation != Relation.OTHER) {
@@ -127,6 +140,12 @@ public final class AdminPolicyGuard {
                 && actorTeam.equals(teamIdOfSlug(conn, slug))) {
             return Relation.TEAM;
         }
+        // A competing operator may appoint admins (operators can do so from the console anyway), but the change
+        // is judged under the team rule like any change to their own side. Competing non-operators never reach
+        // here: evaluate() refuses them outright.
+        if (spec.type().equals("admin.grant") || spec.type().equals("admin.revoke")) {
+            return Relation.TEAM;
+        }
         return Relation.OTHER;
     }
 
@@ -136,6 +155,16 @@ public final class AdminPolicyGuard {
             statement.setString(1, username.toLowerCase(Locale.ROOT));
             try (ResultSet rs = statement.executeQuery()) {
                 return rs.next() ? rs.getObject(1, UUID.class) : null;
+            }
+        }
+    }
+
+    private static boolean isServerOperator(Connection conn, UUID accountId) throws SQLException {
+        try (PreparedStatement statement = conn.prepareStatement(
+                "SELECT 1 FROM account_server_operators WHERE account_id = ?")) {
+            statement.setObject(1, accountId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
             }
         }
     }

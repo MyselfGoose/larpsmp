@@ -284,12 +284,10 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
         EmailChallengeService.WebVerifyResult verified = email.verifyForWebSession(actor.accountId(), actor.sessionId(), code);
         return switch (verified) {
             case EmailChallengeService.WebVerifyResult.Success ignored -> {
-                if (!webSessions.setMfaVerifiedAt(actor.sessionId(), actor.accountId())
-                        || !webSessions.setStepUpAt(actor.sessionId(), actor.accountId())) {
+                if (!webSessions.setStepUpAt(actor.sessionId(), actor.accountId())) {
                     yield Outcome.rejected("bad_session", "Your session ended before the code was verified.");
                 }
                 JsonObject result = new JsonObject();
-                result.addProperty("elevatedUntil", Instant.now().plus(WebCommandProcessor.MFA_WINDOW).toString());
                 result.addProperty("stepUpUntil", Instant.now().plus(WebCommandProcessor.STEP_UP_WINDOW).toString());
                 yield Outcome.applied(result);
             }

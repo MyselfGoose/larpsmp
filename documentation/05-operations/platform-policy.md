@@ -1,6 +1,6 @@
 # Platform policy (operator-editable rules)
 
-Rules that used to be hardcoded now live in the `platform_policy` table (V031) and are edited by **operators** on `/ops/policy` (operator + fresh email code; every change is an audited `policy.set` web command). The plugin reloads them every 10 s and right after a change, so no restart is needed. A missing, unknown or invalid stored value is the default below, so a bad row can never widen what an admin may do. The setting list is `src/main/resources/policy-settings.json`, copied to `web/src/lib/policy-settings.json`; a test fails if the copies or the `policy.set` manifest drift.
+Rules that used to be hardcoded now live in the `platform_policy` table (V031) and are edited by **operators** on `/ops/policy` (operator + fresh email code; every change is an audited `policy.set` web command; the **Reset to default** button sends `policy.set` with the value `default`, which deletes the stored row). The plugin reloads them every 10 s and right after a change, so no restart is needed. A missing, unknown or invalid stored value is the default below, so a bad row can never widen what an admin may do. The setting list is `src/main/resources/policy-settings.json`, copied to `web/src/lib/policy-settings.json`; a test fails if the copies or the `policy.set` manifest drift.
 
 ## Competing admins
 

@@ -17,7 +17,7 @@ const filters = z.object({
 });
 
 export default async function AuditOpsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const f = filters.parse(await searchParams);
   const [rows, zone] = await Promise.all([listAudit({ ...f, limit: 100 }), competitionZone()]);
   const last = rows[rows.length - 1];

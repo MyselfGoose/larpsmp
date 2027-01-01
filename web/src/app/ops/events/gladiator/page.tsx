@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Gladiators — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function GladiatorOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const zone = await competitionZone();
   const [status, teams, accounts, log, fights] = await Promise.all([
     getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "gladiators.", limit: 10 }),

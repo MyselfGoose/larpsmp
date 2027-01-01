@@ -55,9 +55,12 @@ Runs against the **local dev stack only** (the config refuses any non-localhost 
 cd web && LARP_FIXTURE_PASSWORD='<dev fixture password>' npm run e2e
 ```
 
-Global setup signs in `rex` (captain), `tom` (member) and `ana` (admin) and runs the real admin MFA flow
-for `ana`, including one deliberately wrong code. Admin codes are capped at 6 per account per hour, so a
-still-valid elevated session in `web/e2e/.auth/` is reused; `E2E_FRESH_MFA=1` forces a new code. Some
+Global setup signs in `rex` (captain), `tom` (member) and `ana` (admin). `ana` gets two saved states: `admin`
+(a plain login, which is all an admin needs) and `verified` (the optional step-up: the real email-code flow at
+`/ops/verify`, including one deliberately wrong code, for the sensitive actions marked `stepUp`). Codes are
+capped at 6 per account per hour, so a still-valid verified state in `web/e2e/.auth/` is reused;
+`E2E_FRESH_MFA=1` forces a new code. `admins.spec.ts` also drives the console (`/larp op`, `/larp deop`) through
+a fifo when `E2E_CONSOLE_FIFO` points at the dev server's console pipe; without it that test skips. Some
 tests send real (state-preserving) commands, so never run the suite against real competition data.
 
 Helpers: `node scripts/shots.mjs <outDir> <baseUrl> <paths> [widths] [storageState]` (screenshots) and

@@ -4,7 +4,7 @@
  * early, friendly errors. `command-manifest.test.ts` fails if the copy drifts from the plugin's.
  */
 
-export type CommandCapability = "self" | "captain" | "admin_unelevated" | "admin" | "operator";
+export type CommandCapability = "self" | "captain" | "admin" | "operator";
 export type ParamKind = "username" | "token" | "int" | "enum" | "text" | "uuid" | "instant" | "timezone";
 
 export interface ParamSpec {

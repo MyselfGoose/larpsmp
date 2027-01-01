@@ -37,7 +37,7 @@ test.describe("sign-in", () => {
 });
 
 test.describe("web → plugin commands", () => {
-  test.use({ storageState: STATE.elevated });
+  test.use({ storageState: STATE.verified });
 
   test("a verified admin's command is applied by the plugin and audited", async ({ page }) => {
     await page.goto("/ops/economy");

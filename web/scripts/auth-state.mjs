@@ -1,6 +1,6 @@
 // Dev-only: sign in as a FIXTURE account and save a Playwright storage state for screenshots/e2e.
-// Usage: LARP_FIXTURE_PASSWORD=... node scripts/auth-state.mjs <user> <out.json> [baseUrl] [--elevate]
-// --elevate runs the real MFA flow: requests a code from the plugin and reads it from the dev mail
+// Usage: LARP_FIXTURE_PASSWORD=... node scripts/auth-state.mjs <user> <out.json> [baseUrl] [--verify]
+// --verify runs the real step-up flow: requests a code from the plugin and reads it from the dev mail
 // sink (LARPSMP_EMAIL_MODE=sink). There is no bypass; without a running plugin this fails.
 import { chromium } from "@playwright/test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 const [user, out, base = "http://localhost:3000", flag] = process.argv.slice(2);
 const password = process.env.LARP_FIXTURE_PASSWORD;
 if (!user || !out || !password) {
-  console.error("usage: LARP_FIXTURE_PASSWORD=... node scripts/auth-state.mjs <user> <out.json> [baseUrl] [--elevate]");
+  console.error("usage: LARP_FIXTURE_PASSWORD=... node scripts/auth-state.mjs <user> <out.json> [baseUrl] [--verify]");
   process.exit(2);
 }
 if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
@@ -27,9 +27,9 @@ await page.fill("#password", password);
 await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 }), page.click('button[type="submit"]')]);
 
 try {
-if (flag === "--elevate") {
+if (flag === "--verify") {
   const since = Date.now();
-  await page.goto(`${base}/ops/elevate`);
+  await page.goto(`${base}/ops/verify`);
   await page.getByRole("button", { name: /email me a code/i }).click();
   let code = null;
   for (let i = 0; i < 40 && !code; i++) {

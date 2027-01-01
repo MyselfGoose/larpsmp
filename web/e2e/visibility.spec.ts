@@ -37,12 +37,12 @@ const shipped = (body: string) => body.replace(/\\"/g, '"');
 const figures = (body: string, key: string) => [...body.matchAll(new RegExp(`"${key}"\\s*:\\s*(\\d+)`, "g"))].map((m) => m[1]!);
 const money = (n: string) => `$${Number(n).toLocaleString("en-US")}`;
 
-test.use({ storageState: STATE.elevated });
+test.use({ storageState: STATE.verified });
 
 test.describe.serial("public visibility controls", () => {
   test.afterAll(async ({ browser, baseURL }) => {
     // Never leave the dev competition hidden, whatever happened above.
-    const ctx = await browser.newContext({ storageState: STATE.elevated, baseURL });
+    const ctx = await browser.newContext({ storageState: STATE.verified, baseURL });
     const page = await ctx.newPage();
     for (const type of ["visibility.teamtotals", "visibility.allplayers"] as const) await setVisibility(page, type, "show").catch(() => {});
     await ctx.close();

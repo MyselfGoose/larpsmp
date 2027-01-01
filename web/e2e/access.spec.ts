@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { STATE } from "./global-setup";
 
 const OPS = ["/ops", "/ops/accounts", "/ops/teams", "/ops/economy", "/ops/audit", "/ops/schedule",
-  "/ops/events/capture", "/ops/events/auction", "/ops/events/ace-hunt", "/ops/events/gladiator", "/ops/events/finale", "/ops/elevate"];
+  "/ops/events/capture", "/ops/events/auction", "/ops/events/ace-hunt", "/ops/events/gladiator", "/ops/events/finale", "/ops/verify", "/ops/admins"];
 const PORTAL = ["/me", "/me/wallet", "/me/kills", "/me/team", "/me/security"];
 
 /**
@@ -127,35 +127,35 @@ test.describe("player (not captain)", () => {
   });
 });
 
-test.describe("admin, not yet verified", () => {
+test.describe("admin with no email code (the normal case)", () => {
   test.use({ storageState: STATE.admin });
 
-  for (const path of OPS.filter((p) => p !== "/ops/elevate")) {
-    test(`${path} sends an unverified admin to email verification`, async ({ page }) => {
-      await page.goto(path);
-      await expect(page).toHaveURL(/\/ops\/elevate$/);
-      await expect(page.locator(".console__status")).toContainText(/not elevated/i);
+  for (const path of OPS.filter((p) => p !== "/ops/verify")) {
+    test(`${path} opens straight away for an admin`, async ({ page }) => {
+      expect((await page.goto(path))?.status(), path).toBe(200);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator(".console__status")).not.toContainText(/elevat/i);
     });
   }
 
-  test("ops controls are not offered before verification", async ({ page }) => {
+  test("ops controls are offered without any verification", async ({ page }) => {
     await page.goto("/ops/economy");
-    await expect(page.locator("input[name=__type]")).toHaveCount(0);
+    await expect(page.locator("input[name=__type]").first()).toBeAttached();
   });
 
-  test("an admin command is refused until the email code is verified", async ({ page }) => {
-    const wrap = await forgeCommand(page, "killmoney.global", { state: "on" });
-    await expect(wrap).toContainText(/verify your admin email code/i, { timeout: 20_000 });
+  test("a step-up action is refused until a fresh email code is entered", async ({ page }) => {
+    const wrap = await forgeCommand(page, "money.set", { player: "tom", amount: "0", expectedBalance: "0", __reason: "e2e" });
+    await expect(wrap).toContainText(/fresh email code/i, { timeout: 20_000 });
   });
 });
 
 test.describe("verified admin", () => {
-  test.use({ storageState: STATE.elevated });
+  test.use({ storageState: STATE.verified });
 
   test("every ops page loads with no client errors", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    for (const path of OPS.filter((p) => p !== "/ops/elevate")) {
+    for (const path of OPS.filter((p) => p !== "/ops/verify")) {
       expect((await page.goto(path))?.status(), path).toBe(200);
       await expect(page.locator("h1")).toHaveCount(1);
     }
@@ -164,11 +164,18 @@ test.describe("verified admin", () => {
 
   test("operator-only controls are hidden from a plain admin", async ({ page }) => {
     await page.goto("/ops/accounts");
-    await expect(page.locator('input[name=__type][value="admin.grant"]')).toHaveCount(0);
+    await expect(page.locator('input[name=__type][value="policy.set"]')).toHaveCount(0);
+    await page.goto("/ops/admins");
+    await expect(page.locator('input[name=__type][value="policy.set"]')).toHaveCount(0);
+  });
+
+  test("an admin cannot remove their own admin role from the website", async ({ page }) => {
+    const wrap = await forgeCommand(page, "admin.revoke", { player: "ana", __reason: "e2e self-revoke attempt" });
+    await expect(wrap).toContainText(/cannot remove your own admin role|cannot appoint or remove administrators/i, { timeout: 25_000 });
   });
 
   test("a forged operator-only command is refused", async ({ page }) => {
-    const wrap = await forgeCommand(page, "admin.grant", { player: "tom" });
+    const wrap = await forgeCommand(page, "policy.set", { setting: "admin.self.money", value: "allow" });
     await expect(wrap).toContainText(/do not have permission/i, { timeout: 20_000 });
   });
 });

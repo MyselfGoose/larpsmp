@@ -9,8 +9,7 @@ export type Capability =
   | "spectator"
   | "captain"
   | "admin"
-  | "operator"
-  | "admin_elevated";
+  | "operator";
 
 /**
  * Require an authenticated session, or redirect to login.
@@ -43,14 +42,6 @@ export async function requireCapability(
 
     case "operator":
       if (!session.isOperator) redirect("/me");
-      return session;
-
-    case "admin_elevated":
-      if (!session.isAdmin) redirect("/me");
-      if (!session.mfaVerifiedAt) redirect("/ops/elevate");
-      // Check 12h window
-      const mfaAge = Date.now() - session.mfaVerifiedAt.getTime();
-      if (mfaAge > 12 * 3600_000) redirect("/ops/elevate");
       return session;
 
     default:

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CommandForm } from "@/components/CommandForm";
 import { AccountsTable } from "@/components/ops/AccountsTable";
 import { OpsHead } from "@/components/ops/OpsHead";
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Accounts — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ player?: string }> }) {
-  const session = await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const [accounts, teams, sp] = await Promise.all([listAccounts(), listTeams(), searchParams]);
   const players = accounts.map((a) => ({ value: a.username, label: a.username }));
   const selected = accounts.find((a) => a.username === sp.player)?.username;
@@ -35,15 +36,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         <CommandForm type="auth.sessions.revoke" title="Sign a player out" description="Ends their web sessions and remember-me logins and kicks them if online." submitLabel="Sign out" revalidate={rv} fields={{ player: pick }} danger confirm="All of this player’s logins end now." />
       </div>
 
-      {session.isOperator ? (
-        <>
-          <h2 className="section__title" style={{ margin: "32px 0 12px" }}>Admin access (operators only)</h2>
-          <div className="grid grid--2">
-            <CommandForm type="admin.grant" title="Grant admin" description="Gives full plugin admin. They still need their own email code to use the website." submitLabel="Grant admin" revalidate={rv} fields={{ player: pick }} danger confirm="This player gets every admin power." />
-            <CommandForm type="admin.revoke" title="Revoke admin" submitLabel="Revoke admin" revalidate={rv} fields={{ player: { options: accounts.filter((a) => a.isAdmin).map((a) => ({ value: a.username, label: a.username })) } }} danger confirm="This player loses admin immediately." />
-          </div>
-        </>
-      ) : null}
+      <p className="muted" style={{ marginTop: 24 }}>Admin roles are managed on the <Link href="/ops/admins">Administrators</Link> page.</p>
     </>
   );
 }

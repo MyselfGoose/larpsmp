@@ -77,10 +77,10 @@ export function CommandStatus({ view, onFinal }: { view: CommandView; onFinal?: 
       {current.errorCode === "not_signed_in" && (
         <p className="cmd-status__msg"><Link href="/login">Sign in</Link></p>
       )}
-      {(current.errorCode === "mfa_required" || current.errorCode === "step_up_required") && (
+      {current.errorCode === "step_up_required" && (
         <p className="cmd-status__msg">
-          <Link href={`/ops/elevate?${current.errorCode === "step_up_required" ? "purpose=step_up&" : ""}next=${encodeURIComponent(typeof window === "undefined" ? "/ops" : window.location.pathname)}`}>
-            Get an email code
+          <Link href={`/ops/verify?next=${encodeURIComponent(typeof window === "undefined" ? "/ops" : window.location.pathname)}`}>
+            Confirm with an email code
           </Link>
         </p>
       )}

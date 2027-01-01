@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const KINDS = ["day", "capture", "auction", "acehunt", "gladiators", "finale", "cutoff", "other"].map((k) => ({ value: k, label: k === "acehunt" ? "Ace Hunt" : k[0]!.toUpperCase() + k.slice(1) }));
 
 export default async function ScheduleOpsPage() {
-  const session = await requireCapability("admin_elevated");
+  const session = await requireCapability("admin");
   const [rows, comp] = await Promise.all([listSchedule(), getCompetitionState()]);
   const tz = comp.timezone;
   const rv = "/ops/schedule";
@@ -43,7 +43,14 @@ export default async function ScheduleOpsPage() {
                 <td>{r.kind}</td>
                 <td>{r.label}</td>
                 <td>{r.notes || <span className="muted">—</span>}</td>
-                <td><CommandForm type="competition.schedule_delete" submitLabel="Delete" revalidate={rv} fields={{ id: { value: r.id } }} bare danger confirm={`Delete “${r.label}”?`} /></td>
+                <td>
+                  <details className="row-edit">
+                    <summary className="button button--ghost">Edit</summary>
+                    <CommandForm type="competition.schedule_upsert" title={`Edit “${r.label}”`} description="Changes this entry in place. Times are entered in your browser’s time zone." submitLabel="Save changes" revalidate={rv}
+                      fields={{ id: { value: r.id }, kind: { options: KINDS, selected: r.kind }, label: { label: "Label", defaultValue: r.label }, startsAt: { label: "Starts", defaultValue: r.startsAt?.toISOString() }, endsAt: { label: "Ends", defaultValue: r.endsAt?.toISOString() }, notes: { label: "Notes", defaultValue: r.notes } }} />
+                  </details>
+                  <CommandForm type="competition.schedule_delete" submitLabel="Delete" revalidate={rv} fields={{ id: { value: r.id } }} bare danger confirm={`Delete “${r.label}”?`} />
+                </td>
               </tr>
             ))}
           </tbody>

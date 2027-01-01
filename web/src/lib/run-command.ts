@@ -15,16 +15,17 @@ export interface CommandView {
   result?: Record<string, unknown> | null;
 }
 
-const MFA_WINDOW_MS = 12 * 3600_000;
-const STEP_UP_WINDOW_MS = 30 * 60_000;
+/** A fresh email code unlocks the few sensitive actions that ask for one, for this long. */
+export const STEP_UP_WINDOW_MS = 30 * 60_000;
 const WAIT_MS = 6_000;
 
-export function isElevated(session: WebSession): boolean {
-  return !!session.mfaVerifiedAt && Date.now() - session.mfaVerifiedAt.getTime() < MFA_WINDOW_MS;
+/** Milliseconds left of the session's step-up window (0 when none). Step-up is optional, per action. */
+export function stepUpLeftMs(session: WebSession): number {
+  return session.stepUpAt ? Math.max(0, STEP_UP_WINDOW_MS - (Date.now() - session.stepUpAt.getTime())) : 0;
 }
 
 export function isSteppedUp(session: WebSession): boolean {
-  return isElevated(session) && !!session.stepUpAt && Date.now() - session.stepUpAt.getTime() < STEP_UP_WINDOW_MS;
+  return stepUpLeftMs(session) > 0;
 }
 
 export interface RunOptions {
@@ -60,15 +61,11 @@ export async function runCommand(opts: RunOptions): Promise<CommandView> {
     case "self":
     case "captain":
       break;
-    case "admin_unelevated":
-      if (!session.isAdmin) return { ok: false, errorCode: "actor_not_authorized", message: "Admins only." };
-      break;
     case "admin":
     case "operator":
       if (!session.isAdmin || (spec.cap === "operator" && !session.isOperator)) {
         return { ok: false, errorCode: "actor_not_authorized", message: "You do not have permission for this." };
       }
-      if (!isElevated(session)) return { ok: false, errorCode: "mfa_required", message: "Verify your admin email code first." };
       if (requiresStepUp(spec, payload.payload) && !isSteppedUp(session)) {
         return { ok: false, errorCode: "step_up_required", message: "This action needs a fresh email code." };
       }

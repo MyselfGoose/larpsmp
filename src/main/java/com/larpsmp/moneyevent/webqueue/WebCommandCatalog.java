@@ -33,13 +33,12 @@ import org.jetbrains.annotations.Nullable;
 public final class WebCommandCatalog {
 
     public enum Capability {
-        SELF, CAPTAIN, ADMIN_UNELEVATED, ADMIN, OPERATOR;
+        SELF, CAPTAIN, ADMIN, OPERATOR;
 
         static Capability parse(String raw) {
             return switch (raw) {
                 case "self" -> SELF;
                 case "captain" -> CAPTAIN;
-                case "admin_unelevated" -> ADMIN_UNELEVATED;
                 case "admin" -> ADMIN;
                 case "operator" -> OPERATOR;
                 default -> throw new IllegalArgumentException("Unknown capability: " + raw);

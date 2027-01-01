@@ -162,7 +162,7 @@ public final class EmailChallengeService {
     }
 
     /**
-     * Issue an admin elevation code bound to one web session. Only WEB_ADMIN_MFA challenges of the
+     * Issue a step-up code bound to one web session. Only WEB_ADMIN_MFA challenges of the
      * account are replaced; in-game sign-up and reset codes stay valid.
      */
     /** At most this many codes per account and purpose per hour (each with a few attempts). */

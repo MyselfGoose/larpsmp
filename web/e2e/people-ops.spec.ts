@@ -5,7 +5,7 @@ import { STATE } from "./global-setup";
 // applies the change, the audit log records it with the right actor, and the page shows the result.
 // Each change is reverted, so the dev competition ends as it began.
 
-test.use({ storageState: STATE.elevated });
+test.use({ storageState: STATE.verified });
 
 async function run(page: Page, type: string, select: Record<string, string>, confirm: boolean, fields: Record<string, string> = {}) {
   await page.goto("/ops/accounts");

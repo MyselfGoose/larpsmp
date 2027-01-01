@@ -9,8 +9,8 @@ function key() {
   return crypto.randomUUID();
 }
 
-export function ElevateFlow({ purpose, next, disabled, username }: {
-  purpose: "elevate" | "step_up"; next: string; disabled: boolean; username: string;
+export function VerifyFlow({ next, disabled, username }: {
+  next: string; disabled: boolean; username: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -26,7 +26,7 @@ export function ElevateFlow({ purpose, next, disabled, username }: {
   function send() {
     setError(null);
     start(async () => {
-      const view = await requestMfaCodeAction(purpose, key());
+      const view = await requestMfaCodeAction("step_up", key());
       if (view.ok) {
         setSent(view);
         cooldown(60_000);
@@ -48,7 +48,7 @@ export function ElevateFlow({ purpose, next, disabled, username }: {
     setError(null);
     const code = String(form.get("code") ?? "");
     start(async () => {
-      const view = await verifyMfaCodeAction(purpose, code, key());
+      const view = await verifyMfaCodeAction("step_up", code, key());
       if (view.ok) {
         router.replace(next);
         router.refresh();

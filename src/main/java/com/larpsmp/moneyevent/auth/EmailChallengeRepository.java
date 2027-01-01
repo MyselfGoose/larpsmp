@@ -107,7 +107,7 @@ public final class EmailChallengeRepository {
         }
     }
 
-    /** Create a challenge bound to one web session (admin elevation). */
+    /** Create a challenge bound to one web session (step-up). */
     /** Issue history for one account and purpose, whatever state the codes are in. */
     public record IssueStats(@Nullable Instant lastSentAt, int sentLastHour,
                              @Nullable Instant oldestInLastHour) {

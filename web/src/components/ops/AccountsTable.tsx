@@ -45,12 +45,12 @@ export function AccountsTable({ accounts, selected }: { accounts: OpsAccount[]; 
       <div className="table-filter">
         <label htmlFor="acct-filter" className="sr-only">Filter accounts</label>
         <input id="acct-filter" type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name, team or role" autoComplete="off" spellCheck={false} />
-        <span className="muted" aria-live="polite">{rows.length === accounts.length ? `${accounts.length} accounts` : `${rows.length} of ${accounts.length}`} · select a name to change that player</span>
+        <span className="muted" aria-live="polite">{rows.length === accounts.length ? `${accounts.length} accounts` : `${rows.length} of ${accounts.length}`} · select a name to change that player, or Open for everything about them</span>
       </div>
       <div className="table-wrap" tabIndex={0}>
         <table className="data-table">
           <thead>
-            <tr>{head("username", "Player")}{head("role", "Role")}{head("team", "Team")}{head("tier", "Tier", true)}{head("balance", "Balance", true)}<th scope="col">Flags</th></tr>
+            <tr>{head("username", "Player")}{head("role", "Role")}{head("team", "Team")}{head("tier", "Tier", true)}{head("balance", "Balance", true)}<th scope="col">Flags</th><th scope="col"><span className="sr-only">Open</span></th></tr>
           </thead>
           <tbody>
             {rows.map((a) => (
@@ -66,9 +66,10 @@ export function AccountsTable({ accounts, selected }: { accounts: OpsAccount[]; 
                   {a.isHidden ? <span className="badge">Hidden balance</span> : null}
                   {!a.emailVerified ? <span className="badge">Email unverified</span> : null}
                 </div></td>
+                <td><Link href={`/ops/accounts/${encodeURIComponent(a.username)}`} aria-label={`Open ${a.username}`}>Open</Link></td>
               </tr>
             ))}
-            {rows.length === 0 ? <tr><td colSpan={6} className="muted">No account matches “{q}”.</td></tr> : null}
+            {rows.length === 0 ? <tr><td colSpan={7} className="muted">No account matches “{q}”.</td></tr> : null}
           </tbody>
         </table>
       </div>

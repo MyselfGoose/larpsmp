@@ -56,11 +56,19 @@ public final class PolicyService {
         }
     }
 
-    /** Validates, stores and applies one setting. Empty means the key or value is not acceptable. */
+    /** The value that removes a stored override, restoring the catalogue default. */
+    public static final String RESET_VALUE = "default";
+
+    /** Validates, stores and applies one setting ({@link #RESET_VALUE} restores the default). Empty means the key or value is not acceptable. */
     public Optional<String> set(String key, String rawValue, @Nullable UUID updatedBy) throws SQLException {
         Optional<PolicyCatalog.Setting> setting = PolicyCatalog.find(key);
         if (setting.isEmpty()) {
             return Optional.empty();
+        }
+        if (RESET_VALUE.equalsIgnoreCase(rawValue == null ? "" : rawValue.trim())) {
+            repository.delete(key);
+            refresh();
+            return Optional.of(setting.get().defaultValue());
         }
         Optional<String> value = setting.get().normalise(rawValue);
         if (value.isEmpty()) {

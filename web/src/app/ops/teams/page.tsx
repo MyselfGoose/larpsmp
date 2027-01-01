@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const COLORS = ["blue", "red", "yellow", "green", "aqua", "gold", "light_purple", "white", "gray"].map((c) => ({ value: c, label: c.replace("_", " ") }));
 
 export default async function TeamsOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const [teams, accounts] = await Promise.all([listTeams(), listAccounts()]);
   const teamOpts = teams.map((t) => ({ value: t.slug, label: t.name }));
   const rv = "/ops/teams";

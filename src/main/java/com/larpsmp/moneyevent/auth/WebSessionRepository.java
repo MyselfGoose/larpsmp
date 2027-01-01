@@ -43,22 +43,8 @@ public final class WebSessionRepository {
     }
 
     /**
-     * Write MFA verification timestamp for a web session (admin elevation).
-     * Only the plugin may call this; the web roles cannot UPDATE this column.
-     */
-    public boolean setMfaVerifiedAt(UUID sessionId, UUID accountId) throws SQLException {
-        String sql = "UPDATE web_sessions SET mfa_verified_at = NOW() "
-                + "WHERE id = ? AND account_id = ? AND revoked_at IS NULL";
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setObject(1, sessionId);
-            stmt.setObject(2, accountId);
-            return stmt.executeUpdate() > 0;
-        }
-    }
-
-    /**
-     * Write step-up timestamp for a web session.
+     * Write the step-up timestamp for a web session: a fresh email code proved control of the account, which
+     * unlocks the few actions that ask for it. Only the plugin may call this; the web roles cannot UPDATE this column.
      */
     public boolean setStepUpAt(UUID sessionId, UUID accountId) throws SQLException {
         String sql = "UPDATE web_sessions SET step_up_at = NOW() "

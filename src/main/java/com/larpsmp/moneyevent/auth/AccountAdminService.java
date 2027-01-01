@@ -169,6 +169,16 @@ public final class AccountAdminService {
         }
     }
 
+    /** Audit a console or in-game permission change; never throws (the change itself already happened). */
+    public void recordPermissionChange(String origin, String actorLabel, String action, Account target, String outcome) {
+        try {
+            pluginAdmins.recordAudit(origin, actorLabel, action, target.id(), target.username(), outcome);
+        } catch (SQLException exception) {
+            errorLogger.accept("Failed to audit " + action + " for '" + target.username() + "': "
+                    + exception.getMessage());
+        }
+    }
+
     public List<AccountAdminRepository.AdminRow> listAdmins() {
         try {
             return pluginAdmins.listAdmins();

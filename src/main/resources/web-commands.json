@@ -2,8 +2,8 @@
   "protocol": 2,
   "_doc": "Allowlist of web commands. Shared by the plugin (webqueue/WebCommandCatalog) and the website (web/src/lib/commands/manifest.ts, contract-tested). cap: who may submit (self = any signed-in account, captain, admin, operator). stepUp: needs a fresh email code (30 min). ttl: max seconds a command may wait in the queue. args: the exact /larp argument list; $name is a required parameter, $name? optional, $name* free text (may contain spaces). handler: a dedicated plugin handler instead of /larp args. stepUpOver: step-up needed only when the named numeric param exceeds the value.",
   "commands": {
-    "auth.mfa.request":        { "cap": "admin_unelevated", "ttl": 60,  "handler": "mfa_request", "params": { "purpose": { "kind": "enum", "values": ["elevate", "step_up"] } } },
-    "auth.mfa.verify":         { "cap": "admin_unelevated", "ttl": 60,  "handler": "mfa_verify",  "params": { "purpose": { "kind": "enum", "values": ["elevate", "step_up"] } }, "secret": ["code"] },
+    "auth.mfa.request":        { "cap": "admin", "ttl": 60,  "handler": "mfa_request", "params": { "purpose": { "kind": "enum", "values": ["step_up"] } } },
+    "auth.mfa.verify":         { "cap": "admin", "ttl": 60,  "handler": "mfa_verify",  "params": { "purpose": { "kind": "enum", "values": ["step_up"] } }, "secret": ["code"] },
     "self.sessions.revoke_all":{ "cap": "self", "ttl": 120, "handler": "self_revoke_all", "params": {} },
     "auth.sessions.revoke":    { "cap": "admin", "ttl": 300, "handler": "sessions_revoke", "params": { "player": { "kind": "username" } }, "target": "player" },
 
@@ -22,8 +22,8 @@
     "visibility.allplayers":   { "cap": "admin", "ttl": 300, "args": ["visibility", "allplayers", "$state"], "params": { "state": { "kind": "enum", "values": ["show", "hide"] } } },
     "visibility.player":       { "cap": "admin", "ttl": 300, "args": ["visibility", "player", "$player", "$state"], "params": { "player": { "kind": "username" }, "state": { "kind": "enum", "values": ["show", "hide"] } }, "target": "player" },
 
-    "admin.grant":             { "cap": "operator", "stepUp": true, "ttl": 300, "args": ["op", "$player"], "params": { "player": { "kind": "username" } }, "target": "player" },
-    "admin.revoke":            { "cap": "operator", "stepUp": true, "ttl": 300, "args": ["deop", "$player"], "params": { "player": { "kind": "username" } }, "target": "player" },
+    "admin.grant":             { "cap": "admin", "stepUp": true, "ttl": 300, "args": ["op", "$player"], "params": { "player": { "kind": "username" } }, "target": "player", "reasonRequired": true },
+    "admin.revoke":            { "cap": "admin", "stepUp": true, "ttl": 300, "args": ["deop", "$player"], "params": { "player": { "kind": "username" } }, "target": "player", "reasonRequired": true },
 
     "team.create":             { "cap": "admin", "ttl": 300, "args": ["team", "create", "$name", "$color?"], "params": { "name": { "kind": "token", "max": 24 }, "color": { "kind": "enum", "values": ["blue", "red", "yellow", "green", "aqua", "gold", "light_purple", "white", "gray"] } } },
     "team.rename":             { "cap": "admin", "ttl": 300, "args": ["team", "rename", "$team", "$name"], "params": { "team": { "kind": "token" }, "name": { "kind": "token", "max": 24 } }, "target": "team" },

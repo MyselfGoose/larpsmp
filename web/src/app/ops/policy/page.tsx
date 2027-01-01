@@ -17,7 +17,7 @@ function optionsFor(setting: PolicySetting): { value: string; label: string }[] 
 }
 
 export default async function PolicyPage() {
-  const session = await requireCapability("admin_elevated");
+  const session = await requireCapability("admin");
   if (!session.isOperator) redirect("/ops");
   const [stored, comp] = await Promise.all([listPolicy(), getCompetitionState()]);
   const byKey = new Map(stored.map((r) => [r.key, r]));
@@ -53,6 +53,16 @@ export default async function PolicyPage() {
                       },
                     }}
                   />
+                  {row && (
+                    <CommandForm
+                      type="policy.set"
+                      submitLabel="Reset to default"
+                      bare
+                      confirm={`Restores “${setting.label}” to its default.`}
+                      revalidate="/ops/policy"
+                      fields={{ setting: { value: setting.key }, value: { value: "default" } }}
+                    />
+                  )}
                   <p className="muted" style={{ margin: "8px 0 0", fontSize: "var(--text-sm, 0.875rem)" }}>
                     Now: <strong>{describeValue(setting, current)}</strong>
                     {row ? ` · set by ${row.updatedBy ?? "an operator"}, ${formatWhen(row.updatedAt, comp.timezone)}` : " · default"}

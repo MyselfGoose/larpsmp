@@ -45,9 +45,12 @@ export async function codeFromSink(user: string, since: number, timeoutMs = 20_0
   throw new Error(`No admin code for ${user} arrived in ${MAIL_SINK}. Is Paper running with LARPSMP_EMAIL_MODE=sink?`);
 }
 
-/** Full admin verification through the plugin. Submits one wrong code first and expects it refused. */
-export async function elevate(page: Page, user: string) {
-  await page.goto("/ops/elevate");
+/**
+ * Step-up (optional per-action verification) through the plugin: a fresh emailed code, valid for 30 minutes.
+ * Submits one wrong code first and expects it refused.
+ */
+export async function stepUp(page: Page, user: string) {
+  await page.goto("/ops/verify");
   const since = Date.now();
   await page.getByRole("button", { name: /email me a code/i }).click();
   const code = await codeFromSink(user, since);
@@ -55,7 +58,7 @@ export async function elevate(page: Page, user: string) {
   await page.fill("#mfa-code", wrong);
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.locator(".callout--error")).toContainText(/did not work|incorrect|invalid|attempt/i, { timeout: 20_000 });
-  await expect(page).toHaveURL(/\/ops\/elevate/);
+  await expect(page).toHaveURL(/\/ops\/verify/);
   await page.fill("#mfa-code", code);
   await Promise.all([
     page.waitForURL((u) => u.pathname === "/ops", { timeout: 20_000 }),

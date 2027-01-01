@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Auction — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function AuctionOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const zone = await competitionZone();
   const [status, accounts, log, lots, reps] = await Promise.all([
     getOpsStatus(), listAccounts(), recentCommands({ typePrefix: "auction.", limit: 10 }),

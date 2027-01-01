@@ -20,7 +20,7 @@ async function runForm(page: Page, type: string, opts: { select?: Record<string,
 }
 
 test("captain registers an auction bidder from the portal while an admin runs the session", async ({ browser, baseURL }) => {
-  const admin = await (await browser.newContext({ storageState: STATE.elevated, baseURL })).newPage();
+  const admin = await (await browser.newContext({ storageState: STATE.verified, baseURL })).newPage();
   const captain = await (await browser.newContext({ storageState: STATE.captain, baseURL })).newPage();
   try {
     // Nothing open yet: the captain is told so rather than shown a dead form.

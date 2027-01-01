@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { elevationLeftMs, type OpsStatus } from "@/lib/private/ops";
+import { stepUpLeftMs } from "@/lib/run-command";
+import type { OpsStatus } from "@/lib/private/ops";
 import type { WebSession } from "@/lib/session";
 
 export function StatusBar({ status, session }: { status: OpsStatus; session: WebSession }) {
-  const elevatedLeft = elevationLeftMs(session.mfaVerifiedAt);
+  const verifiedLeft = stepUpLeftMs(session);
   return (
     <div className="console__status" role="status">
       <span className={`chip ${status.online ? "chip--ok" : "chip--error"}`}>{status.online ? "Server online" : status.ageSeconds == null ? "No heartbeat yet" : `Offline · last beat ${status.ageSeconds}s ago`}</span>
@@ -17,7 +18,9 @@ export function StatusBar({ status, session }: { status: OpsStatus; session: Web
       ) : <span>Commands will wait in the queue and expire if the server doesn’t pick them up in time.</span>}
       {status.moneyFrozen ? <span className="chip chip--warn">Money frozen</span> : null}
       <span style={{ marginLeft: "auto" }}>
-        {elevatedLeft > 0 ? <>Elevated · <strong>{Math.floor(elevatedLeft / 3600_000)}h {Math.floor((elevatedLeft % 3600_000) / 60_000)}m</strong> left</> : <Link href="/ops/elevate">Not elevated</Link>}
+        Signed in as <strong>{session.username}</strong> · {session.isOperator ? "Operator" : "Admin"}
+        {" · "}
+        {verifiedLeft > 0 ? <>Verified for sensitive actions · <strong>{Math.ceil(verifiedLeft / 60_000)}m</strong> left</> : <Link href="/ops/verify">Verify for sensitive actions</Link>}
       </span>
     </div>
   );

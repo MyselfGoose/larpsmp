@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const GROUPS = [
-  { label: "Console", links: [["/ops", "Overview"], ["/ops/audit", "Audit log"]] },
+  { label: "Console", links: [["/ops", "Overview"], ["/ops/audit", "Audit log"], ["/ops/commands", "Commands"], ["/ops/admins", "Administrators"]] },
   { label: "People", links: [["/ops/accounts", "Accounts"], ["/ops/teams", "Teams"]] },
   { label: "Money", links: [["/ops/economy", "Economy"]] },
   { label: "Events", links: [["/ops/events/capture", "Capture"], ["/ops/events/auction", "Auction"], ["/ops/events/ace-hunt", "Ace Hunt"], ["/ops/events/gladiator", "Gladiators"], ["/ops/events/finale", "Finale"]] },

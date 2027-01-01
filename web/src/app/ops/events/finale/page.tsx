@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Finale — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function FinaleOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const zone = await competitionZone();
   const [status, log] = await Promise.all([getOpsStatus(), recentCommands({ typePrefix: "finale.", limit: 10 })]);
   const f = status.pub.finale ?? {};

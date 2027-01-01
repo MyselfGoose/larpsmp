@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Capture — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function CaptureOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const [zone, status, teams, log, history] = await Promise.all([
     competitionZone(), getOpsStatus(), listTeams(), recentCommands({ typePrefix: "capture.", limit: 10 }),
     appQuery<{ capture_id: string; day_key: string; point_id: string; winning_team_name: string | null; completed_at: Date }>(
@@ -41,9 +41,15 @@ export default async function CaptureOpsPage() {
             <CommandForm type="capture.resume" submitLabel="Resume" bare revalidate={rv} />
             <CommandForm type="capture.stop" submitLabel="Stop" bare danger confirm="Stops the session without paying anyone." revalidate={rv} />
             <CommandForm type="capture.reload" submitLabel="Reload config" bare revalidate={rv} />
+            <CommandForm type="spawn.reload" submitLabel="Reload spawn config" bare revalidate={rv} />
           </div>
         </section>
       </div>
+      <section className="panel" style={{ marginTop: 16 }}>
+        <div className="panel__title">Remove a capture point</div>
+        <CommandForm type="capture.delete" submitLabel="Delete point" compact danger confirm="Deletes the capture point definition. Completed captures stay in history." revalidate={rv}
+          fields={{ point: { label: "Point", options: pointOptions, help: pointOptions ? undefined : "Point id to remove." } }} />
+      </section>
       <div className="grid grid--2" style={{ marginTop: 16 }}>
         <section className="panel">
           <div className="panel__title">Completed captures</div>

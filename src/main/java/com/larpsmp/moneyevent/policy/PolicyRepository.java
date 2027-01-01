@@ -43,4 +43,13 @@ public final class PolicyRepository {
             statement.executeUpdate();
         }
     }
+
+    /** Removes a stored override so the catalogue default applies again. */
+    public void delete(String key) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("DELETE FROM platform_policy WHERE key = ?")) {
+            statement.setString(1, key);
+            statement.executeUpdate();
+        }
+    }
 }

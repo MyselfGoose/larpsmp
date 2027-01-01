@@ -311,21 +311,148 @@ final class WebCommandProcessorTest {
     }
 
     @Test
-    void adminWithoutMfaOrStaleMfaIsRejected() throws Exception {
+    void adminRoleAloneAuthorisesOrdinaryCommandsWithoutAnyEmailCode() throws Exception {
         UUID admin = account(fixture.register("wcpg"));
         makeAdmin(admin, false);
-        UUID never = session(admin, null, null);
-        UUID stale = session(admin, 13 * 60, null);
-        UUID a = submit("capture.start", "{}", admin, never, PROOF, null, null);
-        UUID b = submit("capture.start", "{}", admin, stale, PROOF, null, null);
+        // A brand-new login (no code ever entered) and a session whose old MFA timestamp is long stale.
+        UUID fresh = session(admin, null, null);
+        UUID legacyStale = session(admin, 13 * 60, null);
+        UUID a = submit("capture.start", "{}", admin, fresh, PROOF, null, null);
+        UUID b = submit("capture.start", "{}", admin, legacyStale, PROOF, null, null);
 
         WebCommandProcessor processor = stubProcessor();
         processor.claimAndProcess();
         processor.claimAndProcess();
 
-        assertEquals("mfa_required", row(a).errorCode());
-        assertEquals("mfa_required", row(b).errorCode());
+        assertEquals("APPLIED", row(a).status());
+        assertEquals("APPLIED", row(b).status());
+        assertEquals(2, executed.get());
+    }
+
+    @Test
+    void revokingTheAdminRoleTakesEffectOnTheNextCommandOfAnExistingSession() throws Exception {
+        UUID admin = account(fixture.register("wcpg2"));
+        makeAdmin(admin, false);
+        UUID session = session(admin, null, null);
+        UUID before = submit("capture.start", "{}", admin, session, PROOF, null, null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        assertEquals("APPLIED", row(before).status());
+
+        sql("DELETE FROM account_plugin_admins WHERE account_id = ?", admin);
+        UUID after = submit("capture.start", "{}", admin, session, PROOF, null, null);
+        processor.claimAndProcess();
+
+        assertEquals("actor_not_authorized", row(after).errorCode());
+        assertEquals(1, executed.get());
+    }
+
+    @Test
+    void stepUpIsIndependentOfAnyElevation() throws Exception {
+        UUID admin = account(fixture.register("wcpg3"));
+        makeAdmin(admin, false);
+        UUID target = account(fixture.registerCompetitor("wcpg4"));
+        // No MFA timestamp at all, only a fresh step-up code.
+        UUID steppedUp = session(admin, null, 5);
+        UUID notSteppedUp = session(admin, null, null);
+        String name = nameOf(target);
+        UUID ok = submit("money.give", "{\"player\":\"" + name + "\",\"amount\":101}", admin, steppedUp, PROOF, "test", null);
+        UUID refused = submit("money.give", "{\"player\":\"" + name + "\",\"amount\":101}", admin, notSteppedUp, PROOF, "test", null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        assertEquals("APPLIED", row(ok).status());
+        assertEquals("step_up_required", row(refused).errorCode());
+    }
+
+    @Test
+    void anyAdminMayAskForAStepUpCodeButAPlayerMayNot() throws Exception {
+        UUID admin = account(fixture.register("wcpg5"));
+        makeAdmin(admin, false);
+        UUID player = account(fixture.register("wcpg6"));
+        UUID ok = submit("auth.mfa.request", "{\"purpose\":\"step_up\"}", admin, session(admin, null, null), PROOF, null, null);
+        UUID no = submit("auth.mfa.request", "{\"purpose\":\"step_up\"}", player, session(player, null, null), PROOF, null, null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        assertEquals("APPLIED", row(ok).status());
+        assertEquals("actor_not_authorized", row(no).errorCode());
+    }
+
+    // --- administrator delegation ---
+
+    @Test
+    void anAdminCanGrantAndRevokeAdminButOnlyWithAFreshCode() throws Exception {
+        UUID admin = account(fixture.register("wcpd1"));
+        makeAdmin(admin, false);
+        UUID someone = account(fixture.register("wcpd2"));
+        String name = nameOf(someone);
+        UUID noCode = submit("admin.grant", "{\"player\":\"" + name + "\"}", admin, session(admin, null, null), PROOF, "test", null);
+        UUID grant = submit("admin.grant", "{\"player\":\"" + name + "\"}", admin, session(admin, null, 5), PROOF, "new co-admin", null);
+        UUID revoke = submit("admin.revoke", "{\"player\":\"" + name + "\"}", admin, session(admin, null, 5), PROOF, "test", null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        assertEquals("step_up_required", row(noCode).errorCode());
+        assertEquals("APPLIED", row(grant).status());
+        assertEquals("APPLIED", row(revoke).status());
+    }
+
+    @Test
+    void anAdminCannotRevokeTheirOwnAdminRoleFromTheWebsite() throws Exception {
+        UUID admin = account(fixture.register("wcpd3"));
+        makeAdmin(admin, false);
+        // Self-standing policy allowed: the lock-out guard must still refuse.
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.SELF_STANDING, "allow"));
+        UUID id = submit("admin.revoke", "{\"player\":\"" + nameOf(admin) + "\"}", admin, session(admin, null, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("self_revoke", row(id).errorCode());
         assertEquals(0, executed.get());
+    }
+
+    @Test
+    void aCompetingAdminCannotMakeATeammateAnAdmin() throws Exception {
+        UUID admin = account(fixture.registerCompetitor("wcpd4"));
+        UUID mate = account(fixture.registerCompetitor("wcpd5"));
+        makeAdmin(admin, false);
+        putOnTeam(newTeam(), admin, mate);
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.TEAM_STANDING, "deny"));
+        UUID id = submit("admin.grant", "{\"player\":\"" + nameOf(mate) + "\"}", admin, session(admin, null, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("competing_admin_appoint", row(id).errorCode());
+    }
+
+    @Test
+    void aCompetingAdminCannotAppointOrRemoveAnyAdminEvenWithPermissivePolicy() throws Exception {
+        UUID admin = account(fixture.registerCompetitor("wcpd6"));
+        UUID outsider = account(fixture.register("wcpd7"));
+        makeAdmin(admin, false);
+        putOnTeam(newTeam(), admin);
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.TEAM_STANDING, "allow"));
+        UUID id = submit("admin.grant", "{\"player\":\"" + nameOf(outsider) + "\"}", admin, session(admin, null, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("competing_admin_appoint", row(id).errorCode());
+        UUID revoke = submit("admin.revoke", "{\"player\":\"" + nameOf(outsider) + "\"}", admin, session(admin, null, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("competing_admin_appoint", row(revoke).errorCode());
+        assertEquals(0, executed.get());
+    }
+
+    @Test
+    void aCompetingOperatorMayStillAppointAnAdmin() throws Exception {
+        UUID op = account(fixture.registerCompetitor("wcpd8"));
+        UUID outsider = account(fixture.register("wcpd9"));
+        makeAdmin(op, true);
+        putOnTeam(newTeam(), op);
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.TEAM_STANDING, "allow"));
+        UUID id = submit("admin.grant", "{\"player\":\"" + nameOf(outsider) + "\"}", op, session(op, null, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("APPLIED", row(id).status());
     }
 
     @Test
@@ -475,7 +602,7 @@ final class WebCommandProcessorTest {
         UUID admin = account(fixture.register("wcpj"));
         makeAdmin(admin, false);
         UUID session = session(admin, 5, 5);
-        UUID id = submit("admin.grant", "{\"player\":\"someone\"}", admin, session, PROOF, null, null);
+        UUID id = submit("policy.set", "{\"setting\":\"admin.self.money\",\"value\":\"allow\"}", admin, session, PROOF, null, null);
 
         stubProcessor().claimAndProcess();
 
@@ -526,11 +653,30 @@ final class WebCommandProcessorTest {
     }
 
     @Test
+    void aQueuedCommandCancelledFromTheWebsiteNeverRuns() throws Exception {
+        UUID admin = account(fixture.register("wcpc1"));
+        makeAdmin(admin, false);
+        UUID session = session(admin, null, null);
+        UUID id = submit("capture.start", "{}", admin, session, PROOF, null, null);
+        // What the website's "Cancel" does (its role may only set this column).
+        sql("UPDATE web_commands SET cancel_requested_at = now() WHERE id = ? AND status = 'PENDING'", id);
+
+        WebCommandProcessor processor = stubProcessor();
+        assertFalse(processor.claimAndProcess(), "a cancel-requested command is never claimed");
+        processor.sweep();
+
+        Row row = row(id);
+        assertEquals("CANCELLED", row.status());
+        assertFalse(row.proofPresent());
+        assertEquals(0, executed.get());
+    }
+
+    @Test
     void sweepExpiresVeryOldPendingRowsAndScrubsSecrets() throws Exception {
         UUID admin = account(fixture.register("wcpm"));
         makeAdmin(admin, false);
         UUID session = session(admin, null, null);
-        UUID id = submit("auth.mfa.verify", 1, "{\"purpose\":\"elevate\"}", admin, session, PROOF, null,
+        UUID id = submit("auth.mfa.verify", 1, "{\"purpose\":\"step_up\"}", admin, session, PROOF, null,
                 "{\"code\":\"123456\"}", 400);
 
         stubProcessor().sweep();
@@ -546,7 +692,7 @@ final class WebCommandProcessorTest {
         UUID admin = account(fixture.register("wcpn"));
         makeAdmin(admin, false);
         UUID session = session(admin, null, null);
-        UUID id = submit("auth.mfa.verify", "{\"purpose\":\"elevate\"}", admin, session, PROOF, null,
+        UUID id = submit("auth.mfa.verify", "{\"purpose\":\"step_up\"}", admin, session, PROOF, null,
                 "{\"code\":\"123456\"}");
 
         stubProcessor().claimAndProcess();

@@ -52,7 +52,6 @@ public final class WebCommandProcessor implements Runnable {
     private static final int LEASE_SECONDS = 30;
     private static final int RECONNECT_DELAY_MS = 5000;
     private static final int MAX_PAYLOAD_BYTES = 8192;
-    static final Duration MFA_WINDOW = Duration.ofHours(12);
     static final Duration STEP_UP_WINDOW = Duration.ofMinutes(30);
 
     /** Result of one command. */
@@ -94,7 +93,6 @@ public final class WebCommandProcessor implements Runnable {
             boolean pluginAdmin,
             boolean serverOperator,
             @Nullable UUID captainTeamId,
-            boolean elevated,
             boolean steppedUp
     ) {
         public WebActorSource source() {
@@ -535,7 +533,7 @@ public final class WebCommandProcessor implements Runnable {
     AuthorizationResult authorize(Claimed cmd, CommandSpec spec, Map<String, Object> params) throws SQLException {
         String sql = """
                 SELECT s.account_id, s.revoked_at, s.idle_expires_at, s.absolute_expires_at, s.command_verifier,
-                       s.mfa_verified_at, s.step_up_at, now() AS db_now, a.username,
+                       s.step_up_at, now() AS db_now, a.username,
                        EXISTS (SELECT 1 FROM account_plugin_admins p WHERE p.account_id = a.id) AS plugin_admin,
                        EXISTS (SELECT 1 FROM account_server_operators o WHERE o.account_id = a.id) AS server_op,
                        (SELECT t.id FROM teams t WHERE t.captain_account_id = a.id AND t.archived_at IS NULL
@@ -565,15 +563,15 @@ public final class WebCommandProcessor implements Runnable {
                         || !constantTimeEquals(sha256Hex(cmd.sessionProof()), verifier)) {
                     return reject("bad_session_proof", "The request was not signed by your browser session.");
                 }
-                Timestamp mfa = rs.getTimestamp("mfa_verified_at");
+                // Administrative access is the account's persistent role, checked live below. The only
+                // session state that matters is the optional, action-specific step-up (a fresh email code).
                 Timestamp step = rs.getTimestamp("step_up_at");
-                boolean elevated = mfa != null && mfa.toInstant().isAfter(now.minus(MFA_WINDOW));
-                boolean steppedUp = elevated && step != null && step.toInstant().isAfter(now.minus(STEP_UP_WINDOW));
+                boolean steppedUp = step != null && step.toInstant().isAfter(now.minus(STEP_UP_WINDOW));
                 boolean pluginAdmin = rs.getBoolean("plugin_admin");
                 boolean serverOp = rs.getBoolean("server_op");
                 UUID captainTeam = rs.getObject("captain_team", UUID.class);
                 Actor actor = new Actor(sessionAccount, rs.getString("username"), cmd.actorSessionId(),
-                        pluginAdmin || serverOp, serverOp, captainTeam, elevated, steppedUp);
+                        pluginAdmin || serverOp, serverOp, captainTeam, steppedUp);
 
                 switch (spec.capability()) {
                     case SELF -> {
@@ -583,18 +581,10 @@ public final class WebCommandProcessor implements Runnable {
                             return reject("actor_not_authorized", "Only a team captain can do this.");
                         }
                     }
-                    case ADMIN_UNELEVATED -> {
-                        if (!actor.pluginAdmin()) {
-                            return reject("actor_not_authorized", "Only admins can request admin codes.");
-                        }
-                    }
                     case ADMIN, OPERATOR -> {
                         if (!actor.pluginAdmin() || (spec.capability() == WebCommandCatalog.Capability.OPERATOR && !serverOp)) {
                             return reject("actor_not_authorized", spec.capability() == WebCommandCatalog.Capability.OPERATOR
                                     ? "Only server operators can do this." : "Your account is no longer an admin.");
-                        }
-                        if (!elevated) {
-                            return reject("mfa_required", "Verify your admin email code first.");
                         }
                         AdminPolicyGuard.Decision decision = policyGuard.evaluate(conn, cmd, spec, params, sessionAccount);
                         if (decision.denied()) {

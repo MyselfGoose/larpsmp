@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Ace Hunt — Ops" };
 export const dynamic = "force-dynamic";
 
 export default async function AceHuntOpsPage() {
-  await requireCapability("admin_elevated");
+  await requireCapability("admin");
   const zone = await competitionZone();
   const [status, teams, accounts, log, deaths] = await Promise.all([
     getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "acehunt.", limit: 10 }),

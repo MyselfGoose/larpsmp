@@ -38,8 +38,9 @@ function Flag({ on, onLabel, offLabel }: { on: boolean | undefined; onLabel: str
   return <span className={`flag ${on ? "flag--on" : "flag--off"}`}>{on ? onLabel : offLabel}</span>;
 }
 
-export default async function EconomyPage() {
-  const session = await requireCapability("admin_elevated");
+export default async function EconomyPage({ searchParams }: { searchParams: Promise<{ player?: string }> }) {
+  const session = await requireCapability("admin");
+  const { player: initialPlayer } = await searchParams;
   const [{ accounts, settings, hidden, overrides }, stored] = await Promise.all([load(), listPolicy()]);
   const policy = (key: string) => effectiveValue(POLICY_SETTINGS.find((x) => x.key === key)!, stored.find((r) => r.key === key)?.value);
   const me = accounts.find((a) => a.username.toLowerCase() === session.username.toLowerCase());
@@ -61,7 +62,7 @@ export default async function EconomyPage() {
       <div className="grid grid--2">
         <section className="panel">
           <h2 className="panel__title">Adjust a balance</h2>
-          <MoneyPanel self={session.username} rules={rules} accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
+          <MoneyPanel initialPlayer={initialPlayer} self={session.username} rules={rules} accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
         </section>
 
         <section className="panel">

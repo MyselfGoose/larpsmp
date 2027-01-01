@@ -3,7 +3,7 @@ import { STATE } from "./global-setup";
 
 // The accounts console: filter, sort and "Manage" (preselects the player in every form below the table).
 
-test.use({ storageState: STATE.elevated });
+test.use({ storageState: STATE.verified });
 
 const names = (page: import("@playwright/test").Page) => page.locator("table.data-table tbody tr td:first-child strong").allInnerTexts();
 

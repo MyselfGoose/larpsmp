@@ -24,10 +24,10 @@ export interface MoneyRules {
 }
 
 /** Give / take / set money. Set carries the balance the admin saw, so a stale form is refused. */
-export function MoneyPanel({ accounts, self, rules }: { accounts: MoneyAccount[]; self: string; rules: MoneyRules }) {
+export function MoneyPanel({ accounts, self, rules, initialPlayer }: { accounts: MoneyAccount[]; self: string; rules: MoneyRules; initialPlayer?: string }) {
   const [state, dispatch, pending] = useActionState(executeCommandAction, null);
   const [action, setAction] = useState<Action>("give");
-  const [player, setPlayer] = useState("");
+  const [player, setPlayer] = useState(() => (initialPlayer && accounts.some((a) => a.username === initialPlayer) ? initialPlayer : ""));
   const [amount, setAmount] = useState("");
   const [key, setKey] = useState(() => crypto.randomUUID());
   const selected = useMemo(() => accounts.find((a) => a.username === player) ?? null, [accounts, player]);

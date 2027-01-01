@@ -5,7 +5,8 @@ import { OpsHead } from "@/components/ops/OpsHead";
 import { requireCapability } from "@/lib/dal";
 import { formatMoney, formatWhen } from "@/lib/format";
 import { competitionZone } from "@/lib/zone";
-import { getCompetitionState, getOpsStatus, listTeams, recentCommands } from "@/lib/private/ops";
+import { buildAttention } from "@/lib/attention";
+import { commandCounts, getCompetitionState, getOpsStatus, getRosterReadiness, listSchedule, listTeams, recentCommands } from "@/lib/private/ops";
 
 export const metadata: Metadata = { title: "Operations" };
 export const dynamic = "force-dynamic";
@@ -15,13 +16,61 @@ const EVENTS = [
   ["gladiators", "Gladiators", "/ops/events/gladiator"], ["finale", "Finale", "/ops/events/finale"],
 ] as const;
 
+type Status = Awaited<ReturnType<typeof getOpsStatus>>;
+
+/** Time-dependent summary, kept out of the component so rendering stays pure. */
+function summarise(status: Status, comp: Awaited<ReturnType<typeof getCompetitionState>>, counts: Awaited<ReturnType<typeof commandCounts>>, roster: Awaited<ReturnType<typeof getRosterReadiness>>, schedule: Awaited<ReturnType<typeof listSchedule>>) {
+  const now = new Date();
+  const attention = buildAttention({
+    online: status.online, ageSeconds: status.ageSeconds, processorState: status.processorState, tps: status.tps, warnings: status.warnings, moneyFrozen: status.moneyFrozen,
+    queue: { pending: counts.pending, oldestPendingSeconds: counts.oldestPendingSeconds, failed24h: counts.failed24h, expired24h: counts.expired24h, unknown: counts.unknown },
+    roster, competition: comp, now,
+  });
+  const upcoming = schedule.filter((r) => r.startsAt && r.startsAt.getTime() > now.getTime() - 2 * 3600_000).slice(0, 4);
+  return { attention, upcoming };
+}
+
 export default async function OpsPage() {
-  const session = await requireCapability("admin_elevated");
-  const [status, comp, teams, commands, zone] = await Promise.all([getOpsStatus(), getCompetitionState(), listTeams(), recentCommands({ limit: 12 }), competitionZone()]);
+  const session = await requireCapability("admin");
+  const [status, comp, teams, commands, zone, counts, roster, schedule] = await Promise.all([getOpsStatus(), getCompetitionState(), listTeams(), recentCommands({ limit: 12 }), competitionZone(), commandCounts(), getRosterReadiness(), listSchedule()]);
+  const { attention, upcoming } = summarise(status, comp, counts, roster, schedule);
   const tz = comp.timezone;
   return (
     <>
       <OpsHead title="Overview">Signed in as {session.username}{session.isOperator ? " (operator)" : ""}. Everything here is a request to the plugin; it checks permissions and game state again before acting.</OpsHead>
+      <div className="grid grid--2" style={{ marginBottom: 16, alignItems: "start" }}>
+        <section className="panel" aria-labelledby="attention-title">
+          <div className="panel__title" id="attention-title">Needs attention <span className={`chip ${attention.length === 0 ? "chip--ok" : attention.some((a) => a.level === "danger") ? "chip--error" : "chip--warn"}`}>{attention.length === 0 ? "All clear" : attention.length}</span></div>
+          {attention.length === 0 ? <p className="muted">Server healthy, no stuck or failed commands, roster complete.</p> : (
+            <ul className="attention">
+              {attention.map((a, idx) => (
+                <li key={idx} className={`attention__item attention__item--${a.level}`}>
+                  {a.href ? <Link href={a.href}>{a.text}</Link> : a.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="panel" aria-labelledby="upcoming-title">
+          <div className="panel__title" id="upcoming-title">Coming up <Link className="panel__meta" href="/ops/schedule">Edit schedule</Link></div>
+          {upcoming.length === 0 ? <p className="muted">Nothing scheduled. Add the event days on the Schedule page.</p> : (
+            <ul className="rows">
+              {upcoming.map((r) => (
+                <li key={r.id} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+                  <span>{r.label}<span className="row__sub">{r.kind}</span></span>
+                  <span className="muted">{formatWhen(r.startsAt!, tz)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="quick-actions">
+            <Link className="button" href="/ops/events/capture">Capture</Link>
+            <Link className="button" href="/ops/economy">Economy</Link>
+            <Link className="button" href="/ops/accounts">Accounts</Link>
+            <Link className="button" href="/ops/commands">Commands</Link>
+          </div>
+        </section>
+      </div>
       <div className="grid grid--3">
         {EVENTS.map(([key, label, href]) => {
           const e = status.pub[key] ?? {};

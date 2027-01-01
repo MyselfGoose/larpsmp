@@ -66,6 +66,12 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 - [Testing](04-development/testing.md)
 - [Public updates and patch notes](04-development/changelog.md)
 
+### 05 — Operations
+
+- [Administrator access](05-operations/admin-access.md) — persistent admin and operator roles, optional step-up, delegation
+- [Platform policy](05-operations/platform-policy.md) — operator-editable safeguards
+- [Launch checklist](05-operations/launch-checklist.md)
+
 ### User guide (testing handbook)
 
 - [LarpSMP Testing Handbook](user-guide/README.md) — player / host / tester PDF and editable HTML source (`user-guide/dist/LarpSMP-Testing-Handbook.pdf`)

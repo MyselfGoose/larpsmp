@@ -55,6 +55,31 @@ class AccountAdminServiceTest {
     }
 
     @Test
+    void consolePermissionChangesLandInTheUnifiedAuditTrail() throws Exception {
+        try (TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("AccountAdminServiceAudit")) {
+            assumeTrue(fixture != null, "Postgres unavailable");
+            TestDatabaseSupport.RegisteredPlayer player = fixture.register("AuditGoose");
+            AccountAdminService admins = new AccountAdminService(
+                    new AccountAdminRepository(fixture.dataSource()),
+                    new AccountServerOperatorRepository(fixture.dataSource()),
+                    fixture.accounts(), new AccountSessionManager(), message -> {
+                    });
+            var granted = assertInstanceOf(AccountAdminService.GrantResult.Granted.class,
+                    admins.grantPluginAdmin(player.username(), "CONSOLE"));
+            admins.recordPermissionChange("CONSOLE", "CONSOLE", "admin.grant", granted.account(), "APPLIED");
+            try (var conn = fixture.dataSource().getConnection();
+                 var stmt = conn.prepareStatement("SELECT count(*) FROM admin_audit_events "
+                         + "WHERE origin = 'CONSOLE' AND action = 'admin.grant' AND target_id = ?")) {
+                stmt.setString(1, player.username());
+                try (var rs = stmt.executeQuery()) {
+                    rs.next();
+                    assertEquals(1, rs.getInt(1));
+                }
+            }
+        }
+    }
+
+    @Test
     void serverOperatorImpliesPluginAdminAndBlocksDeop() throws Exception {
         try (TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("AccountAdminServiceServerOp")) {
             assumeTrue(fixture != null, "Postgres unavailable");
