@@ -187,7 +187,7 @@ main { flex: 1; }
 .ledger__day { grid-template-columns: 1fr !important; font: 600 0.75rem/1 var(--font-ui) !important; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: var(--s5) !important; border-bottom-color: var(--rule) !important; }
 
 /* Tables (ops ledger, dense data) */
-.table-wrap { overflow-x: auto; border: 1px solid var(--rule); }
+.table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--rule); }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .data-table th { text-align: left; font: 600 0.75rem var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: var(--s3); border-bottom: 1px solid var(--rule); background: var(--sunken); position: sticky; top: 0; white-space: nowrap; }
 .data-table td { padding: 10px var(--s3); border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
@@ -409,3 +409,17 @@ label { font-size: 0.875rem; font-weight: 600; }
 .grid > .panel, .grid > .cmd-form, .grid > section { margin-top: 0; }
 @media (max-width: 900px) { .rail > div { display: contents; } }
 .table-wrap:focus-visible { outline: 2px solid var(--focus, var(--foil)); outline-offset: 2px; }
+
+/* ---------- Ops accounts table: filter, sortable headers, selected row ---------- */
+.table-filter { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); flex-wrap: wrap; }
+.table-filter input { max-width: 22rem; flex: 1 1 14rem; }
+.th-sort { all: unset; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
+.th-sort:hover { color: var(--text); }
+.th-sort:focus-visible { outline: 2px solid var(--foil); outline-offset: 2px; }
+.data-table tr[aria-current="true"] td { background: color-mix(in srgb, var(--foil) 10%, transparent); }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.th-sort--asc::after, .th-sort--desc::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: middle; border: 4px solid transparent; }
+.th-sort--asc::after { border-bottom-color: currentColor; border-top-width: 0; }
+.th-sort--desc::after { border-top-color: currentColor; border-bottom-width: 0; }
+.cell-link { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.cell-link:hover { text-decoration-color: var(--foil); }

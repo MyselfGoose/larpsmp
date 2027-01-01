@@ -22,6 +22,11 @@ test("capture names the holding team and floors percent", () => {
   assert.deepEqual(m.items, ["Capture at B · Red holding 64%"]);
 });
 
+test("capture prefers the point's display name over its id", () => {
+  const m = stripModel({ beat_at: fresh, runtime: { capture: { active: true, pointId: "quarry", pointName: "The Quarry" } }, frozen_at: null, results_published_at: null }, teams, now);
+  assert.deepEqual(m.items, ["Capture at The Quarry · contested"]);
+});
+
 test("frozen, cutoff and results take precedence; hostile values ignored", () => {
   assert.equal(stripModel({ beat_at: fresh, runtime: { moneyFrozen: true }, frozen_at: null, results_published_at: null }, teams, now).state, "frozen");
   assert.equal(stripModel({ beat_at: null, runtime: {}, frozen_at: now, results_published_at: null }, teams, now).label, "Bank closed");

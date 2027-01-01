@@ -39,7 +39,7 @@ export function stripModel(row: LiveRow | null, teamNames: Map<string, string>, 
   if (cap.active === true) {
     const team = str(cap.teamId) ? teamNames.get(cap.teamId as string) : undefined;
     const pct = num(cap.percent);
-    items.push(`Capture at ${str(cap.pointId) ?? "a point"}${team ? ` · ${team} holding${pct != null ? ` ${Math.floor(pct)}%` : ""}` : " · contested"}`);
+    items.push(`Capture at ${str(cap.pointName) ?? str(cap.pointId) ?? "a point"}${team ? ` · ${team} holding${pct != null ? ` ${Math.floor(pct)}%` : ""}` : " · contested"}`);
   }
   const auc = obj(rt.auction);
   if (auc.active === true) {

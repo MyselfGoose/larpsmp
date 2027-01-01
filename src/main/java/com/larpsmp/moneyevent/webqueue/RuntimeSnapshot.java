@@ -53,6 +53,8 @@ public final class RuntimeSnapshot {
         capture.activeSession().filter(s -> !s.isTerminal()).ifPresentOrElse(s -> {
             cap.addProperty("active", true);
             cap.addProperty("pointId", s.pointId());
+            capture.config().points().stream().filter(pt -> pt.id().equals(s.pointId())).findFirst()
+                    .ifPresent(pt -> cap.addProperty("pointName", pt.displayName()));
             cap.addProperty("status", s.status().name());
             cap.addProperty("dayKey", s.dayKey());
             cap.addProperty("startedAt", s.startedAt().toString());

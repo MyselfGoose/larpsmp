@@ -152,3 +152,19 @@ export function formatWhen(when: Date, timeZone = "Europe/London"): string {
 export function zoneLabel(when: Date, timeZone = "Europe/London"): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "short" }).formatToParts(when).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
 }
+
+/** Standing line for a team plate/row: who leads by how much, or who is level. */
+export function standingLine(opts: { rank: number | null; wealth: number; runnerUp: number | null; gapToLeader: number | null; tiedAtTop: boolean }): string {
+  const { rank, wealth, runnerUp, gapToLeader, tiedAtTop } = opts;
+  if (rank === 1) {
+    if (tiedAtTop || (runnerUp != null && wealth - runnerUp <= 0)) return "Tied for the lead";
+    return runnerUp != null ? `Leads by ${formatMoney(wealth - runnerUp)}` : "Leads";
+  }
+  return (gapToLeader ?? 0) > 0 ? `${formatMoney(gapToLeader ?? 0)} behind` : "Tied for the lead";
+}
+
+/** Short standing for a ranking row: "Leader", "Tied for the lead" or "$X behind". */
+export function rowStanding(gapToLeader: number | null, tiedAtTop: boolean): string {
+  if ((gapToLeader ?? 0) > 0) return `${formatMoney(gapToLeader ?? 0)} behind`;
+  return tiedAtTop ? "Tied for the lead" : "Leader";
+}

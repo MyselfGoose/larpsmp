@@ -13,6 +13,8 @@ export interface FieldOverride {
   placeholder?: string;
   /** Fixed value: rendered as hidden input. */
   value?: string;
+  /** Preselected option for a select (the user can still change it). */
+  selected?: string;
   help?: string;
 }
 
@@ -106,7 +108,7 @@ export function CommandForm(props: CommandFormProps) {
             );
           } else if (o.options) {
             control = (
-              <select id={id} name={name} required={!p.optional} defaultValue="">
+              <select id={id} name={name} required={!p.optional} defaultValue={o.selected && o.options.some((v) => v.value === o.selected) ? o.selected : ""}>
                 <option value="" disabled={!p.optional}>{p.optional ? "(any)" : "Choose…"}</option>
                 {o.options.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
               </select>

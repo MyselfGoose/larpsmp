@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { TeamStanding } from "@/lib/schema";
-import { formatMoney, teamHref, teamInk } from "@/lib/format";
+import { formatMoney, standingLine, teamHref, teamInk } from "@/lib/format";
 import { SeriesMark } from "./SeriesMark";
 import { StaleNote, usePoll } from "./usePoll";
 
@@ -33,7 +33,7 @@ export function WealthPlates({ initial }: { initial: TeamStanding[] }) {
                 <>
                   <span className="plate__value">{formatMoney(t.wealth)}</span>
                   <span className="plate__meta">
-                    {lead ? (teams.length > 1 && teams[1]?.wealth != null ? `Leads by ${formatMoney(t.wealth - teams[1].wealth)}` : "Leads") : `${formatMoney(t.gap_to_leader ?? 0)} behind`}
+                    {standingLine({ rank: t.rank, wealth: t.wealth, runnerUp: teams[1]?.wealth ?? null, gapToLeader: t.gap_to_leader, tiedAtTop: teams.filter((x) => x.rank === 1).length > 1 })}
                     {total ? ` · ${Math.round(share * 100)}% of all money` : ""}
                   </span>
                 </>

@@ -37,7 +37,7 @@ function Flag({ on, onLabel, offLabel }: { on: boolean | undefined; onLabel: str
 }
 
 export default async function EconomyPage() {
-  await requireCapability("admin_elevated");
+  const session = await requireCapability("admin_elevated");
   const { accounts, settings, hidden, overrides } = await load();
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
   const players = accounts.map((a) => ({ value: a.username, label: a.username }));
@@ -49,7 +49,7 @@ export default async function EconomyPage() {
       <div className="grid grid--2">
         <section className="panel">
           <h2 className="panel__title">Adjust a balance</h2>
-          <MoneyPanel accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
+          <MoneyPanel self={session.username} accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
         </section>
 
         <section className="panel">

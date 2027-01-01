@@ -13,7 +13,7 @@ export interface MoneyAccount {
 type Action = "give" | "take" | "set";
 
 /** Give / take / set money. Set carries the balance the admin saw, so a stale form is refused. */
-export function MoneyPanel({ accounts }: { accounts: MoneyAccount[] }) {
+export function MoneyPanel({ accounts, self }: { accounts: MoneyAccount[]; self: string }) {
   const [state, dispatch, pending] = useActionState(executeCommandAction, null);
   const [action, setAction] = useState<Action>("give");
   const [player, setPlayer] = useState("");
@@ -30,7 +30,8 @@ export function MoneyPanel({ accounts }: { accounts: MoneyAccount[] }) {
   const n = Number(amount);
   const valid = selected && amount !== "" && Number.isInteger(n) && n >= (action === "set" ? 0 : 1);
   const after = !valid || !selected ? null : action === "give" ? selected.balance + n : action === "take" ? selected.balance - n : n;
-  const needsStepUp = action === "set" || n > 100;
+  // Mirrors the plugin: set, large amounts and any change aimed at your own account need a fresh code.
+  const needsStepUp = action === "set" || n > 100 || player.toLowerCase() === self.toLowerCase();
 
   return (
     <div className="money-panel">

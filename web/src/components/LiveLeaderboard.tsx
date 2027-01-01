@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { KillStanding, PlayerStanding, TeamStanding } from "@/lib/schema";
-import { formatMoney, formatTier, playerHref, teamHref, teamInk } from "@/lib/format";
+import { formatMoney, formatTier, playerHref, rowStanding, teamHref, teamInk } from "@/lib/format";
 import { StaleNote, usePoll } from "./usePoll";
 
 type Variant = "teams" | "players" | "kills";
@@ -22,7 +22,7 @@ export function LiveLeaderboard<V extends Variant>({ variant, endpoint, initialR
           <li key={t.team_id}>
             <Link className="row row--link" href={teamHref(t.team_slug, t.team_id)}>
               <span className="row__rank">{t.rank ?? "–"}</span>
-              <span className="row__who"><span className="swatch" style={{ background: teamInk(t.team_color) }} aria-hidden="true" /><span>{t.team_name}<span className="row__sub">{t.wealth == null ? "Totals hidden" : t.rank === 1 ? "Leader" : `${formatMoney(t.gap_to_leader ?? 0)} behind`}</span></span></span>
+              <span className="row__who"><span className="swatch" style={{ background: teamInk(t.team_color) }} aria-hidden="true" /><span>{t.team_name}<span className="row__sub">{t.wealth == null ? "Totals hidden" : rowStanding(t.gap_to_leader, (rows as TeamStanding[]).filter((x) => x.rank === 1).length > 1)}</span></span></span>
               <span className="row__value">{t.wealth == null ? <span className="muted">Hidden</span> : <span className="money">{formatMoney(t.wealth)}</span>}</span>
             </Link>
           </li>

@@ -7,6 +7,8 @@ import {
   formatTier,
   ordinal,
   playerHref,
+  rowStanding,
+  standingLine,
   teamColor,
   teamHref,
   timeAgo,
@@ -75,4 +77,20 @@ test("hrefs encode special characters", () => {
   assert.equal(teamHref("blue", "id-1"), "/teams/blue");
   assert.equal(teamHref(null, "id-1"), "/teams/id-1");
   assert.equal(playerHref("A b/c"), "/players/A%20b%2Fc");
+});
+
+test("standing lines: a real lead, a tie at the top, and trailing teams", () => {
+  assert.equal(standingLine({ rank: 1, wealth: 1240, runnerUp: 1130, gapToLeader: 0, tiedAtTop: false }), "Leads by $110");
+  assert.equal(standingLine({ rank: 1, wealth: 0, runnerUp: 0, gapToLeader: 0, tiedAtTop: true }), "Tied for the lead");
+  assert.equal(standingLine({ rank: 1, wealth: 500, runnerUp: 500, gapToLeader: 0, tiedAtTop: false }), "Tied for the lead");
+  assert.equal(standingLine({ rank: 1, wealth: 500, runnerUp: null, gapToLeader: 0, tiedAtTop: false }), "Leads");
+  assert.equal(standingLine({ rank: 2, wealth: 1130, runnerUp: 980, gapToLeader: 110, tiedAtTop: false }), "$110 behind");
+  assert.equal(standingLine({ rank: 2, wealth: 0, runnerUp: 0, gapToLeader: 0, tiedAtTop: true }), "Tied for the lead");
+});
+
+test("row standing", () => {
+  assert.equal(rowStanding(0, false), "Leader");
+  assert.equal(rowStanding(0, true), "Tied for the lead");
+  assert.equal(rowStanding(260, false), "$260 behind");
+  assert.equal(rowStanding(null, false), "Leader");
 });

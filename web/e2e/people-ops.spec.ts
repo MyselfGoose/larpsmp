@@ -55,4 +55,19 @@ test.describe.serial("people operations", () => {
     await page.goto("/ops/accounts");
     await expect(row(page, "otto")).toContainText("Competitor");
   });
+
+  test("assigning a player to another team moves them and their money, then puts them back", async ({ page }) => {
+    await page.goto("/ops/accounts");
+    const teamOf = async () => (await row(page, "otto").locator("td").nth(2).innerText()).replace(/\s*·.*/, "").trim();
+    const original = await teamOf();
+    expect(original).not.toBe("");
+    const slugs: Record<string, string> = { Red: "red", Blue: "blue", Yellow: "yellow" };
+    const other = Object.keys(slugs).find((n) => n !== original)!;
+    expect(await run(page, "team.assign", { player: "otto", team: slugs[other]! }, false)).toMatch(/done/i);
+    await page.goto("/ops/accounts");
+    await expect(row(page, "otto").locator("td").nth(2)).toContainText(other);
+    expect(await run(page, "team.assign", { player: "otto", team: slugs[original]! }, false)).toMatch(/done/i);
+    await page.goto("/ops/accounts");
+    await expect(row(page, "otto").locator("td").nth(2)).toContainText(original);
+  });
 });

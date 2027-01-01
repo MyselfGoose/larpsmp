@@ -14,7 +14,13 @@ const topicQueries: Record<string, string> = {
 
 let seq = 0;
 
-export async function GET() {
+// Every open page polls this. Recompute at most every few seconds and share the result, so a crowd of
+// viewers costs three small queries per window instead of three per request.
+const CACHE_MS = 3_000;
+let cached: { at: number; versions: Record<string, string> } | null = null;
+let inflight: Promise<Record<string, string>> | null = null;
+
+async function computeVersions(): Promise<Record<string, string>> {
   const versions: Record<string, string> = {};
 
   for (const [topic, sql] of Object.entries(topicQueries)) {
@@ -26,6 +32,24 @@ export async function GET() {
     }
   }
 
+  return versions;
+}
+
+async function currentVersions(): Promise<Record<string, string>> {
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.versions;
+  inflight ??= computeVersions()
+    .then((versions) => {
+      cached = { at: Date.now(), versions };
+      return versions;
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
+export async function GET() {
+  const versions = await currentVersions();
   seq += 1;
 
   return NextResponse.json(
