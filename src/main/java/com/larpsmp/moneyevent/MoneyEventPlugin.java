@@ -440,8 +440,12 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     message -> getLogger().severe(message));
             JdbcCombatKillRepository killRepository = new JdbcCombatKillRepository(dataSource);
             // Rankings are global: any balance change must refresh every viewer's stacked HUD.
-            moneyService.addBalanceChangeListener(
-                    (playerId, ignoredBalance) -> balanceDisplay.refreshAll());
+            // Coalesced: one repaint a few ticks after the first change, however many wallets moved.
+            com.larpsmp.moneyevent.display.CoalescedRefresh sidebarRefresh =
+                    new com.larpsmp.moneyevent.display.CoalescedRefresh(
+                            task -> getServer().getScheduler().runTaskLater(this, task, 5L),
+                            balanceDisplay::refreshAll);
+            moneyService.addBalanceChangeListener((playerId, ignoredBalance) -> sidebarRefresh.request());
             moneyService.addSettlementNoticeListener((accountId, message) -> {
                 try {
                     moneyAccounts.findIdentityByAccountId(accountId).ifPresent(identity -> {
