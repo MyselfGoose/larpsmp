@@ -72,6 +72,10 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 - [Platform policy](05-operations/platform-policy.md) — operator-editable safeguards
 - [Launch checklist](05-operations/launch-checklist.md)
 
+### Owner's Handbook
+
+- [LarpSMP Owner's Handbook](owner-handbook/README.md): how owners prepare, run and finish a competition, as a PDF with editable HTML source (`owner-handbook/dist/LarpSMP-Owners-Handbook.pdf`)
+
 ### User guide (testing handbook)
 
 - [LarpSMP Testing Handbook](user-guide/README.md) — player / host / tester PDF and editable HTML source (`user-guide/dist/LarpSMP-Testing-Handbook.pdf`)
