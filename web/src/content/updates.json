@@ -22,7 +22,8 @@
       "date": "2027-01-01",
       "title": "Lasting admin roles and the Owner's Handbook",
       "summary": "Admins and operators keep their role until it is removed, admins can appoint other admins from the website, and the ops centre covers more of the event. Owners get a printable handbook for running a competition, and the site gains this Updates page.",
-      "status": "milestone",
+      "status": "release",
+      "tag": "v2.4.0",
       "throughCommit": "540486e",
       "changes": {
         "website": [
