@@ -37,7 +37,8 @@ status.
 2. Migrations are applied automatically on plugin enable, in order, tracked in `schema_migrations`
    (current head **V030**). They are append-only; never edit an applied `Vxxx__*.sql`.
    - Do **not** apply migration SQL by hand with `psql`.
-3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at V030.
+3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at the newest migration (V031 or later on this branch).
+4. **A production database that is behind** (for example a Neon branch still at V015 with no `larpsmp_*` roles) must never be upgraded in place. Branch or back it up first, start the plugin once so it applies the missing migrations itself, then do section 4 below, then smoke-test: sign in on the site, open `/ops`, verify the admin email code, and run one harmless command.
 
 ## 4. Web roles (run after every migration)
 
@@ -59,6 +60,8 @@ LARPSMP_WEB_APP_PASSWORD='...' \
 **Re-run it after any migration that adds or recreates a view or table the roles need.** V030 added
 `public_live`, `public_schedule`, `public_wealth_history` and `public_results`; without the re-run the
 public site shows "unavailable" for the live strip, schedule and chart.
+
+Before trusting a changed role script, run `./scripts/verify-web-roles.sh`: it builds a scratch database from the migrations only, runs `create-web-roles.sh` against it with scratch role names and checks every statement the site needs (it failed on the original grants and passes now). It never touches your real database or roles.
 
 Use **three different passwords** and keep the `web_auth` one out of anything but the web host: that
 role can create sessions (it cannot set MFA columns, which only the plugin writes).
