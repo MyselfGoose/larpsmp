@@ -1050,10 +1050,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
             finaleBossBar.clear();
             finaleBossBar = null;
         }
-        aceHuntService = null;
-        gladiatorService = null;
-        finaleService = null;
-
+        // The event services stay reachable until every body is flushed: the frozen-body source reads them,
+        // and without it a fighter's event kit would be saved over their real gear.
         if (playerStateService != null && accountSessionManager != null) {
             for (Player player : getServer().getOnlinePlayers()) {
                 accountSessionManager.findByMinecraftUuid(player.getUniqueId()).ifPresent(session -> {
@@ -1066,6 +1064,9 @@ public final class MoneyEventPlugin extends JavaPlugin {
             }
             accountSessionManager.clear();
         }
+        aceHuntService = null;
+        gladiatorService = null;
+        finaleService = null;
 
         if (balanceDisplay != null) {
             balanceDisplay.close();
