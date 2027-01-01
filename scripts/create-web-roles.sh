@@ -72,11 +72,14 @@ GRANT SELECT (id, account_id, token_hash, created_at, last_seen_at, idle_expires
 GRANT UPDATE (last_seen_at, idle_expires_at, revoked_at, revoke_reason)
     ON TABLE web_sessions TO :"role";
 
+-- Session resolution and login decide admin / operator status (session TTLs differ for admins).
+GRANT SELECT ON TABLE account_plugin_admins, account_server_operators TO :"role";
+
 -- Rate limiting
 REVOKE ALL ON TABLE web_auth_attempts FROM :"role";
 GRANT SELECT, INSERT, DELETE ON TABLE web_auth_attempts TO :"role";
 SQL
-echo "  ${WEB_AUTH_ROLE}: accounts(columns), web_sessions(restricted), web_auth_attempts"
+echo "  ${WEB_AUTH_ROLE}: accounts(columns), web_sessions(restricted), web_auth_attempts, admin/operator flags"
 
 # --- larpsmp_web_app: authenticated reads and command insert ---
 create_role "${WEB_APP_ROLE}" "${WEB_APP_PASSWORD}"

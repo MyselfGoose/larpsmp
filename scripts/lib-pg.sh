@@ -4,10 +4,17 @@
 # the host binary. Connection flags are added by the caller.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# Variables already set in the environment win over .env (so a caller can point a script at a scratch DB).
+declare -A __larp_preset=()
+while IFS='=' read -r __k __v; do
+  [[ "${__k}" == LARPSMP_* ]] && __larp_preset["${__k}"]="${__v}"
+done < <(env)
 if [[ -f "${ROOT}/.env" ]]; then
   # shellcheck disable=SC1091
   set -a; source "${ROOT}/.env"; set +a
 fi
+for __k in "${!__larp_preset[@]}"; do export "${__k}=${__larp_preset[${__k}]}"; done
+unset __k __v
 
 HOST="${LARPSMP_POSTGRES_HOST:-127.0.0.1}"
 PORT="${LARPSMP_POSTGRES_PORT:-5433}"

@@ -125,7 +125,10 @@ export const getSession = cache(async (): Promise<WebSession | null> => {
         `UPDATE web_sessions SET last_seen_at = NOW(), idle_expires_at = $1
          WHERE id = $2 AND revoked_at IS NULL`,
         [newIdleExpires.toISOString(), row.id],
-      ).catch(() => {});
+      ).catch((error) => {
+        // Most likely a missing grant after a database rebuild (see scripts/verify-web-roles.sh): make it visible.
+        console.error("web session touch failed:", error instanceof Error ? error.message : error);
+      });
     }
 
     // Look up account username and admin status
