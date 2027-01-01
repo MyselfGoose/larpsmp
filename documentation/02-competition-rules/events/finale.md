@@ -1,6 +1,6 @@
 # Day 5 finale
 
-**Status:** Event **Confirmed** by stakeholders (S-01 to S-14 in [traceability](../../06-roadmap/traceability.md)). Plugin systems **Implemented** (FN-A to FN-D, migrations V021 to V024). Live website view **Implemented** (WEB-H). The finale world build is ops. **Not yet played through in the real game.**
+**Status:** Event **Confirmed** by stakeholders (S-01 to S-14). Plugin systems **Implemented** (FN-A to FN-D, migrations V021 to V024). Live website view **Implemented** (WEB-H). The finale world build is ops. **Not yet played through in the real game.**
 
 The finale does **not** change the win condition: the highest team wealth at the cutoff still wins ([Ending and schedule](../ending-and-schedule.md)). Finale money (kills, captures, eggs, kits) simply moves wallets like any other day.
 
@@ -84,5 +84,3 @@ Players: `/finale kit`.
 
 - Build the finale world (points, egg pads, portal) and define it with the commands above.
 - Playtest the full run in the game: teleport and restore, drops and respawn, capture speed, egg pickup, glow, the portal and spectator mode. None of this has been tested in-world yet.
-
-Detailed specs: [Day 5 finale category](../../06-roadmap/categories/02-day-five-finale/README.md).

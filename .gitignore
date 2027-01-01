@@ -88,3 +88,7 @@ SESSION-REPORT.md
 documentation/06-roadmap/
 documentation/04-development/project-briefing.md
 documentation/04-development/test-guide-*.md
+documentation/05-status/
+documentation/user-guide/coverage/verification-report.md
+# Generated from .env by scripts/dev-server.sh (pgAdmin credentials)
+docker/pgadmin/pgpass

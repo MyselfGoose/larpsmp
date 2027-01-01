@@ -20,7 +20,7 @@ auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladi
 - Event handlers: be deliberate about priority, `ignoreCancelled`, and cancellation; unregister/clean up tasks on disable.
 
 ## Workflow (chosen at onboarding)
-- Methodology: Matt Pocock skills (plugin enabled locally). Specs/tickets in `documentation/06-roadmap/categories/`. Next work order is in `documentation/06-roadmap/status.md`: follow it and `sequencing.md`; use `goose-roadmap` for sequential execution, updating `status.md`/`progress.md`.
+- Methodology: Matt Pocock skills (plugin enabled locally). Specs, tickets, roadmap and status notes live in `documentation/06-roadmap/` on the developer's machine only (git-ignored, not on the remote). If present, follow `status.md` and `sequencing.md`; use `goose-roadmap` for sequential execution, updating `status.md`/`progress.md`.
 - Use `qa-engineer` for gameplay/regression scenarios and `security-auditor` for auth, sessions, tokens, public read model and anything exposed on the website. Not needed for trivial edits.
 - Frontend (`web/`): Impeccable skills (local fork, no hooks) enabled for app-UI work via `goose-ui`. Playwright MCP is configured for `web/` only (needs `npm run dev`); never for the plugin.
 - Gameplay can't be fully unit-tested (sidebar UI, live damage/occupancy, boss bars): say plainly what was not verified in-world.

@@ -96,7 +96,7 @@ Migrations applied today: **001–018**.
 
 ## Remember-me sessions (Implemented)
 
-After a verified player logs in once, trust persists across disconnects and Paper restarts until they `/logout` or trust is revoked — the web-style "remember me" model. See the feature spec: [PL-01](../06-roadmap/categories/01-persistent-login/fs-01-remember-me-sessions.md).
+After a verified player logs in once, trust persists across disconnects and Paper restarts until they `/logout` or trust is revoked — the web-style "remember me" model.
 
 - **Table `auth_remember_sessions`** (migration V018): `account_id`, `minecraft_uuid`, `created_at`, `last_used_at`, `revoked_at`, `revoke_reason` (`logout` / `password_reset` / `admin` / `rebind` / `replaced`). A partial unique index keeps at most one active row per Minecraft profile. **No passwords, hashes, or emails** — the connecting Minecraft UUID is the sole presenter.
 - **Config `auth.auto-login-bound-uuid`** (default **`true`**): when true, a connecting profile with an unrevoked session for a verified, not-already-online account is admitted without the login dialog; set `false` to always ask (sessions are still written so re-enabling takes effect immediately).
