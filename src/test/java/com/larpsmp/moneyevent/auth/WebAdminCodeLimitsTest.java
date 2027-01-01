@@ -86,4 +86,31 @@ final class WebAdminCodeLimitsTest {
         assertTrue(cooldown.retryAfterSeconds() > 0 && cooldown.retryAfterSeconds() <= 3600);
         assertEquals(EmailChallengeService.MAX_WEB_CODES_PER_HOUR, sender.messages().size());
     }
+
+    @Test
+    void inGameRecoveryCodesAreCappedPerAccountAndPurpose() throws Exception {
+        EmailChallengeService codes = service(0);
+        for (int i = 0; i < EmailChallengeService.MAX_CODES_PER_HOUR; i++) {
+            assertInstanceOf(EmailChallengeService.IssueResult.Sent.class,
+                    codes.issueAndSend(account, EmailChallengePurpose.PASSWORD_RESET), "code " + (i + 1));
+        }
+        assertInstanceOf(EmailChallengeService.IssueResult.Cooldown.class,
+                codes.issueAndSend(account, EmailChallengePurpose.PASSWORD_RESET));
+        assertEquals(EmailChallengeService.MAX_CODES_PER_HOUR, sender.messages().size());
+        // Another purpose has its own budget.
+        assertInstanceOf(EmailChallengeService.IssueResult.Sent.class,
+                codes.issueAndSend(account, EmailChallengePurpose.USERNAME_RECOVERY));
+    }
+
+    @Test
+    void anInGameCodeUsedUpByWrongGuessesStillHoldsTheCooldown() throws Exception {
+        EmailChallengeService codes = service(60);
+        assertInstanceOf(EmailChallengeService.IssueResult.Sent.class,
+                codes.issueAndSend(account, EmailChallengePurpose.PASSWORD_RESET));
+        sql("UPDATE auth_email_challenges SET attempt_count = max_attempts, consumed_at = now() WHERE account_id = ?",
+                account.id());
+        assertInstanceOf(EmailChallengeService.IssueResult.Cooldown.class,
+                codes.issueAndSend(account, EmailChallengePurpose.PASSWORD_RESET));
+        assertEquals(1, sender.messages().size());
+    }
 }

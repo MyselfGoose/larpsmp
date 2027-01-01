@@ -89,13 +89,20 @@ public final class EmailChallengeService {
 
         try {
             Instant now = Instant.now();
-            Optional<EmailChallenge> existing = challengeRepository.findLatestActive(account.id(), purpose);
-            if (existing.isPresent()) {
-                Duration sinceSent = Duration.between(existing.get().lastSentAt(), now);
+            // Cooldown and hourly cap look at EVERY code sent for this account and purpose, including ones
+            // used up by wrong guesses: otherwise exhausting a code would allow an immediate new one (more
+            // guesses), and the in-game flow could be used to mail-bomb an address.
+            EmailChallengeRepository.IssueStats stats = challengeRepository.issueStats(account.id(), purpose);
+            if (stats.lastSentAt() != null) {
+                long sinceSent = Duration.between(stats.lastSentAt(), now).getSeconds();
                 long cooldown = emailConfig.resendCooldownSeconds();
-                if (sinceSent.getSeconds() < cooldown) {
-                    return new IssueResult.Cooldown(cooldown - sinceSent.getSeconds());
+                if (sinceSent < cooldown) {
+                    return new IssueResult.Cooldown(cooldown - sinceSent);
                 }
+            }
+            if (stats.sentLastHour() >= MAX_CODES_PER_HOUR && stats.oldestInLastHour() != null) {
+                long wait = Duration.between(now, stats.oldestInLastHour().plus(Duration.ofHours(1))).getSeconds();
+                return new IssueResult.Cooldown(Math.max(1, wait));
             }
 
             String code = codeHasher.generateCode();
@@ -158,8 +165,9 @@ public final class EmailChallengeService {
      * Issue an admin elevation code bound to one web session. Only WEB_ADMIN_MFA challenges of the
      * account are replaced; in-game sign-up and reset codes stay valid.
      */
-    /** At most this many admin codes per account per hour (with 5 attempts each). */
-    static final int MAX_WEB_CODES_PER_HOUR = 6;
+    /** At most this many codes per account and purpose per hour (each with a few attempts). */
+    static final int MAX_CODES_PER_HOUR = 6;
+    static final int MAX_WEB_CODES_PER_HOUR = MAX_CODES_PER_HOUR;
 
     public IssueResult issueForWebSession(Account account, UUID webSessionId) {
         if (!isEmailConfigured()) {
