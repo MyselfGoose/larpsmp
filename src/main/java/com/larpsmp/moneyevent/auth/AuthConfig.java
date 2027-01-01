@@ -58,10 +58,24 @@ public record AuthConfig(
     ) {
     }
 
+    /**
+     * {@code maxAttempts/windowSeconds} limit one Minecraft profile. Because the server is offline-mode a
+     * guesser can change launcher name (so profile) at will, so guesses are also limited per target account
+     * (stored in the database), per typed identifier, and per client address, and the number of password
+     * hashes waiting for a worker is capped.
+     */
     public record RateLimitConfig(
             int maxAttempts,
-            int windowSeconds
+            int windowSeconds,
+            int maxAccountFailures,
+            int accountWindowSeconds,
+            int maxAddressFailures,
+            int addressWindowSeconds,
+            int maxPendingHashes
     ) {
+        public RateLimitConfig(int maxAttempts, int windowSeconds) {
+            this(maxAttempts, windowSeconds, 10, 3600, 30, 900, 16);
+        }
     }
 
     public record EmailConfig(
@@ -195,7 +209,12 @@ public record AuthConfig(
 
         RateLimitConfig rateLimit = new RateLimitConfig(
                 Math.max(1, config.getInt("auth.rate-limit.max-attempts", 5)),
-                Math.max(1, config.getInt("auth.rate-limit.window-seconds", 300))
+                Math.max(1, config.getInt("auth.rate-limit.window-seconds", 300)),
+                Math.max(1, config.getInt("auth.rate-limit.max-account-failures", 10)),
+                Math.max(1, config.getInt("auth.rate-limit.account-window-seconds", 3600)),
+                Math.max(1, config.getInt("auth.rate-limit.max-address-failures", 30)),
+                Math.max(1, config.getInt("auth.rate-limit.address-window-seconds", 900)),
+                Math.max(1, config.getInt("auth.rate-limit.max-pending-hashes", 16))
         );
 
         EmailConfig email = new EmailConfig(

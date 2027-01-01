@@ -205,6 +205,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
                 rememberSessions = new RememberSessionRepository(dataSource);
                 EmailChallengeRepository challengeRepository = new EmailChallengeRepository(dataSource);
                 AuthRateLimiter rateLimiter = new AuthRateLimiter(authConfig.rateLimit());
+                rateLimiter.setAccountFailureStore(new com.larpsmp.moneyevent.auth.AccountLoginFailureRepository(dataSource));
 
                 EmailSender emailSender = null;
                 boolean resendConfigured = authConfig.integrations().resendConfigured();

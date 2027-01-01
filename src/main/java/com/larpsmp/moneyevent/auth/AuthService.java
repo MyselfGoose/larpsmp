@@ -170,7 +170,22 @@ public final class AuthService {
             UUID minecraftUuid,
             @Nullable String minecraftName
     ) {
-        if (rateLimiter.isLimited(minecraftUuid)) {
+        return login(rawIdentifier, password, minecraftUuid, minecraftName, null);
+    }
+
+    /**
+     * Logs in. Guesses are limited per Minecraft profile, per client address, per typed identifier and per
+     * target account (persistent): an offline-mode guesser can change launcher name for a new profile, so the
+     * profile alone limits nothing. The limits are checked before any password is hashed.
+     */
+    public LoginResult login(
+            String rawIdentifier,
+            String password,
+            UUID minecraftUuid,
+            @Nullable String minecraftName,
+            @Nullable String remoteAddress
+    ) {
+        if (rateLimiter.isLimited(minecraftUuid) || rateLimiter.isAddressLimited(remoteAddress)) {
             return new LoginResult.RateLimited();
         }
 
@@ -179,9 +194,15 @@ public final class AuthService {
         }
 
         String identifier = normalize(rawIdentifier);
+        if (rateLimiter.isIdentifierLimited(identifier)) {
+            return new LoginResult.RateLimited();
+        }
 
         try {
             Optional<Account> accountOpt = repository.findByUsernameOrEmail(identifier);
+            if (accountOpt.isPresent() && rateLimiter.isAccountLimited(accountOpt.get().id())) {
+                return new LoginResult.RateLimited();
+            }
             // Always run Argon2 so unknown identifiers take similar time to wrong passwords.
             String hashToVerify = accountOpt
                     .map(Account::passwordHash)
@@ -189,6 +210,9 @@ public final class AuthService {
             boolean passwordMatches = passwordHasher.verify(password, hashToVerify);
             if (accountOpt.isEmpty() || !passwordMatches) {
                 rateLimiter.recordFailure(minecraftUuid);
+                rateLimiter.recordAddressFailure(remoteAddress);
+                rateLimiter.recordIdentifierFailure(identifier);
+                accountOpt.ifPresent(found -> rateLimiter.recordAccountFailure(found.id()));
                 return new LoginResult.InvalidCredentials();
             }
 
@@ -212,6 +236,8 @@ public final class AuthService {
             repository.rebindIdentityToMinecraftUuid(account.id(), minecraftUuid, minecraftName);
             repository.updateLastLogin(account.id());
             rateLimiter.clear(minecraftUuid);
+            rateLimiter.clearAccount(account.id());
+            rateLimiter.clearIdentifier(identifier);
             logger.info("Account '" + account.username() + "' logged in from Minecraft UUID " + minecraftUuid);
             return new LoginResult.Success(account);
         } catch (SQLException exception) {

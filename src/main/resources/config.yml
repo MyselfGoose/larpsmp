@@ -196,8 +196,15 @@ auth:
     min-username-length: 3
     max-username-length: 16
   rate-limit:
-    max-attempts: 5
-    window-seconds: 300
+    max-attempts: 5              # failures per Minecraft profile ...
+    window-seconds: 300          # ... in this window
+    # The server is offline-mode: a guesser just changes launcher name to get a fresh profile, so guesses are
+    # also limited per target account (in the database), per typed identifier and per client address.
+    max-account-failures: 10
+    account-window-seconds: 3600
+    max-address-failures: 30
+    address-window-seconds: 900
+    max-pending-hashes: 16       # password hashes allowed to wait for a worker; more are told to retry
   email:
     code-length: 6
     code-ttl-seconds: 600

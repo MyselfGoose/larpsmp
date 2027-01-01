@@ -37,6 +37,7 @@ public final class AuthConnectionListener implements Listener {
     private final @Nullable RememberSessionRepository rememberSessions;
     private final AuthDialogFactory dialogFactory;
     private final ExecutorService authExecutor;
+    private final java.util.concurrent.Semaphore hashSlots;
     private final Logger logger;
     private final boolean databaseReady;
     /** Accounts that must never be auto-admitted (plugin admins and server operators). Unset means nobody is. */
@@ -79,8 +80,19 @@ public final class AuthConnectionListener implements Listener {
         this.rememberSessions = rememberSessions;
         this.dialogFactory = dialogFactory;
         this.authExecutor = authExecutor;
+        this.hashSlots = new java.util.concurrent.Semaphore(Math.max(1, config.rateLimit().maxPendingHashes()));
         this.databaseReady = databaseReady;
         this.logger = logger;
+    }
+
+    /** The player's connecting address, for the per-address guess limit. */
+    private static @Nullable String remoteAddressOf(AuthSession session) {
+        try {
+            java.net.InetSocketAddress address = session.connection().getClientAddress();
+            return address == null || address.getAddress() == null ? null : address.getAddress().getHostAddress();
+        } catch (RuntimeException exception) {
+            return null;
+        }
     }
 
     @EventHandler
@@ -273,9 +285,16 @@ public final class AuthConnectionListener implements Listener {
             return;
         }
 
+        // Bounded work: hashing is slow on purpose, so only so many guesses may wait for a worker at once.
+        if (!hashSlots.tryAcquire()) {
+            session.finishProcessing();
+            audience.showDialog(dialogFactory.loginDialog(config.messages().loginRateLimited()));
+            return;
+        }
+        String remoteAddress = remoteAddressOf(session);
         authExecutor.execute(() -> {
             try {
-                LoginResult result = service.login(identifier, password, profileId, minecraftName);
+                LoginResult result = service.login(identifier, password, profileId, minecraftName, remoteAddress);
                 applyLoginResult(session, profileId, audience, result);
             } catch (Exception exception) {
                 logger.log(Level.SEVERE, "Unexpected login error for profile " + profileId, exception);
@@ -283,6 +302,7 @@ public final class AuthConnectionListener implements Listener {
                     audience.showDialog(dialogFactory.loginDialog(config.messages().loginInternalError()));
                 }
             } finally {
+                hashSlots.release();
                 session.finishProcessing();
             }
         });
@@ -320,6 +340,11 @@ public final class AuthConnectionListener implements Listener {
             return;
         }
 
+        if (!hashSlots.tryAcquire()) {
+            session.finishProcessing();
+            audience.showDialog(dialogFactory.signupDialog(config.messages().signupRateLimited()));
+            return;
+        }
         authExecutor.execute(() -> {
             try {
                 SignupResult result = service.signup(username, email, password, profileId, minecraftName);
@@ -330,6 +355,7 @@ public final class AuthConnectionListener implements Listener {
                     audience.showDialog(dialogFactory.signupDialog(config.messages().signupInternalError()));
                 }
             } finally {
+                hashSlots.release();
                 session.finishProcessing();
             }
         });
@@ -558,6 +584,11 @@ public final class AuthConnectionListener implements Listener {
             return;
         }
 
+        if (!hashSlots.tryAcquire()) {
+            session.finishProcessing();
+            audience.showDialog(dialogFactory.resetPasswordDialog(config.messages().loginRateLimited()));
+            return;
+        }
         authExecutor.execute(() -> {
             try {
                 ResetPasswordResult result = service.resetPassword(accountId, password, confirm);
@@ -581,6 +612,7 @@ public final class AuthConnectionListener implements Listener {
                             config.messages().resetPasswordInternalError()));
                 }
             } finally {
+                hashSlots.release();
                 session.finishProcessing();
             }
         });
