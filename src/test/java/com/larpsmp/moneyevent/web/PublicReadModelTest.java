@@ -46,6 +46,7 @@ final class PublicReadModelTest {
     private final List<UUID> accountIds = new ArrayList<>();
     private final List<String> deathIds = new ArrayList<>();
     private final List<UUID> transactionIds = new ArrayList<>();
+    private final List<UUID> auctionSessionIds = new ArrayList<>();
     private String readerRole;
 
     @BeforeEach
@@ -67,6 +68,9 @@ final class PublicReadModelTest {
             // Children first: parent_transaction_id is a FK.
             for (int i = transactionIds.size() - 1; i >= 0; i--) {
                 exec(c, "DELETE FROM wallet_transactions WHERE id = ?", transactionIds.get(i));
+            }
+            for (UUID sessionId : auctionSessionIds) {
+                exec(c, "DELETE FROM auction_sessions WHERE session_id = ?", sessionId);
             }
             for (UUID accountId : accountIds) {
                 exec(c, "DELETE FROM hidden_balance_accounts WHERE account_id = ?", accountId);
@@ -424,6 +428,42 @@ final class PublicReadModelTest {
                 return rs.getObject(1);
             }
         }
+    }
+
+    @Test
+    void auctionViewNamesTheTeamThatActuallyOwesAndHidesUnsoldWinners() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        auctionSessionIds.add(sessionId);
+        UUID forfeitLot = UUID.randomUUID();
+        UUID unsoldLot = UUID.randomUUID();
+        UUID openLot = UUID.randomUUID();
+        try (Connection c = dataSource.getConnection()) {
+            exec(c, "INSERT INTO auction_sessions (session_id, status, started_at, updated_at) "
+                    + "VALUES (?, 'OPEN', NOW(), NOW())", sessionId);
+            // A was the top bidder but forfeited; the lot was offered to B, who now owes 40.
+            exec(c, "INSERT INTO auction_lots (lot_id, session_id, lot_number, theme, starting_bid, status, "
+                            + "high_bid, high_bidder_account_id, owed_account_id, owed_amount, opened_at, updated_at) "
+                            + "VALUES (?, ?, 1, 'Forfeit', 10, 'AWAITING_PAYMENT', 90, ?, ?, 40, NOW(), NOW())",
+                    forfeitLot, sessionId, accountA, accountB);
+            exec(c, "INSERT INTO auction_lots (lot_id, session_id, lot_number, theme, starting_bid, status, "
+                            + "high_bid, high_bidder_account_id, opened_at, updated_at) "
+                            + "VALUES (?, ?, 2, 'Unsold', 10, 'UNSOLD', 55, ?, NOW(), NOW())",
+                    unsoldLot, sessionId, accountA);
+            exec(c, "INSERT INTO auction_lots (lot_id, session_id, lot_number, theme, starting_bid, status, "
+                            + "high_bid, high_bidder_account_id, opened_at, updated_at) "
+                            + "VALUES (?, ?, 3, 'Live', 10, 'OPEN', 25, ?, NOW(), NOW())",
+                    openLot, sessionId, accountA);
+        }
+        assertEquals(accountB.toString(), queryString(
+                "SELECT winner_account_id::text FROM public_auction_lots WHERE lot_id = ?", forfeitLot));
+        assertEquals(teamSlug, queryString(
+                "SELECT winner_team_slug FROM public_auction_lots WHERE lot_id = ?", forfeitLot));
+        assertNull(queryString("SELECT winner_account_id::text FROM public_auction_lots WHERE lot_id = ?", unsoldLot));
+        assertNull(queryString("SELECT winner_username FROM public_auction_lots WHERE lot_id = ?", unsoldLot));
+        assertNull(queryString("SELECT high_bid::text FROM public_auction_lots WHERE lot_id = ?", unsoldLot));
+        assertEquals(accountA.toString(), queryString(
+                "SELECT winner_account_id::text FROM public_auction_lots WHERE lot_id = ?", openLot),
+                "an open lot still shows the current leader");
     }
 
     private boolean queryBoolean(String sql, Object param) throws SQLException {
