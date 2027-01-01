@@ -29,7 +29,7 @@ The rolling total sums the admin's own applied `money.give` / `money.take` web c
 
 ## Public visibility
 
-`public.link_totals_and_players` (default **on**): while `/larp visibility teamtotals hide` is active the public site also hides player standings, player balances and the amounts of ADD/REMOVE/SET/TRANSFER/REVERSAL events, because visitors could otherwise add the visible player balances up and recover the hidden team totals. Turn it off only if you accept that. Hiding a single player while totals are visible remains derivable (team total minus the others); hide whole teams' players or use `allplayers hide` when that matters. Capped kill payments (`DEATH_PAYMENT`) stay visible: they are bounded by the kill reward and not balances.
+`public.link_totals_and_players` (default **on**): while `/larp visibility teamtotals hide` is active the public site also hides player standings, player balances and the amounts of ADD/REMOVE/SET/TRANSFER/REVERSAL events, because visitors could otherwise add the visible player balances up and recover the hidden team totals. Turn it off only if you accept that. Hiding a single player while totals are visible remains derivable (team total minus the others); hide whole teams' players or use `allplayers hide` when that matters. Known limit: a kill payment (`DEATH_PAYMENT`) stays visible, and when the victim had less than the reward it equals their whole balance, so a broke victim's balance can be read from the feed.
 
 ## Deploying
 
