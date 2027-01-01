@@ -189,6 +189,13 @@ public final class AuctionLot {
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 
+    /** Puts back the bid fields as they were, when saving a just-applied bid failed. */
+    public void restoreBid(@Nullable Long previousHighBid, @Nullable UUID previousBidder, Instant previousUpdatedAt) {
+        this.highBid = previousHighBid;
+        this.highBidderAccountId = previousBidder;
+        this.updatedAt = Objects.requireNonNull(previousUpdatedAt, "previousUpdatedAt");
+    }
+
     public void beginCountdown(Instant now) {
         this.status = AuctionLotStatus.COUNTDOWN;
         this.updatedAt = Objects.requireNonNull(now, "now");

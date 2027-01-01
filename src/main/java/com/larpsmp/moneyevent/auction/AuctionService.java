@@ -479,11 +479,16 @@ public final class AuctionService {
                     rep.get().teamId(),
                     amount,
                     now);
+            // The lot is shared memory: a bid that could not be saved must not stay the visible high bid.
+            Long previousHighBid = activeLot.highBid();
+            UUID previousBidder = activeLot.highBidderAccountId();
+            Instant previousUpdatedAt = activeLot.updatedAt();
             activeLot.applyBid(accountId, amount, now);
             try {
                 repository.insertBid(bid);
                 repository.upsertLot(activeLot);
             } catch (SQLException exception) {
+                activeLot.restoreBid(previousHighBid, previousBidder, previousUpdatedAt);
                 errorLogger.accept("Failed to persist auction bid: " + exception.getMessage());
                 return BidResult.failed(exception.getMessage());
             }

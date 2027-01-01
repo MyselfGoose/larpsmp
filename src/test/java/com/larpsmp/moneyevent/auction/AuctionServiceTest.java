@@ -272,6 +272,32 @@ class AuctionServiceTest {
         }
     }
 
+    @Test
+    void aBidThatCannotBeSavedIsNotLeftAsTheVisibleHighBid() throws Exception {
+        try (AuctionFixture fixture = open()) {
+            Team blue = fixture.createTeam("AucFailBlue", TeamColor.BLUE);
+            var rep = fixture.addMember(blue, "AucFailRep");
+            assertInstanceOf(AuctionService.SessionStartResult.Started.class, fixture.service().startSession());
+            assertInstanceOf(AuctionService.RepResult.Ok.class,
+                    fixture.service().registerRepresentative(fixture.accountId(rep)));
+            assertInstanceOf(AuctionService.OpenLotResult.Opened.class,
+                    fixture.service().openLot("Unsaveable", 20));
+            assertInstanceOf(AuctionService.BidResult.Accepted.class, fixture.service().bid(fixture.accountId(rep), 20));
+
+            // Remove the lot row underneath the service so the next save violates the bid's foreign key.
+            UUID lotId = fixture.service().activeLot().orElseThrow().lotId();
+            try (var connection = fixture.dataSourceForTest().getConnection();
+                 var statement = connection.prepareStatement("DELETE FROM auction_lots WHERE lot_id = ?")) {
+                statement.setObject(1, lotId);
+                statement.executeUpdate();
+            }
+
+            assertInstanceOf(AuctionService.BidResult.Failed.class, fixture.service().bid(fixture.accountId(rep), 40));
+            assertEquals(20L, fixture.service().activeLot().orElseThrow().highBid(),
+                    "the failed 40 bid must not stay as the high bid");
+        }
+    }
+
     private static AuctionFixture open() throws Exception {
         TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("AuctionServiceTest");
         assumeTrue(fixture != null, "No reachable Postgres for auction service tests");
@@ -313,6 +339,10 @@ class AuctionServiceTest {
 
         AuctionService service() {
             return service;
+        }
+
+        javax.sql.DataSource dataSourceForTest() {
+            return fixture.dataSource();
         }
 
         MoneyService money() {
