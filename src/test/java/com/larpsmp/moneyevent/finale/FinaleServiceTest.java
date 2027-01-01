@@ -240,6 +240,49 @@ class FinaleServiceTest {
     }
 
     @Test
+    void reconnectStartsAFreshLifeAndClearsTheDeadLockout() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            assertTrue(fixture.service.saveKit(a).success());
+            assertTrue(fixture.service.start().success());
+            long before = fixture.balanceOf(a);
+            assertTrue(fixture.service.purchaseKit(a).success());
+
+            // Dies, quits while dead, rejoins: no longer awaiting a respawn that will never come.
+            fixture.service.onDeath(a);
+            assertFalse(fixture.service.isActiveFighter(a));
+            fixture.service.onPlayerQuit(a);
+            fixture.service.onPlayerJoin(a);
+            assertTrue(fixture.service.isActiveFighter(a));
+
+            // The shell was cleared on rejoin, so the new life may buy (and pays for) the kit again.
+            FinaleService.KitPurchaseOutcome again = fixture.service.purchaseKit(a);
+            assertTrue(again.success(), again.message());
+            assertEquals(before - 20, fixture.balanceOf(a));
+        }
+    }
+
+    @Test
+    void aDeliveredSpectatorIsReturnedToSpectatorModeWhenTheyRelog() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+            fixture.service.deliverEgg(a);
+            assertTrue(fixture.world.spectators.contains(a));
+
+            fixture.world.spectators.clear(); // the relog reset their game mode
+            fixture.service.onPlayerJoin(a);
+            assertTrue(fixture.world.spectators.contains(a));
+            assertFalse(fixture.world.calls.contains("teleport " + a + " after"), "not pulled back into the fight");
+        }
+    }
+
+    @Test
     void newLifeAfterRespawnReenablesKitPurchase() throws Exception {
         try (Fixture fixture = open()) {
             UUID a = fixture.seedTeam("FA", "F1");

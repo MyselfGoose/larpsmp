@@ -418,7 +418,9 @@ public final class FinaleService {
                 return;
             }
             if (session.participantState(accountId) == FinaleParticipantState.SPECTATING_FINALE) {
-                // Delivered an egg (FN-D): stays a spectator, not restored mid-event.
+                // Delivered an egg (FN-D): stays a spectator, not restored mid-event. A relog resets the
+                // game mode to whatever the server default is, so put the spectator mode back.
+                world.setFinaleSpectator(accountId);
                 return;
             }
             if (session.hasSnapshot(accountId)) {
@@ -426,6 +428,10 @@ public final class FinaleService {
                 world.clearInventory(accountId);
                 world.setSurvival(accountId);
                 world.teleport(accountId, config.competitorSpawn());
+                // The shell was just cleared, so this is a fresh life: a fighter who quit while dead must not
+                // stay locked out of the kit, and one who had already bought it may buy (and pay for) it again.
+                awaitingRespawn.remove(accountId);
+                beginLife(session, accountId);
                 return;
             }
             // First sighting this session: snapshot once, then pull in.
