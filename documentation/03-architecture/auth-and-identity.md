@@ -117,6 +117,10 @@ Restart Paper so migrations run; sign up again.
 
 Set `LARPSMP_JDBC_URL`, `LARPSMP_DB_USER`, `LARPSMP_DB_PASSWORD` in `.env`. Prefer SSL (`sslmode=require` / `verify-full`) in production. No cloud provisioning is included in-repo.
 
+## Guess and signup limits (V032)
+
+The server is offline-mode, so a guesser can change launcher name to get a fresh profile; limits therefore do not rely on the profile alone. `auth.rate-limit.*` in `config.yml`: failures per profile, per target account (stored in `account_login_failures`, so restarts do not reset it, and it fails closed if the database is down), per typed identifier and per client address, plus `max-pending-hashes` (password hashes waiting for a worker; more are told to retry). `auth.signup.*`: `max-per-address-per-day`, `max-unverified` (server-wide), `unverified-expiry-hours` (abandoned signups with nothing attached are purged every 10 minutes) and an optional `email-allowlist`. In-game recovery and verification codes are capped at 6 per hour per account and purpose. `auth.database.*` sets connection, socket and statement timeouts (migrations are exempt). A signup from a Minecraft profile that belongs to a verified account is refused; the profile is only moved off an abandoned unverified signup.
+
 ## Security notes
 
 - Passwords never logged or stored plaintext.
