@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CommandForm } from "@/components/CommandForm";
 import { EmptyState, Section } from "@/components/ui";
 import { requireAccount } from "@/lib/dal";
-import { formatMoney, ordinal } from "@/lib/format";
+import { formatMoney, formatWhen, ordinal } from "@/lib/format";
+import { competitionZone } from "@/lib/zone";
 import { walletLabel } from "@/lib/wallet-labels";
 import { getAuctionRep, getPlayerProfile, getWalletHistory } from "@/lib/private/player";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MePage() {
   const session = await requireAccount();
+  const zone = await competitionZone();
   const profile = await getPlayerProfile(session.accountId);
   const recent = await getWalletHistory(session.accountId, 5, 0);
   const rep = profile?.isCaptain && profile.teamId ? await getAuctionRep(profile.teamId) : null;
@@ -38,10 +40,10 @@ export default async function MePage() {
           {recent.entries.length === 0 ? (
             <EmptyState title="No transactions yet">Your starting balance, kills, deaths and rewards appear here as they happen.</EmptyState>
           ) : (
-            <ul className="ledger">
+            <ul className="ledger ledger--dated">
               {recent.entries.map((e) => (
                 <li key={e.id}>
-                  <time dateTime={e.createdAt}>{new Date(e.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}</time>
+                  <time dateTime={e.createdAt}>{formatWhen(new Date(e.createdAt), zone)}</time>
                   <span>{walletLabel(e.type)}{e.counterparty ? <span className="row__sub">with {e.counterparty}</span> : null}</span>
                   <span className={`ledger__amt ${e.delta < 0 ? "ledger__amt--out" : e.delta > 0 ? "ledger__amt--in" : ""}`}>{e.delta > 0 ? "+" : e.delta < 0 ? "−" : ""}{formatMoney(Math.abs(e.delta))}</span>
                 </li>

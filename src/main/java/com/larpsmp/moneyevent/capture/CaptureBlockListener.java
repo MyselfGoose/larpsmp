@@ -1,14 +1,18 @@
 package com.larpsmp.moneyevent.capture;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 
 /**
  * Protects the original capture platform and tracks temporary player-placed blocks.
@@ -70,6 +74,35 @@ public final class CaptureBlockListener implements Listener {
             // Original platform is unbreakable.
             event.setCancelled(true);
         }
+    }
+
+    /** TNT, creepers, beds and anchors must not wreck the original platform while it is in play. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        shield(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        shield(event.blockList());
+    }
+
+    private void shield(List<Block> blocks) {
+        Optional<CapturePointDefinition> active = captureService.activePoint();
+        if (active.isEmpty() || !active.get().isRegionDefined()) {
+            return;
+        }
+        CapturePointDefinition point = active.get();
+        removeProtected(blocks, block -> sameWorld(point, block)
+                && point.isPlatformBlock(block.getX(), block.getY(), block.getZ())
+                && !tempBlocks.isTracked(block));
+    }
+
+    /** Drops every protected block from an explosion's block list; returns how many were spared. */
+    public static <B> int removeProtected(List<B> blocks, Predicate<B> isProtected) {
+        int before = blocks.size();
+        blocks.removeIf(isProtected);
+        return before - blocks.size();
     }
 
     private static boolean sameWorld(CapturePointDefinition point, Block block) {

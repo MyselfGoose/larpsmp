@@ -175,6 +175,12 @@ main { flex: 1; }
 .ledger { list-style: none; margin: 0; padding: 0; }
 .ledger li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--rule-soft); font-size: 0.9375rem; }
 .ledger time { font-size: 0.8125rem; color: var(--muted); }
+.ledger--dated li { grid-template-columns: 9.5rem minmax(0, 1fr) auto; }
+.ledger--dated time { white-space: nowrap; }
+@media (max-width: 560px) {
+  .ledger--dated li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .ledger--dated time { grid-column: 1 / -1; }
+}
 .ledger__amt { font-family: var(--font-data); white-space: nowrap; }
 .ledger__amt--in { color: var(--ok); }
 .ledger__amt--out { color: var(--danger); }
@@ -312,7 +318,7 @@ label { font-size: 0.875rem; font-weight: 600; }
   .rail__group { display: none; }
   .rail a { white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; min-height: 44px; }
   .rail a[aria-current="page"] { border-bottom-color: var(--foil); }
-  .grid--2, .grid--3 { grid-template-columns: 1fr; }
+  .grid--2, .grid--3 { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Elevation ---------- */
@@ -338,6 +344,9 @@ label { font-size: 0.875rem; font-weight: 600; }
 .chart { width: 100%; height: auto; }
 .chart text { font: 500 11px var(--font-data); fill: var(--muted); }
 .chart .grid-line { stroke: var(--rule-soft); }
+.chart--narrow { display: none; }
+.chart--narrow text { font-size: 12px; }
+@media (max-width: 560px) { .chart--wide { display: none; } .chart--narrow { display: block; } }
 .chart-table summary { cursor: pointer; font-size: 0.875rem; color: var(--muted); margin-top: var(--s2); min-height: 32px; }
 
 /* ---------- Cards (separate objects only: lots, bouts) ---------- */

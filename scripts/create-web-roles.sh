@@ -69,7 +69,7 @@ GRANT INSERT (account_id, token_hash, command_verifier, idle_expires_at, absolut
 GRANT SELECT (id, account_id, token_hash, created_at, last_seen_at, idle_expires_at,
     absolute_expires_at, mfa_verified_at, step_up_at, revoked_at, revoke_reason, ua_summary, ip_hash)
     ON TABLE web_sessions TO :"role";
-GRANT UPDATE (last_seen_at, revoked_at, revoke_reason)
+GRANT UPDATE (last_seen_at, idle_expires_at, revoked_at, revoke_reason)
     ON TABLE web_sessions TO :"role";
 
 -- Rate limiting

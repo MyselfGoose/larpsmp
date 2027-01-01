@@ -110,15 +110,20 @@ Startup order: PostgreSQL → Paper plugin (runs migrations) → `create-web-rol
 
 ## 8. Pre-event verification
 
-- `./gradlew build` green (plugin: 268 tests on 2026-12-31).
-- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green (web unit: 36 tests).
+- `./gradlew build` green (plugin: 270 tests on 2027-01-01).
+- `cd web && npm run typecheck && npm run lint && npm test && npm run build` green (web unit: 38 tests).
 - End-to-end against the **local dev stack only** (Paper running with `LARPSMP_EMAIL_MODE=sink`, dev
-  fixtures loaded): `cd web && LARP_FIXTURE_PASSWORD=<dev fixture password> npm run e2e` (105 tests:
+  fixtures loaded): `cd web && LARP_FIXTURE_PASSWORD=<dev fixture password> npm run e2e` (111 tests:
   routes, roles, forged requests, real MFA via the mail sink, a real command round trip). It refuses
   any non-localhost URL; never point it at real competition data. Each fresh run uses one admin code
   for the fixture admin `ana` (cap: 6 per hour); valid elevated state is reused between runs.
 - Production build check: `npm run build && npx next start -p 3100`, then
   `E2E_BASE_URL=http://127.0.0.1:3100 E2E_SKIP_AUTH=1 E2E_PROD=1 npx playwright test e2e/public.spec.ts`.
+- Rehearse a production build beside `next dev` with `NEXT_DIST_DIR=.next-prod npm run build`, then
+  `NEXT_DIST_DIR=.next-prod SITE_ORIGIN=http://127.0.0.1:3100 npx next start -H 127.0.0.1 -p 3100` and
+  run the whole suite with `E2E_BASE_URL=http://127.0.0.1:3100 E2E_PROD=1`. Afterwards `git checkout web/tsconfig.json` (Next edits it).
+- Ledger integrity (read-only): `docker exec -i larpsmp-postgres psql -U larpsmp -d larpsmp -F' | ' -At -f - < scripts/ledger-integrity.sql`. Expect no negative wallets or tail mismatches; `chain_gap` rows dated before 2026-12-29 are historical dev data.
+- Re-run `scripts/create-web-roles.sh` on any existing database after upgrading: the auth role now also needs UPDATE on `web_sessions.idle_expires_at`, otherwise sessions never slide.
 - Boot the dev Paper server; exercise:
   - Signup → email verify → login → `/logout` → auto-admit on rejoin.
   - Web login at `/login`, player dashboard at `/me`.

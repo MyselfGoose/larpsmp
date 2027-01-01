@@ -4,6 +4,7 @@ import { ActivityFeed } from "@/components/ActivityFeed";
 import { ErrorState, Money, PageHead, Section, TeamName } from "@/components/ui";
 import { toPublicActivityItem } from "@/lib/activity";
 import { getPlayerDetail } from "@/lib/queries";
+import { competitionZone } from "@/lib/zone";
 import { formatTier, ordinal } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -24,12 +25,13 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
   }
   if (!detail) notFound();
   const { player, kills, killRank, activity } = detail;
+  const zone = await competitionZone();
   return (
     <div className="container page">
       <PageHead title={player.username} crumbs={<Link href="/players">Players</Link>} sub={<><TeamName name={player.team_name} color={player.team_color} slug={player.team_slug} id={player.team_id} /> · {formatTier(player.tier)}</>} />
       <div className="cols">
         <Section title="Recent activity">
-          <ActivityFeed initialRows={activity.map(toPublicActivityItem)} offset={1} limit={20} pager={false} />
+          <ActivityFeed initialRows={activity.map(toPublicActivityItem)} offset={1} limit={20} pager={false} timeZone={zone} />
         </Section>
         <Section title="Record">
           <dl className="kv">

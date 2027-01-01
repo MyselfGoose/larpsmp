@@ -42,7 +42,7 @@ export default async function AccountsPage() {
 
       <h2 className="section__title" style={{ margin: "32px 0 12px" }}>Change a player</h2>
       <div className="grid grid--2">
-        <CommandForm type="role.set" title="Set role" description="Competitors hold money and count toward team wealth; spectators don’t." submitLabel="Set role" revalidate={rv}
+        <CommandForm type="role.set" title="Set role" description="Competitors hold money and count toward team wealth; spectators don’t." submitLabel="Set role" confirm="Changing a role changes team wealth and what this player can do." revalidate={rv}
           fields={{ player: { options: players }, role: { options: [{ value: "competitor", label: "Competitor" }, { value: "spectator", label: "Spectator" }] } }} />
         <CommandForm type="team.assign" title="Assign to team" submitLabel="Assign" revalidate={rv} fields={{ player: { options: players }, team: { options: teamOpts } }} />
         <CommandForm type="tier.set" title="Set tier" description="Tier sets the kill reward this player is worth." submitLabel="Set tier" revalidate={rv} fields={{ player: { options: players } }} />
@@ -50,7 +50,7 @@ export default async function AccountsPage() {
           fields={{ player: { options: players }, state: { options: [{ value: "show", label: "Show" }, { value: "hide", label: "Hide" }] } }} />
         <CommandForm type="team.unassign" title="Remove from team" submitLabel="Remove" revalidate={rv} fields={{ player: { options: players } }} danger confirm="The player leaves their team; their money leaves the team’s total." />
         <CommandForm type="role.clear" title="Clear role" submitLabel="Clear role" revalidate={rv} fields={{ player: { options: players } }} danger confirm="The player stops being a competitor or spectator." />
-        <CommandForm type="tier.clear" title="Clear tier" submitLabel="Clear tier" revalidate={rv} fields={{ player: { options: players } }} />
+        <CommandForm type="tier.clear" title="Clear tier" submitLabel="Clear tier" confirm="The player will have no tier until you set one again." revalidate={rv} fields={{ player: { options: players } }} />
         <CommandForm type="auth.sessions.revoke" title="Sign a player out" description="Ends their web sessions and remember-me logins and kicks them if online." submitLabel="Sign out" revalidate={rv} fields={{ player: { options: players } }} danger confirm="All of this player’s logins end now." />
       </div>
 

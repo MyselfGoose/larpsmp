@@ -4,6 +4,7 @@ import { CommandLog } from "@/components/ops/CommandLog";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
+import { competitionZone } from "@/lib/zone";
 import { appQuery } from "@/lib/db-app";
 import { getOpsStatus, listAccounts, listTeams, recentCommands } from "@/lib/private/ops";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function GladiatorOpsPage() {
   await requireCapability("admin_elevated");
+  const zone = await competitionZone();
   const [status, teams, accounts, log, fights] = await Promise.all([
     getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "gladiators.", limit: 10 }),
     appQuery<{ fight_id: string; bout_index: number; fight_kind: string; team_a_name: string | null; team_b_name: string | null; winning_team_name: string | null; status: string }>(
@@ -53,7 +55,7 @@ export default async function GladiatorOpsPage() {
           <div className="panel__title">Bouts</div>
           {fights.length === 0 ? <p className="muted">No bouts recorded yet.</p> : <ul className="ledger">{fights.map((f) => <li key={f.fight_id}><span className="num">{f.bout_index + 1}</span><span>{f.team_a_name ?? "?"} vs {f.team_b_name ?? "?"}<span className="row__sub">{f.fight_kind.toLowerCase()} · {f.status.toLowerCase()}</span></span><span>{f.winning_team_name ?? "—"}</span></li>)}</ul>}
         </section>
-        <section className="panel"><div className="panel__title">Recent Gladiators commands</div><CommandLog rows={log} empty="No Gladiators commands yet." /></section>
+        <section className="panel"><div className="panel__title">Recent Gladiators commands</div><CommandLog rows={log} zone={zone} empty="No Gladiators commands yet." /></section>
       </div>
     </>
   );

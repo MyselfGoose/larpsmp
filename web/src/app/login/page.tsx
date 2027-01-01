@@ -26,6 +26,7 @@ export default async function LoginPage() {
           <>
             <p className="page-sub">Use your LarpSMP account from the server. No account yet? Join the server and run <code>/register</code> first.</p>
             <LoginForm />
+            <p className="muted" style={{ marginTop: 16 }}>Forgot your password? Join the server and choose <strong>Forgot password</strong> on the sign-in screen; the reset code goes to your account email.</p>
           </>
         )}
       </div>

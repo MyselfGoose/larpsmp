@@ -81,3 +81,4 @@ dev-server/web.pid
 
 # Database backups (scripts/backup-db.sh)
 backups/
+/.next-prod/

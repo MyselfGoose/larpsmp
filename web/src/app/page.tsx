@@ -49,7 +49,7 @@ export default async function HomePage() {
 
       <div className="cols section">
         <Section title="The ledger" link={{ href: "/activity", label: "Full ledger" }}>
-          <ActivityFeed initialRows={d.feed} limit={8} pager={false} groupDays={false} />
+          <ActivityFeed initialRows={d.feed} limit={8} pager={false} timeZone={tz} />
         </Section>
         <div>
           <Section title="Richest players" link={{ href: "/leaderboards/players", label: "All players" }}>

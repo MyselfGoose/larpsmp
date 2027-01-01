@@ -3,6 +3,7 @@ import Link from "next/link";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { requireCapability } from "@/lib/dal";
 import { listAudit } from "@/lib/private/ops";
+import { competitionZone } from "@/lib/zone";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Audit log — Ops" };
@@ -18,7 +19,7 @@ const filters = z.object({
 export default async function AuditOpsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireCapability("admin_elevated");
   const f = filters.parse(await searchParams);
-  const rows = await listAudit({ ...f, limit: 100 });
+  const [rows, zone] = await Promise.all([listAudit({ ...f, limit: 100 }), competitionZone()]);
   const last = rows[rows.length - 1];
   const qs = (extra: Record<string, string>) => new URLSearchParams(Object.entries({ ...f, before: f.before?.toISOString(), ...extra }).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "")).toString();
   return (
@@ -37,7 +38,7 @@ export default async function AuditOpsPage({ searchParams }: { searchParams: Pro
           <tbody>
             {rows.length === 0 ? <tr><td className="empty" colSpan={7}>No entries match.</td></tr> : rows.map((r) => (
               <tr key={r.id}>
-                <td className="num" style={{ textAlign: "left" }}>{r.occurredAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/London" })}</td>
+                <td className="num" style={{ textAlign: "left" }}>{r.occurredAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: zone })}</td>
                 <td><span className="badge">{r.origin.toLowerCase()}</span></td>
                 <td>{r.actor}</td>
                 <td><code>{r.action}</code>{r.commandId ? <span className="row__sub" title={`Web command ${r.commandId}`} data-command-id={r.commandId}>command {r.commandId.slice(0, 8)}</span> : null}</td>

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { authenticateUser, checkRateLimit, recordAttempt, hashIp, VerifierBusyError } from "@/lib/auth";
+import { authenticateUser, beginAttempt, checkRateLimit, recordAttempt, hashIp, VerifierBusyError } from "@/lib/auth";
 import { clientIpFrom, trustedProxyHops } from "@/lib/client-ip";
 import { createSession } from "@/lib/session";
 import { requireValidOrigin } from "@/lib/dal";
@@ -41,30 +41,33 @@ export async function loginAction(
   const ip = clientIpFrom(hdrs.get("x-forwarded-for"), hdrs.get("x-real-ip"), trustedProxyHops());
   const ipHashed = hashIp(ip);
 
-  let rateLimit;
-  try {
-    rateLimit = await checkRateLimit(identifier, ipHashed);
-  } catch {
-    return { error: "Login is not available right now. The auth database may not be configured." };
-  }
-  if (!rateLimit.allowed) {
-    return { error: "Too many login attempts. Please try again later." };
-  }
-
+  // Reserve a slot before anything is awaited: failures are only recorded after the slow password
+  // check, so a burst of parallel requests must be able to see each other while they are in flight.
+  const release = beginAttempt(identifier, ipHashed);
   let user;
   try {
-    user = await authenticateUser(identifier, password);
-  } catch (e) {
-    if (e instanceof VerifierBusyError) return { error: "Sign-in is busy right now. Try again in a few seconds." };
-    throw e;
-  }
+    let rateLimit;
+    try {
+      rateLimit = await checkRateLimit(identifier, ipHashed);
+    } catch {
+      return { error: "Login is not available right now. The auth database may not be configured." };
+    }
+    if (!rateLimit.allowed) {
+      return { error: "Too many login attempts. Please try again later." };
+    }
 
-  if (!user) {
-    await recordAttempt(identifier, ipHashed, false);
-    return { error: "Username/email or password is incorrect." };
-  }
+    try {
+      user = await authenticateUser(identifier, password);
+    } catch (e) {
+      if (e instanceof VerifierBusyError) return { error: "Sign-in is busy right now. Try again in a few seconds." };
+      throw e;
+    }
 
-  await recordAttempt(identifier, ipHashed, true);
+    await recordAttempt(identifier, ipHashed, !!user);
+    if (!user) return { error: "Username/email or password is incorrect." };
+  } finally {
+    release();
+  }
 
   const ua = hdrs.get("user-agent") ?? "";
   await createSession(user.id, user.isAdmin, ua, ip);

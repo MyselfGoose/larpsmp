@@ -61,6 +61,16 @@ public final class RuntimeSnapshot {
             cap.addProperty("teamId", owner == null ? null : owner.toString());
         }, () -> cap.addProperty("active", false));
         pub.add("capture", cap);
+        JsonObject capIntel = new JsonObject();
+        com.google.gson.JsonArray capPoints = new com.google.gson.JsonArray();
+        for (var point : capture.config().points()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("id", point.id());
+            p.addProperty("name", point.displayName());
+            capPoints.add(p);
+        }
+        capIntel.add("points", capPoints);
+        intel.add("capture", capIntel);
 
         JsonObject auc = new JsonObject();
         auction.activeSession().filter(s -> s.isOpen()).ifPresentOrElse(s -> {

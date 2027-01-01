@@ -586,7 +586,7 @@ public final class WebCommandProcessor implements Runnable {
                         if (!elevated) {
                             return reject("mfa_required", "Verify your admin email code first.");
                         }
-                        if (spec.requiresStepUp(params) && !steppedUp) {
+                        if (spec.requiresStepUp(params, actor.username()) && !steppedUp) {
                             return reject("step_up_required", "This action needs a fresh email code (valid 30 minutes).");
                         }
                     }

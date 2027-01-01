@@ -4,6 +4,7 @@ import { CommandLog } from "@/components/ops/CommandLog";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
+import { competitionZone } from "@/lib/zone";
 import { getOpsStatus, recentCommands } from "@/lib/private/ops";
 
 export const metadata: Metadata = { title: "Finale — Ops" };
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function FinaleOpsPage() {
   await requireCapability("admin_elevated");
+  const zone = await competitionZone();
   const [status, log] = await Promise.all([getOpsStatus(), recentCommands({ typePrefix: "finale.", limit: 10 })]);
   const f = status.pub.finale ?? {};
   const intel = status.intel.finale ?? {};
@@ -34,13 +36,14 @@ export default async function FinaleOpsPage() {
             <CommandForm type="finale.pause" submitLabel="Pause" bare revalidate={rv} />
             <CommandForm type="finale.resume" submitLabel="Resume" bare revalidate={rv} />
             <CommandForm type="finale.skip_stage" submitLabel="Skip stage" bare revalidate={rv} confirm="Moves straight to the next stage." />
-            <CommandForm type="finale.egg" submitLabel="Egg" bare revalidate={rv} fields={{ action: { options: [{ value: "return", label: "Return egg" }, { value: "skip", label: "Skip egg" }] } }} />
+            <CommandForm type="finale.egg" submitLabel="Egg action" bare revalidate={rv} fields={{ action: { options: [{ value: "return", label: "Return egg" }, { value: "skip", label: "Skip egg" }] } }} />
             <CommandForm type="finale.stop" submitLabel="Stop finale" bare danger confirm="Ends the finale for everyone." revalidate={rv} />
             <CommandForm type="finale.reload" submitLabel="Reload config" bare revalidate={rv} />
           </div>
+          <p className="muted" style={{ marginTop: 8 }}>Egg carry time and the egg reward are read when the server starts; changing them needs a restart.</p>
         </section>
       </div>
-      <section className="panel" style={{ marginTop: 16 }}><div className="panel__title">Recent finale commands</div><CommandLog rows={log} empty="No finale commands yet." /></section>
+      <section className="panel" style={{ marginTop: 16 }}><div className="panel__title">Recent finale commands</div><CommandLog rows={log} zone={zone} empty="No finale commands yet." /></section>
     </>
   );
 }

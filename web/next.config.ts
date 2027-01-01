@@ -5,6 +5,8 @@ const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 
 const nextConfig: NextConfig = {
   // The public site reads live data; never cache DB-backed pages at the CDN layer by default.
+  // Lets a production build be rehearsed next to a running `next dev` (NEXT_DIST_DIR=.next-prod).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
@@ -13,6 +15,8 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          // Production sits behind Caddy on HTTPS; tell browsers never to fall back to http.
+          ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

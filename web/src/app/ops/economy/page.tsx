@@ -87,20 +87,20 @@ export default async function EconomyPage() {
       <section className="panel">
         <h2 className="panel__title">Kill money and rewards</h2>
         <div className="grid grid--3">
-          <CommandForm compact type="killmoney.global" title="Kill money (global)" fields={{ state: { label: "State" } }} revalidate="/ops/economy" />
-          <CommandForm compact type="killmoney.player" title="Per-player override" fields={{ player: { options: players } }} revalidate="/ops/economy" />
-          <CommandForm compact type="killreward.set" title="Kill reward by victim tier" fields={{ tier: { label: "Victim tier (1-4)" }, amount: { label: "Reward ($)" } }} />
-          <CommandForm compact type="killmoney.event" title="Event kill money" fields={{ eventId: { label: "Event id", placeholder: "e.g. gladiators" } }} />
-          <CommandForm compact type="killmoney.event_player" title="Event participant" fields={{ eventId: { label: "Event id" }, player: { options: players } }} />
+          <CommandForm compact type="killmoney.global" title="Kill money (global)" description="Master switch: whether a kill moves money between players." submitLabel="Apply" fields={{ state: { label: "State" } }} revalidate="/ops/economy" />
+          <CommandForm compact type="killmoney.player" title="Per-player override" description="Force kill money on or off for one player, whatever the global setting is." submitLabel="Apply override" fields={{ player: { options: players } }} revalidate="/ops/economy" />
+          <CommandForm compact type="killreward.set" title="Kill reward by victim tier" description="What a kill pays, by the victim’s tier." submitLabel="Set reward" revalidate="/ops/economy" fields={{ tier: { label: "Victim tier (1-4)" }, amount: { label: "Reward ($)" } }} />
+          <CommandForm compact type="killmoney.event" title="Event kill money" description="Switch kill money for one event only." submitLabel="Apply to event" revalidate="/ops/economy" fields={{ eventId: { label: "Event id", placeholder: "e.g. gladiators" } }} />
+          <CommandForm compact type="killmoney.event_player" title="Event participant" description="Add or remove a player from an event’s kill-money pool." submitLabel="Update participant" revalidate="/ops/economy" fields={{ eventId: { label: "Event id" }, player: { options: players } }} />
         </div>
       </section>
 
       <section className="panel">
         <h2 className="panel__title">Public visibility</h2>
         <div className="grid grid--3">
-          <CommandForm compact type="visibility.teamtotals" title="Team totals" revalidate="/ops/economy" />
-          <CommandForm compact type="visibility.allplayers" title="All player balances" revalidate="/ops/economy" />
-          <CommandForm compact type="visibility.player" title="One player" fields={{ player: { options: players } }} revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.teamtotals" title="Team totals" description="Show or hide team wealth on the public site and in-game. Visitors can still add up visible player balances, so hide those too to keep team wealth private." submitLabel="Apply" confirm="This changes what every visitor sees, straight away." revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.allplayers" title="All player balances" description="Show or hide every player’s balance publicly." submitLabel="Apply" confirm="This changes what every visitor sees, straight away." revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.player" title="One player" description="Hide or show a single player’s balance. While team totals are visible, it can be worked out from the total minus the teammates." submitLabel="Apply" fields={{ player: { options: players } }} revalidate="/ops/economy" />
         </div>
       </section>
     </>

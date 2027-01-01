@@ -78,6 +78,17 @@ final class WebCommandCatalogTest {
     }
 
     @Test
+    void smallMoneyChangeAimedAtTheActingAdminStillNeedsStepUp() throws Exception {
+        CommandSpec give = spec("money.give");
+        Map<String, Object> self = WebCommandCatalog.validate(give, json("{\"player\":\"Boss\",\"amount\":10}"));
+        assertTrue(give.requiresStepUp(self, "boss"));
+        assertFalse(give.requiresStepUp(self, "someoneElse"));
+        assertFalse(give.requiresStepUp(self, null));
+        CommandSpec take = spec("money.take");
+        assertTrue(take.requiresStepUp(WebCommandCatalog.validate(take, json("{\"player\":\"boss\",\"amount\":1}")), "Boss"));
+    }
+
+    @Test
     void reasonIsTrimmedBoundedAndFreeOfControlCharacters() throws Exception {
         CommandSpec give = spec("money.give");
         assertThrows(InvalidPayloadException.class, () -> WebCommandCatalog.validateReason(give, "  "));

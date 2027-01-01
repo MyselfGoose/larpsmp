@@ -46,7 +46,7 @@ test.describe("web → plugin commands", () => {
     expect(["on", "off"]).toContain(current);
     const form = page.locator(".cmd-form:has(input[name=__type][value='killmoney.global'])");
     await form.locator("select").first().selectOption(current!);
-    await form.getByRole("button", { name: "Send" }).click();
+    await form.getByRole("button", { name: "Apply" }).click();
     const status = form.getByRole("status");
     await expect(status).toContainText(/done/i, { timeout: 25_000 });
     await expect(status).toContainText(new RegExp(`kill money global is now ${current}`, "i"));
@@ -68,7 +68,7 @@ test.describe("web → plugin commands", () => {
     const inputs = form.locator("form input:not([type=hidden])");
     await inputs.nth(0).fill("9");
     await inputs.nth(1).fill("-50");
-    await form.getByRole("button", { name: "Send" }).click();
+    await form.getByRole("button", { name: "Set reward" }).click();
     const status = form.locator(".cmd-status, [role=status], .callout");
     await expect(status.first()).toBeVisible({ timeout: 15_000 });
     await expect(status.first()).toContainText("tier must be between 1 and 4");

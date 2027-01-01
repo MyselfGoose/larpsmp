@@ -70,6 +70,20 @@ public final class WebCommandCatalog {
             return handler == null;
         }
 
+        /**
+         * Step-up requirement including who is acting: a money change aimed at the acting admin's own
+         * account always needs a fresh code, so a competing admin cannot pay themselves in small steps.
+         */
+        public boolean requiresStepUp(Map<String, Object> validated, @Nullable String actorUsername) {
+            if (requiresStepUp(validated)) {
+                return true;
+            }
+            if (actorUsername == null || targetParam == null || !"money".equals(handler)) {
+                return false;
+            }
+            return validated.get(targetParam) instanceof String target && target.equalsIgnoreCase(actorUsername);
+        }
+
         /** Step-up requirement for these validated params. */
         public boolean requiresStepUp(Map<String, Object> validated) {
             if (stepUp) {

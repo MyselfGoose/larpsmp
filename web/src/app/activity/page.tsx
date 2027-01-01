@@ -1,6 +1,7 @@
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { ErrorState, PageHead } from "@/components/ui";
 import { getActivityFeed } from "@/lib/queries";
+import { competitionZone } from "@/lib/zone";
 import { clampLimit, clampOffset, toPublicActivityItem } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const offset = clampOffset(Number(sp.offset));
   const limit = clampLimit(Number(sp.limit));
   let page;
+  const zone = await competitionZone();
   try {
     page = await getActivityFeed(offset, limit);
   } catch (error) {
@@ -19,9 +21,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   }
   return (
     <div className="container page">
-      <PageHead title="The ledger" sub="Every public money movement, newest first. Amounts that would reveal a hidden balance are withheld. Times are UK time." />
+      <PageHead title="The ledger" sub="Every public money movement, newest first. Amounts that would reveal a hidden balance are withheld. Times are shown in the competition time zone." />
       <div style={{ maxWidth: 820 }}>
-        <ActivityFeed initialRows={page.rows.map(toPublicActivityItem)} offset={page.offset} limit={page.limit} hasMore={page.hasMore} />
+        <ActivityFeed initialRows={page.rows.map(toPublicActivityItem)} offset={page.offset} limit={page.limit} hasMore={page.hasMore} timeZone={zone} />
       </div>
     </div>
   );

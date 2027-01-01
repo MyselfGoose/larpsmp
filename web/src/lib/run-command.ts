@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getCommand, submitCommand, type WebCommand } from "./commands";
 import { findCommand, requiresStepUp, validatePayload, validateReason, TERMINAL_STATUSES } from "./command-manifest";
 import { getSession, getSessionProof, type WebSession } from "./session";
+import { getOpsStatus } from "./private/ops";
 
 /** What a Server Action returns to the browser after submitting a command. */
 export interface CommandView {
@@ -72,6 +73,13 @@ export async function runCommand(opts: RunOptions): Promise<CommandView> {
         return { ok: false, errorCode: "step_up_required", message: "This action needs a fresh email code." };
       }
       break;
+  }
+
+  // Commands are only ever run by the plugin. With no recent heartbeat one would sit in the queue
+  // and could run minutes later, unattended, after the admin has given up: refuse it up front.
+  const plugin = await getOpsStatus().catch(() => null);
+  if (plugin && !plugin.online) {
+    return { ok: false, errorCode: "server_offline", message: session.isAdmin ? "The game server isn’t responding, so nothing was sent. Start the server (or wait for it to finish starting) and try again." : "The game server isn’t responding right now, so nothing was sent. Try again in a minute." };
   }
 
   const proof = await getSessionProof();

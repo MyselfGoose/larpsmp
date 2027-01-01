@@ -4,6 +4,7 @@ import { CommandLog } from "@/components/ops/CommandLog";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { requireCapability } from "@/lib/dal";
 import { formatMoney, formatWhen } from "@/lib/format";
+import { competitionZone } from "@/lib/zone";
 import { getCompetitionState, getOpsStatus, listTeams, recentCommands } from "@/lib/private/ops";
 
 export const metadata: Metadata = { title: "Operations" };
@@ -16,7 +17,7 @@ const EVENTS = [
 
 export default async function OpsPage() {
   const session = await requireCapability("admin_elevated");
-  const [status, comp, teams, commands] = await Promise.all([getOpsStatus(), getCompetitionState(), listTeams(), recentCommands({ limit: 12 })]);
+  const [status, comp, teams, commands, zone] = await Promise.all([getOpsStatus(), getCompetitionState(), listTeams(), recentCommands({ limit: 12 }), competitionZone()]);
   const tz = comp.timezone;
   return (
     <>
@@ -61,7 +62,7 @@ export default async function OpsPage() {
       </div>
       <section className="panel" style={{ marginTop: 16 }}>
         <div className="panel__title">Recent commands <Link className="panel__meta" href="/ops/audit">Audit log</Link></div>
-        <CommandLog rows={commands} />
+        <CommandLog rows={commands} zone={zone} />
       </section>
     </>
   );

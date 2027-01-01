@@ -4,6 +4,7 @@ import { CommandLog } from "@/components/ops/CommandLog";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { RuntimePanel, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
+import { competitionZone } from "@/lib/zone";
 import { appQuery } from "@/lib/db-app";
 import { formatMoney } from "@/lib/format";
 import { getOpsStatus, listAccounts, recentCommands } from "@/lib/private/ops";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AuctionOpsPage() {
   await requireCapability("admin_elevated");
+  const zone = await competitionZone();
   const [status, accounts, log, lots, reps] = await Promise.all([
     getOpsStatus(), listAccounts(), recentCommands({ typePrefix: "auction.", limit: 10 }),
     appQuery<{ lot_id: string; lot_number: number; theme: string | null; status: string; high_bid: number | null; winner_username: string | null; winner_team_name: string | null }>(
@@ -61,7 +63,7 @@ export default async function AuctionOpsPage() {
           )}
         </section>
       </div>
-      <section className="panel" style={{ marginTop: 16 }}><div className="panel__title">Recent auction commands</div><CommandLog rows={log} empty="No auction commands yet." /></section>
+      <section className="panel" style={{ marginTop: 16 }}><div className="panel__title">Recent auction commands</div><CommandLog rows={log} zone={zone} empty="No auction commands yet." /></section>
     </>
   );
 }

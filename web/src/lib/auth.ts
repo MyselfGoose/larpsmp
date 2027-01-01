@@ -131,6 +131,25 @@ const MAX_PER_IDENTIFIER = 20; // any IP: caps spread-out guessing against one a
 const MAX_PER_IP = 30;
 
 
+// Verifications currently in flight per identifier+IP. Failures are only recorded after the (slow)
+// password check, so without this a burst of parallel requests would all see "0 failures so far".
+const inFlight = new Map<string, number>();
+
+/** Reserve a slot for one password verification. Call the returned release() when it finishes. */
+export function beginAttempt(identifier: string, ipHash: string): () => void {
+  const key = `${identifier.trim().toLowerCase()}|${ipHash}`;
+  inFlight.set(key, (inFlight.get(key) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const n = (inFlight.get(key) ?? 1) - 1;
+    if (n <= 0) inFlight.delete(key);
+    else inFlight.set(key, n);
+  };
+}
+
+/** Call after `beginAttempt`: this request's own reservation is not counted against it. */
 export async function checkRateLimit(
   identifier: string,
   ipHash: string,
@@ -144,7 +163,8 @@ export async function checkRateLimit(
      WHERE identifier = $1 AND ip_hash = $2 AND attempted_at > $3 AND NOT success`,
     [trimmed, ipHash, windowStart.toISOString()],
   );
-  const perIdIp = parseInt(perIdIpRows[0]?.cnt ?? "0", 10);
+  const pending = Math.max(0, (inFlight.get(`${trimmed}|${ipHash}`) ?? 0) - 1);
+  const perIdIp = parseInt(perIdIpRows[0]?.cnt ?? "0", 10) + pending;
   if (perIdIp >= MAX_PER_IDENTIFIER_IP) {
     return { allowed: false, retryAfterSeconds: RATE_LIMIT_WINDOW_MINUTES * 60 };
   }

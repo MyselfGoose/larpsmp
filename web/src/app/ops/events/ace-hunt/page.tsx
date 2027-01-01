@@ -4,6 +4,7 @@ import { CommandLog } from "@/components/ops/CommandLog";
 import { OpsHead } from "@/components/ops/OpsHead";
 import { RuntimePanel, ids, str } from "@/components/ops/RuntimePanel";
 import { requireCapability } from "@/lib/dal";
+import { competitionZone } from "@/lib/zone";
 import { appQuery } from "@/lib/db-app";
 import { getOpsStatus, listAccounts, listTeams, recentCommands } from "@/lib/private/ops";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AceHuntOpsPage() {
   await requireCapability("admin_elevated");
+  const zone = await competitionZone();
   const [status, teams, accounts, log, deaths] = await Promise.all([
     getOpsStatus(), listTeams(), listAccounts(), recentCommands({ typePrefix: "acehunt.", limit: 10 }),
     appQuery<{ session_id: string; ace_username: string | null; ace_team_name: string | null; killer_username: string | null; hunt_scored: boolean; death_order: number | null; died_at: Date }>(
@@ -49,7 +51,7 @@ export default async function AceHuntOpsPage() {
           <div className="panel__title">Ace deaths</div>
           {deaths.length === 0 ? <p className="muted">None yet.</p> : <ul className="ledger">{deaths.map((d) => <li key={`${d.session_id}-${d.died_at}`}><span className="num">{d.death_order ?? "–"}</span><span>{d.ace_username ?? "Ace"} ({d.ace_team_name ?? "?"}){d.killer_username ? ` killed by ${d.killer_username}` : ""}</span><span>{d.hunt_scored ? <span className="chip chip--ok">Scored</span> : null}</span></li>)}</ul>}
         </section>
-        <section className="panel"><div className="panel__title">Recent Ace Hunt commands</div><CommandLog rows={log} empty="No Ace Hunt commands yet." /></section>
+        <section className="panel"><div className="panel__title">Recent Ace Hunt commands</div><CommandLog rows={log} zone={zone} empty="No Ace Hunt commands yet." /></section>
       </div>
     </>
   );
