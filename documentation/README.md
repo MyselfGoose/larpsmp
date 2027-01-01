@@ -71,6 +71,7 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 - [Administrator access](05-operations/admin-access.md) — persistent admin and operator roles, optional step-up, delegation
 - [Platform policy](05-operations/platform-policy.md) — operator-editable safeguards
 - [Launch checklist](05-operations/launch-checklist.md)
+- [Hosting runbook](05-operations/hosting.md) — check, deploy and fix PebbleHost, Neon and Vercel
 
 ### Owner's Handbook
 
