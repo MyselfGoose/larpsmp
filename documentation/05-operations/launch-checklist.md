@@ -28,14 +28,16 @@ status.
    `config.yml` so every new key has a sane value.
 3. All event-specific config (finale world, capture points, spawn points, etc.) must be set via in-game
    define commands before the event.
+   `/larp finale start` refuses to run unless the competitor spawn, **all 3 capture points, all 5 egg spawns and the portal** are defined, so the finale map must be complete before Day 5.
 4. `auth.auto-login-bound-uuid` must stay **false**. The server runs in offline mode, so the profile UUID is only a launcher name and anyone can present it; remember-me would then admit them as that player with no password. Even when enabled, admins and operators are never auto-admitted and sessions older than `auth.auto-login-max-days` (14) are ignored. The live server's current value must also be false.
+5. The capture "twice per day" count follows `competition.timezone` (it used to follow UTC). Deploy before Day 1; if the jar goes out mid-competition with a non-UTC zone, that day's count can be split or reset.
 
 ## 3. Database
 
 1. **Back up first**: `pg_dump` the production database before the first start and before every later
    migration.
 2. Migrations are applied automatically on plugin enable, in order, tracked in `schema_migrations`
-   (current head **V030**). They are append-only; never edit an applied `Vxxx__*.sql`.
+   (current head **V033**). They are append-only; never edit an applied `Vxxx__*.sql`.
    - Do **not** apply migration SQL by hand with `psql`.
 3. Verify after enable: `SELECT version FROM schema_migrations ORDER BY version;` ends at the newest migration (V031 or later on this branch).
 4. **A production database that is behind** (for example a Neon branch still at V015 with no `larpsmp_*` roles) must never be upgraded in place. Branch or back it up first, start the plugin once so it applies the missing migrations itself, then do section 4 below, then smoke-test: sign in on the site, open `/ops`, verify the admin email code, and run one harmless command.
