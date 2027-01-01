@@ -79,6 +79,7 @@ code as query parameters.
    - `SITE_ORIGIN` — the exact public origin (e.g. `https://larpsmp.example.com`, no trailing slash).
      **Required in production**: without it every Server Action (login, commands) is refused.
    - `TRUSTED_PROXY_HOPS` — how many proxies in front of Next append to `X-Forwarded-For`.
+   - `IP_HASH_SECRET` — any long random string; keys the stored hashes of client addresses (rate limits, sessions). Unset works but logs a warning and uses a fixed key.
      `1` for Caddy alone (default). `2` if a CDN such as Cloudflare sits in front of Caddy. Wrong values
      either let attackers dodge login rate limits or make everyone share one limit.
 2. Build and start:

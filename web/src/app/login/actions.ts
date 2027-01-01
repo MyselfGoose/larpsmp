@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { authenticateUser, beginAttempt, checkRateLimit, recordAttempt, hashIp, VerifierBusyError } from "@/lib/auth";
+import { authenticateUser, beginAttempt, canonicalIdentifier, checkRateLimit, recordAttempt, hashIp, VerifierBusyError } from "@/lib/auth";
 import { clientIpFrom, trustedProxyHops } from "@/lib/client-ip";
 import { createSession } from "@/lib/session";
 import { requireValidOrigin } from "@/lib/dal";
@@ -43,12 +43,19 @@ export async function loginAction(
 
   // Reserve a slot before anything is awaited: failures are only recorded after the slow password
   // check, so a burst of parallel requests must be able to see each other while they are in flight.
-  const release = beginAttempt(identifier, ipHashed);
+  // Attempts are counted per account, whichever way it was typed (username, email, capitalisation).
+  let attemptKey: string;
+  try {
+    attemptKey = await canonicalIdentifier(identifier);
+  } catch {
+    return { error: "Login is not available right now. The auth database may not be configured." };
+  }
+  const release = beginAttempt(attemptKey, ipHashed);
   let user;
   try {
     let rateLimit;
     try {
-      rateLimit = await checkRateLimit(identifier, ipHashed);
+      rateLimit = await checkRateLimit(attemptKey, ipHashed);
     } catch {
       return { error: "Login is not available right now. The auth database may not be configured." };
     }
@@ -63,7 +70,7 @@ export async function loginAction(
       throw e;
     }
 
-    await recordAttempt(identifier, ipHashed, !!user);
+    await recordAttempt(attemptKey, ipHashed, !!user);
     if (!user) return { error: "Username/email or password is incorrect." };
   } finally {
     release();

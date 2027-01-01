@@ -1,6 +1,7 @@
 import "server-only";
 import { verify } from "@node-rs/argon2";
 import { createHash, randomBytes } from "node:crypto";
+import { hashIpWith, LEGACY_IP_HASH_KEY } from "./ip-hash";
 import { authQuery } from "./db-auth";
 
 // Concurrency cap: each Argon2 verify uses ~64 MiB.
@@ -207,7 +208,29 @@ export async function recordAttempt(
   );
 }
 
-/** Hash an IP address for storage (we don't store raw IPs). */
+let warnedIpSecret = false;
+
+/** Hash an IP address for storage (we don't store raw IPs). Keyed with IP_HASH_SECRET when set. */
 export function hashIp(ip: string): string {
-  return createHash("sha256").update(ip + ":larp-ip-v1").digest("hex").slice(0, 16);
+  const secret = process.env.IP_HASH_SECRET;
+  if (!secret && process.env.NODE_ENV === "production" && !warnedIpSecret) {
+    warnedIpSecret = true;
+    console.warn("IP_HASH_SECRET is not set: client address hashes use a fixed key. Set it in the web environment.");
+  }
+  return hashIpWith(ip, secret || LEGACY_IP_HASH_KEY);
+}
+
+/**
+ * The key login attempts are counted under. A typed identifier can name one account three ways (username,
+ * email, any capitalisation), and each spelling used to get its own allowance; resolving it to the
+ * account's username gives one allowance per account. Unknown identifiers keep their typed form.
+ */
+export async function canonicalIdentifier(identifier: string): Promise<string> {
+  const typed = identifier.trim().toLowerCase();
+  if (!typed) return typed;
+  const rows = await authQuery<{ username: string }>(
+    "SELECT username FROM accounts WHERE username = $1 OR email = $1 LIMIT 1",
+    [typed],
+  );
+  return rows[0]?.username.toLowerCase() ?? typed;
 }
