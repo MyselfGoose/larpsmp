@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { appQuery } from "./db-app";
 
-export const commandPayloadSchema = z.record(z.unknown()).default({});
+export const commandPayloadSchema = z.record(z.string(), z.unknown()).default({});
 
 export interface CommandSubmission {
   type: string;
