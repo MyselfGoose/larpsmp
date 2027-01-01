@@ -29,7 +29,7 @@ final class WebCommandCatalogTest {
     void everyTemplatePlaceholderHasAParamAndEveryHandlerIsKnown() {
         var handlers = java.util.Set.of("money", "mfa_request", "mfa_verify", "self_revoke_all", "sessions_revoke",
                 "captain_auction_rep", "schedule_upsert", "schedule_delete", "competition_timezone", "cutoff_set",
-                "cutoff_now", "results_publish");
+                "cutoff_now", "results_publish", "policy_set");
         JsonObject supported = catalog.supportedCommandsJson();
         assertTrue(supported.size() > 60, "manifest should cover the admin command matrix");
         for (String type : supported.keySet()) {

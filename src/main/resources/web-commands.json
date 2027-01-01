@@ -91,6 +91,7 @@
     "competition.timezone":    { "cap": "admin", "ttl": 300, "handler": "competition_timezone", "params": { "timezone": { "kind": "timezone" } } },
     "competition.cutoff_set":  { "cap": "operator", "stepUp": true, "ttl": 300, "handler": "cutoff_set", "params": { "at": { "kind": "instant", "optional": true } } },
     "competition.cutoff_now":  { "cap": "operator", "stepUp": true, "ttl": 60, "handler": "cutoff_now", "params": {} },
-    "competition.results_publish": { "cap": "operator", "stepUp": true, "ttl": 300, "handler": "results_publish", "params": { "revealHidden": { "kind": "enum", "values": ["yes", "no"] } } }
+    "competition.results_publish": { "cap": "operator", "stepUp": true, "ttl": 300, "handler": "results_publish", "params": { "revealHidden": { "kind": "enum", "values": ["yes", "no"] } } },
+    "policy.set":              { "cap": "operator", "stepUp": true, "ttl": 300, "handler": "policy_set", "params": { "setting": { "kind": "enum", "values": ["admin.self.money","admin.self.standing","admin.team.money","admin.team.standing","admin.money.step_up_over","admin.money.window_minutes","admin.money.window_step_up_over","admin.money.window_cap","admin.commands_per_10_min","public.link_totals_and_players"] }, "value": { "kind": "token", "max": 16 } } }
   }
 }

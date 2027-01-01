@@ -881,6 +881,11 @@ public final class MoneyEventPlugin extends JavaPlugin {
             });
             heartbeatExecutor.scheduleAtFixedRate(snapshotWriter, 60, 300, TimeUnit.SECONDS);
             heartbeatExecutor.scheduleAtFixedRate(competitionService::checkCutoff, 10, 10, TimeUnit.SECONDS);
+            // Operator-editable platform policy: loaded now, refreshed off the main thread every 10 s.
+            com.larpsmp.moneyevent.policy.PolicyService policyService = new com.larpsmp.moneyevent.policy.PolicyService(
+                    new com.larpsmp.moneyevent.policy.PolicyRepository(dataSource), getLogger());
+            policyService.refresh();
+            heartbeatExecutor.scheduleWithFixedDelay(policyService::refresh, 10, 10, TimeUnit.SECONDS);
             if (webCommandsEnabled) {
                 WebCommandCatalog catalog = WebCommandCatalog.loadBundled();
                 heartbeatWriter = new HeartbeatWriter(dataSource, getPluginMeta().getVersion(), catalog, getLogger());
@@ -900,7 +905,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         (accountId, message) -> sessionsForKick.findByAccountId(accountId)
                                 .map(session -> getServer().getPlayer(session.minecraftUuid()))
                                 .ifPresent(player -> player.kick(net.kyori.adventure.text.Component.text(message))),
-                        getLogger());
+                        getLogger(),
+                        policyService);
                 commandProcessor = new WebCommandProcessor(
                         new WebCommandProcessor.ListenConfig(
                                 authConfig.database().jdbcUrl(),
@@ -911,7 +917,8 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         handlers,
                         task -> getServer().getScheduler().runTask(this, task),
                         heartbeatWriter.instanceId(),
-                        getLogger());
+                        getLogger(),
+                        policyService);
                 commandProcessor.setChangeListener(type -> {
                     if (type.startsWith("money.") || type.startsWith("team.") || type.startsWith("role.")
                             || type.startsWith("gladiators.payout")) {

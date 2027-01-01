@@ -16,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
@@ -55,6 +56,10 @@ final class WebCommandProcessorTest {
             return;
         }
         try (Connection c = fixture.dataSource().getConnection()) {
+            for (UUID id : teamsToDelete) {
+                exec(c, "DELETE FROM team_memberships WHERE team_id = ?", id);
+                exec(c, "DELETE FROM teams WHERE id = ?", id);
+            }
             for (UUID id : accountIds) {
                 exec(c, "DELETE FROM admin_audit_events WHERE actor_account_id = ?", id);
                 exec(c, "DELETE FROM web_commands WHERE actor_account_id = ?", id);
@@ -193,6 +198,8 @@ final class WebCommandProcessorTest {
         return processor(executor);
     }
 
+    private com.larpsmp.moneyevent.policy.PolicyService policy = com.larpsmp.moneyevent.policy.PolicyService.defaults();
+
     private WebCommandProcessor processor(WebCommandProcessor.Executor executor) {
         return new WebCommandProcessor(new WebCommandProcessor.ListenConfig("jdbc:unused", null, null),
                 fixture.dataSource(), catalog, executor,
@@ -200,7 +207,7 @@ final class WebCommandProcessorTest {
                     mainRuns.incrementAndGet();
                     task.run();
                 },
-                "test-" + UUID.randomUUID(), LOG);
+                "test-" + UUID.randomUUID(), LOG, policy);
     }
 
     private WebCommandProcessor moneyProcessor() {
@@ -340,6 +347,126 @@ final class WebCommandProcessorTest {
 
         assertEquals("step_up_required", row(big).errorCode());
         assertEquals("step_up_required", row(set).errorCode());
+        assertEquals(0, executed.get());
+    }
+
+    // --- platform policy ---
+
+    private void putOnTeam(UUID team, UUID... members) throws Exception {
+        for (UUID member : members) {
+            sql("DELETE FROM team_memberships WHERE account_id = ?", member);
+            sql("INSERT INTO team_memberships (team_id, account_id) VALUES (?, ?)", team, member);
+        }
+    }
+
+    private UUID newTeam() throws Exception {
+        UUID id = UUID.randomUUID();
+        String slug = "pol" + id.toString().substring(0, 8);
+        sql("INSERT INTO teams (id, slug, display_name, color) VALUES (?, ?, ?, 'blue')", id, slug, slug);
+        teamsToDelete.add(id);
+        return id;
+    }
+
+    private final List<UUID> teamsToDelete = new ArrayList<>();
+
+    private String nameOf(UUID accountId) throws Exception {
+        return fixture.accounts().findById(accountId).orElseThrow().username();
+    }
+
+    @Test
+    void anAdminCannotChangeTheirOwnMoneyByDefaultButPolicyCanAllowIt() throws Exception {
+        UUID admin = account(fixture.registerCompetitor("wcpp1"));
+        makeAdmin(admin, false);
+        UUID session = session(admin, 5, 5);
+        String me = nameOf(admin);
+        UUID denied = submit("money.give", "{\"player\":\"" + me + "\",\"amount\":1}", admin, session, PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("policy_denied", row(denied).errorCode());
+        assertEquals(0, executed.get());
+
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.SELF_MONEY, "allow"));
+        UUID allowed = submit("money.give", "{\"player\":\"" + me + "\",\"amount\":1}", admin, session, PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("APPLIED", row(allowed).status());
+    }
+
+    @Test
+    void moneyOnATeammateNeedsAFreshCodeButAnotherTeamDoesNot() throws Exception {
+        UUID admin = account(fixture.registerCompetitor("wcpp2"));
+        UUID mate = account(fixture.registerCompetitor("wcpp3"));
+        UUID other = account(fixture.registerCompetitor("wcpp4"));
+        makeAdmin(admin, false);
+        UUID home = newTeam();
+        putOnTeam(home, admin, mate);
+        putOnTeam(newTeam(), other);
+        UUID noStep = session(admin, 5, null);
+        UUID toMate = submit("money.give", "{\"player\":\"" + nameOf(mate) + "\",\"amount\":1}", admin, noStep, PROOF, "test", null);
+        UUID toOther = submit("money.give", "{\"player\":\"" + nameOf(other) + "\",\"amount\":1}", admin, noStep, PROOF, "test", null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        assertEquals("step_up_required", row(toMate).errorCode());
+        assertEquals("APPLIED", row(toOther).status());
+    }
+
+    @Test
+    void playerStandingChangesOnYourselfFollowPolicy() throws Exception {
+        UUID admin = account(fixture.registerCompetitor("wcpp5"));
+        makeAdmin(admin, false);
+        UUID noStep = session(admin, 5, null);
+        UUID own = submit("tier.set", "{\"player\":\"" + nameOf(admin) + "\",\"tier\":2}", admin, noStep, PROOF, null, null);
+        stubProcessor().claimAndProcess();
+        assertEquals("step_up_required", row(own).errorCode());
+
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.SELF_STANDING, "deny"));
+        UUID again = submit("tier.set", "{\"player\":\"" + nameOf(admin) + "\",\"tier\":2}", admin, noStep, PROOF, null, null);
+        stubProcessor().claimAndProcess();
+        assertEquals("policy_denied", row(again).errorCode());
+    }
+
+    @Test
+    void splittingABigChangeIntoSmallOnesTripsTheRunningTotalAndTheCap() throws Exception {
+        UUID admin = account(fixture.register("wcpp6"));
+        UUID target = account(fixture.registerCompetitor("wcpp7"));
+        makeAdmin(admin, false);
+        UUID noStep = session(admin, 5, null);
+        String name = nameOf(target);
+        // Two earlier $60 changes already APPLIED inside the window: $120 > $100, so the next one needs a code.
+        for (int i = 0; i < 2; i++) {
+            UUID earlier = submit("money.give", "{\"player\":\"" + name + "\",\"amount\":60}", admin,
+                    session(admin, 5, 5), PROOF, "test", null);
+            sql("UPDATE web_commands SET status = 'APPLIED', finished_at = now() WHERE id = ?", earlier);
+        }
+        UUID next = submit("money.give", "{\"player\":\"" + name + "\",\"amount\":5}", admin, noStep, PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("step_up_required", row(next).errorCode());
+
+        policy = com.larpsmp.moneyevent.policy.PolicyService.withValues(Map.of(
+                com.larpsmp.moneyevent.policy.PolicyCatalog.MONEY_WINDOW_CAP, "150"));
+        UUID over = submit("money.give", "{\"player\":\"" + name + "\",\"amount\":40}", admin,
+                session(admin, 5, 5), PROOF, "test", null);
+        stubProcessor().claimAndProcess();
+        assertEquals("policy_money_cap", row(over).errorCode());
+        assertEquals(0, executed.get());
+    }
+
+    @Test
+    void policySetIsOperatorOnlyAndNeedsAFreshCode() throws Exception {
+        UUID admin = account(fixture.register("wcpp8"));
+        makeAdmin(admin, false);
+        UUID op = account(fixture.register("wcpp9"));
+        makeAdmin(op, true);
+        UUID byAdmin = submit("policy.set", "{\"setting\":\"admin.self.money\",\"value\":\"allow\"}", admin,
+                session(admin, 5, 5), PROOF, null, null);
+        UUID stale = submit("policy.set", "{\"setting\":\"admin.self.money\",\"value\":\"allow\"}", op,
+                session(op, 5, 31), PROOF, null, null);
+        WebCommandProcessor processor = stubProcessor();
+        processor.claimAndProcess();
+        processor.claimAndProcess();
+        assertEquals("actor_not_authorized", row(byAdmin).errorCode());
+        assertEquals("step_up_required", row(stale).errorCode());
         assertEquals(0, executed.get());
     }
 

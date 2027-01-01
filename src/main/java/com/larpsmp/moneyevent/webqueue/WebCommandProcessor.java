@@ -52,7 +52,6 @@ public final class WebCommandProcessor implements Runnable {
     private static final int LEASE_SECONDS = 30;
     private static final int RECONNECT_DELAY_MS = 5000;
     private static final int MAX_PAYLOAD_BYTES = 8192;
-    private static final int MAX_SUBMISSIONS_PER_10_MIN = 60;
     static final Duration MFA_WINDOW = Duration.ofHours(12);
     static final Duration STEP_UP_WINDOW = Duration.ofMinutes(30);
 
@@ -150,6 +149,8 @@ public final class WebCommandProcessor implements Runnable {
     private final MainThread mainThread;
     private final String instanceId;
     private final Logger logger;
+    private final com.larpsmp.moneyevent.policy.PolicyService policy;
+    private final AdminPolicyGuard policyGuard;
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicInteger processed = new AtomicInteger();
     private volatile String state = "starting";
@@ -158,6 +159,13 @@ public final class WebCommandProcessor implements Runnable {
 
     public WebCommandProcessor(ListenConfig listenConfig, DataSource pool, WebCommandCatalog catalog,
                                Executor executor, MainThread mainThread, String instanceId, Logger logger) {
+        this(listenConfig, pool, catalog, executor, mainThread, instanceId, logger,
+                com.larpsmp.moneyevent.policy.PolicyService.defaults());
+    }
+
+    public WebCommandProcessor(ListenConfig listenConfig, DataSource pool, WebCommandCatalog catalog,
+                               Executor executor, MainThread mainThread, String instanceId, Logger logger,
+                               com.larpsmp.moneyevent.policy.PolicyService policy) {
         this.listenConfig = listenConfig;
         this.pool = pool;
         this.catalog = catalog;
@@ -165,6 +173,8 @@ public final class WebCommandProcessor implements Runnable {
         this.mainThread = mainThread;
         this.instanceId = instanceId;
         this.logger = logger;
+        this.policy = policy;
+        this.policyGuard = new AdminPolicyGuard(policy);
     }
 
     public void setChangeListener(Consumer<String> listener) {
@@ -586,7 +596,11 @@ public final class WebCommandProcessor implements Runnable {
                         if (!elevated) {
                             return reject("mfa_required", "Verify your admin email code first.");
                         }
-                        if (spec.requiresStepUp(params, actor.username()) && !steppedUp) {
+                        AdminPolicyGuard.Decision decision = policyGuard.evaluate(conn, cmd, spec, params, sessionAccount);
+                        if (decision.denied()) {
+                            return reject(decision.code(), decision.detail());
+                        }
+                        if (decision.stepUp() && !steppedUp) {
                             return reject("step_up_required", "This action needs a fresh email code (valid 30 minutes).");
                         }
                     }
@@ -607,7 +621,7 @@ public final class WebCommandProcessor implements Runnable {
             stmt.setObject(1, accountId);
             try (ResultSet rs = stmt.executeQuery()) {
                 rs.next();
-                return rs.getLong(1) > MAX_SUBMISSIONS_PER_10_MIN;
+                return rs.getLong(1) > policy.number(com.larpsmp.moneyevent.policy.PolicyCatalog.COMMANDS_PER_10_MIN);
             }
         }
     }

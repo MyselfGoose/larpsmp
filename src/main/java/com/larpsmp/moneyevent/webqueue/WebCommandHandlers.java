@@ -51,6 +51,7 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
     private final TeamService teams;
     private final AuctionService auctions;
     private final CompetitionService competition;
+    private final com.larpsmp.moneyevent.policy.PolicyService policy;
     /** (accountId, message) → kick the player if online. Called on the main thread. */
     private final BiConsumer<UUID, String> kicker;
     private final Logger logger;
@@ -60,6 +61,16 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
                               WebSessionRepository webSessions, @Nullable RememberSessionRepository rememberSessions,
                               TeamService teams, AuctionService auctions, CompetitionService competition,
                               BiConsumer<UUID, String> kicker, Logger logger) {
+        this(larp, adminOperations, money, accounts, email, webSessions, rememberSessions, teams, auctions,
+                competition, kicker, logger, com.larpsmp.moneyevent.policy.PolicyService.defaults());
+    }
+
+    public WebCommandHandlers(LarpCommand larp, AdminOperations adminOperations, MoneyService money,
+                              AccountRepository accounts, @Nullable EmailChallengeService email,
+                              WebSessionRepository webSessions, @Nullable RememberSessionRepository rememberSessions,
+                              TeamService teams, AuctionService auctions, CompetitionService competition,
+                              BiConsumer<UUID, String> kicker, Logger logger,
+                              com.larpsmp.moneyevent.policy.PolicyService policy) {
         this.larp = larp;
         this.adminOperations = adminOperations;
         this.money = money;
@@ -70,6 +81,7 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
         this.teams = teams;
         this.auctions = auctions;
         this.competition = competition;
+        this.policy = policy;
         this.kicker = kicker;
         this.logger = logger;
     }
@@ -93,6 +105,7 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
             case "cutoff_set" -> cutoffSet(params);
             case "cutoff_now" -> cutoffNow(actor);
             case "results_publish" -> resultsPublish(params);
+            case "policy_set" -> policySet(params, actor);
             default -> Outcome.rejected("unsupported_command", "No handler for " + spec.type());
         };
     }
@@ -427,6 +440,20 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
         competition.setTimezone((String) params.get("timezone"));
         JsonObject result = new JsonObject();
         result.addProperty("timezone", (String) params.get("timezone"));
+        return Outcome.applied(result);
+    }
+
+    private Outcome policySet(Map<String, Object> params, Actor actor) throws SQLException {
+        String key = (String) params.get("setting");
+        String requested = (String) params.get("value");
+        java.util.Optional<String> stored = policy.set(key, requested, actor.accountId());
+        if (stored.isEmpty()) {
+            return Outcome.rejected("invalid_policy_value", "'" + requested + "' is not a valid value for " + key + ".");
+        }
+        logger.info("Policy " + key + " set to " + stored.get() + " by " + actor.username() + " (web)");
+        JsonObject result = new JsonObject();
+        result.addProperty("setting", key);
+        result.addProperty("value", stored.get());
         return Outcome.applied(result);
     }
 
