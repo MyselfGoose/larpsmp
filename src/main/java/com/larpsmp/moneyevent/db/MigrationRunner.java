@@ -179,6 +179,8 @@ public final class MigrationRunner {
             boolean previousAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
+                // A migration may legitimately run long (backfills): lift the pool's statement timeout for it only.
+                statement.execute("SET LOCAL statement_timeout = 0");
                 for (String part : splitSqlStatements(sql)) {
                     statement.execute(part);
                 }

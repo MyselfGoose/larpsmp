@@ -29,7 +29,16 @@ public final class DataSourceFactory {
         config.setMaximumPoolSize(database.poolSize());
         config.setPoolName("larpsmp-auth");
         config.setAutoCommit(true);
+        // Fail fast: a stalled database must not hold the main thread or a worker for minutes.
+        config.setConnectionTimeout(database.connectionTimeoutMs());
+        config.setMaxLifetime(database.maxLifetimeMs());
+        config.setKeepaliveTime(database.keepaliveMs());
         config.addDataSourceProperty("ApplicationName", "MoneyEvent");
+        config.addDataSourceProperty("connectTimeout", Long.toString(Math.max(1, database.connectionTimeoutMs() / 1000)));
+        config.addDataSourceProperty("socketTimeout", Integer.toString(database.socketTimeoutSeconds()));
+        if (database.statementTimeoutMs() > 0) {
+            config.addDataSourceProperty("options", "-c statement_timeout=" + database.statementTimeoutMs());
+        }
         return new HikariDataSource(config);
     }
 

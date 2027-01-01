@@ -21,12 +21,32 @@ public record AuthConfig(
         IntegrationsConfig integrations
 ) {
 
+    /**
+     * Connection settings. The timeouts keep a slow or unreachable database from freezing the server:
+     * some money and combat paths still touch the database on the main thread, so a query must fail
+     * fast instead of waiting forever.
+     */
     public record DatabaseConfig(
             String jdbcUrl,
             String username,
             String password,
-            int poolSize
+            int poolSize,
+            long connectionTimeoutMs,
+            long maxLifetimeMs,
+            long keepaliveMs,
+            int socketTimeoutSeconds,
+            long statementTimeoutMs
     ) {
+        public static final long DEFAULT_CONNECTION_TIMEOUT_MS = 3_000;
+        public static final long DEFAULT_MAX_LIFETIME_MS = 270_000;
+        public static final long DEFAULT_KEEPALIVE_MS = 60_000;
+        public static final int DEFAULT_SOCKET_TIMEOUT_SECONDS = 10;
+        public static final long DEFAULT_STATEMENT_TIMEOUT_MS = 5_000;
+
+        public DatabaseConfig(String jdbcUrl, String username, String password, int poolSize) {
+            this(jdbcUrl, username, password, poolSize, DEFAULT_CONNECTION_TIMEOUT_MS, DEFAULT_MAX_LIFETIME_MS,
+                    DEFAULT_KEEPALIVE_MS, DEFAULT_SOCKET_TIMEOUT_SECONDS, DEFAULT_STATEMENT_TIMEOUT_MS);
+        }
     }
 
     public record SignupConfig(
@@ -157,7 +177,12 @@ public record AuthConfig(
                 Math.max(1, env.getInt(
                         EnvSettings.DB_POOL_SIZE,
                         config.getInt("auth.database.pool-size", 5)
-                ))
+                )),
+                Math.max(250, config.getLong("auth.database.connection-timeout-ms", DatabaseConfig.DEFAULT_CONNECTION_TIMEOUT_MS)),
+                Math.max(30_000, config.getLong("auth.database.max-lifetime-ms", DatabaseConfig.DEFAULT_MAX_LIFETIME_MS)),
+                Math.max(0, config.getLong("auth.database.keepalive-ms", DatabaseConfig.DEFAULT_KEEPALIVE_MS)),
+                Math.max(1, config.getInt("auth.database.socket-timeout-seconds", DatabaseConfig.DEFAULT_SOCKET_TIMEOUT_SECONDS)),
+                Math.max(0, config.getLong("auth.database.statement-timeout-ms", DatabaseConfig.DEFAULT_STATEMENT_TIMEOUT_MS))
         );
 
         SignupConfig signup = new SignupConfig(

@@ -182,6 +182,13 @@ auth:
     username: "larpsmp"
     password: "larpsmp"
     pool-size: 5
+    # Timeouts so a slow or unreachable database cannot freeze the server (some paths still query on
+    # the main thread). All optional: these are the defaults.
+    connection-timeout-ms: 3000     # waiting for a free pooled connection
+    max-lifetime-ms: 270000         # retire connections before a proxy or Neon silently drops them
+    keepalive-ms: 60000             # ping idle connections
+    socket-timeout-seconds: 10      # a read that stalls longer than this fails
+    statement-timeout-ms: 5000      # server-side cap per statement (0 = off); migrations are exempt
   signup:
     enabled: true
     min-password-length: 8
