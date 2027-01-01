@@ -58,7 +58,7 @@ docker compose --env-file .env -f docker/docker-compose.yml up -d
 ./gradlew build
 ```
 
-JAR output: `build/libs/money-event-0.1.0.jar` (version may match `build.gradle.kts`).
+JAR output: `build/libs/money-event-2.4.0.jar` (version may match `build.gradle.kts`).
 
 ## Java resolution order
 

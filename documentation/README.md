@@ -90,7 +90,7 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 | Item | Value |
 |------|--------|
 | Plugin name | `MoneyEvent` |
-| Artifact | `money-event` `0.1.0` |
+| Artifact | `money-event` `2.4.0` |
 | Package | `com.larpsmp.moneyevent` |
 | Minecraft / Paper | 1.21.11 |
 | Java | 21+ |

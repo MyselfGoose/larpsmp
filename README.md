@@ -73,7 +73,7 @@ You still need a **Minecraft Java Edition 1.21.11** client (not installed by the
 ./gradlew build
 ```
 
-The plugin JAR is written to `build/libs/` (for example `money-event-0.1.0.jar`).
+The plugin JAR is written to `build/libs/` (for example `money-event-2.4.0.jar`).
 
 ## Connect with Minecraft
 

@@ -18,6 +18,27 @@
   ],
   "entries": [
     {
+      "version": "2.4.0",
+      "date": "2027-01-01",
+      "title": "Lasting admin roles and the Owner's Handbook",
+      "summary": "Admins and operators keep their role until it is removed, admins can appoint other admins from the website, and the ops centre covers more of the event. Owners get a printable handbook for running a competition, and the site gains this Updates page.",
+      "status": "milestone",
+      "throughCommit": "540486e",
+      "changes": {
+        "website": [
+          "A public Updates page lists each stage of LarpSMP's development, newest first, with a link to every version."
+        ],
+        "administration": [
+          "Admin and operator roles now stay in place until they are removed. The timed email unlock is gone, but a fresh email code is still asked for before sensitive actions.",
+          "Admins can appoint and remove other admins from a new Administrators page, with a reason and a fresh email code. Nobody can remove themselves, operators are protected, and an admin who is also competing cannot appoint or remove admins.",
+          "Admin and operator changes made with server commands are recorded in the audit log, alongside those made on the website.",
+          "New ops pages: a page for each player, a Commands page that shows every request and lets you cancel one that is still waiting, and a Needs attention list on the overview.",
+          "Schedule entries can be edited in place, capture points can be deleted, the spawn settings reload without a restart, and each policy setting can be reset to its default.",
+          "The Owner's Handbook, a printable guide for the people running a competition, covers setup, players and teams, the economy, every event, closing the bank and what to do when something goes wrong."
+        ]
+      }
+    },
+    {
       "version": "2.3.0",
       "date": "2027-01-01",
       "title": "Reliability and abuse protection",

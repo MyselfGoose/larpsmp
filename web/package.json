@@ -1,6 +1,6 @@
 {
   "name": "larpsmp-web",
-  "version": "0.1.0",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "description": "Public standings site for the LarpSMP money competition (reads WEB-E public_* views only).",

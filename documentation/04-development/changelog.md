@@ -26,7 +26,7 @@ Semantic-Versioning-inspired, and the first three numbers are the public labels.
 
 History before this system existed was reconstructed from Git (0.1.0 to 2.3.0). Those entries have `"status": "milestone"`: they are dated development milestones, never tagged and never released publicly. Only an entry whose work is really tagged in Git is a `"release"`, and it must name the tag. Do not imply that a milestone was publicly released.
 
-The plugin (`build.gradle.kts`) and `web/package.json` still declare `0.1.0`. The changelog scheme does not drive them; changing them, or creating Git tags, is a separate decision.
+From 2.4.0, the plugin (`build.gradle.kts`, which also feeds `plugin.yml`) and `web/package.json` (with `web/package-lock.json`) declare the version of the newest entry. When the user approves a new entry's version, bump all three in the same change. Creating Git tags is still a separate decision.
 
 ## Dates
 
