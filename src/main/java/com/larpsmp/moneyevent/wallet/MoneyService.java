@@ -810,7 +810,7 @@ public final class MoneyService implements AutoCloseable {
                 return new SplitRewardResult(TransactionStatus.FROZEN, EconomyRules.OUTCOME_SKIPPED_FROZEN, amount,
                         null, List.of(), 0, 0, "Competition is frozen");
             }
-            List<TeamMember> members = teams.competitorsOf(teamId);
+            List<TeamMember> members = teams.competitorsOfOrThrow(teamId);
             if (members.isEmpty()) {
                 return new SplitRewardResult(TransactionStatus.WALLET_NOT_FOUND, "", amount, null,
                         List.of(), 0, 0, "Team has no competitors");
@@ -1110,8 +1110,8 @@ public final class MoneyService implements AutoCloseable {
                         0, 0, false, null, null, List.of(), "Kill money disabled");
             }
 
-            if (!teams.isCompetitor(request.victimAccountId())
-                    || !teams.isCompetitor(request.killerAccountId())) {
+            if (!teams.isCompetitorOrThrow(request.victimAccountId())
+                    || !teams.isCompetitorOrThrow(request.killerAccountId())) {
                 money.insertSettlementNoOp(
                         EconomyRules.SETTLEMENT_KIND_DEATH,
                         request.deathId(),
@@ -1125,8 +1125,8 @@ public final class MoneyService implements AutoCloseable {
 
             boolean friendly = request.friendlyFire();
             if (!friendly) {
-                Optional<Team> victimTeam = teams.teamOf(request.victimAccountId());
-                Optional<Team> killerTeam = teams.teamOf(request.killerAccountId());
+                Optional<Team> victimTeam = teams.teamOfOrThrow(request.victimAccountId());
+                Optional<Team> killerTeam = teams.teamOfOrThrow(request.killerAccountId());
                 if (victimTeam.isPresent() && killerTeam.isPresent()
                         && victimTeam.get().id().equals(killerTeam.get().id())) {
                     friendly = true;
@@ -1145,7 +1145,7 @@ public final class MoneyService implements AutoCloseable {
             }
 
             long owed = deathPrice(request.victimTier());
-            Optional<Team> victimTeamOpt = teams.teamOf(request.victimAccountId());
+            Optional<Team> victimTeamOpt = teams.teamOfOrThrow(request.victimAccountId());
             if (victimTeamOpt.isEmpty()) {
                 money.insertSettlementNoOp(
                         EconomyRules.SETTLEMENT_KIND_DEATH,
@@ -1168,7 +1168,7 @@ public final class MoneyService implements AutoCloseable {
                 rescueParentId = rescuePlan.parentTransactionId();
             }
 
-            List<TeamMember> roster = teams.competitorsOf(victimTeam.id());
+            List<TeamMember> roster = teams.competitorsOfOrThrow(victimTeam.id());
             Map<UUID, JdbcMoneyRepository.WalletRow> wallets = new HashMap<>();
             for (TeamMember member : roster) {
                 JdbcMoneyRepository.WalletRow wallet =
@@ -1345,7 +1345,7 @@ public final class MoneyService implements AutoCloseable {
             logStorageFailure("processDeathPayment " + request.deathId(), exception);
             return new DeathPaymentResult(
                     request.deathId(),
-                    EconomyRules.OUTCOME_NO_OP,
+                    EconomyRules.OUTCOME_STORAGE_FAILURE,
                     0, 0, false, null, null, List.of(),
                     exception.getMessage() == null ? "Storage failure" : exception.getMessage());
         }
@@ -1376,7 +1376,7 @@ public final class MoneyService implements AutoCloseable {
                 EconomyRules.SETTLEMENT_KIND_RESCUE, deathId));
 
         for (Team team : allTeams) {
-            List<TeamMember> members = teams.competitorsOf(team.id());
+            List<TeamMember> members = teams.competitorsOfOrThrow(team.id());
             for (TeamMember member : members) {
                 JdbcMoneyRepository.WalletRow wallet =
                         money.findWalletByAccountId(member.accountId()).orElse(null);

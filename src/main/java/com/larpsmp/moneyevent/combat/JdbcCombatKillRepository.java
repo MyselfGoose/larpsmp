@@ -65,6 +65,42 @@ public final class JdbcCombatKillRepository {
         }
     }
 
+    /** Kills whose settlement is waiting for a retry (oldest first). */
+    public List<CombatKillRecord> findByOutcome(String outcome, int limit) throws SQLException {
+        String sql = """
+                SELECT death_id, victim_account_id, killer_account_id, cause, evidence,
+                       event_kill, friendly_fire, settlement_outcome, created_at
+                FROM combat_kills
+                WHERE settlement_outcome = ?
+                ORDER BY created_at
+                LIMIT ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, outcome);
+            statement.setInt(2, Math.max(1, limit));
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<CombatKillRecord> rows = new ArrayList<>();
+                while (resultSet.next()) {
+                    rows.add(mapRow(resultSet));
+                }
+                return rows;
+            }
+        }
+    }
+
+    /** Moves a kill from one settlement outcome to another; false if it was no longer in {@code from}. */
+    public boolean updateOutcome(String deathId, String from, String to) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE combat_kills SET settlement_outcome = ? WHERE death_id = ? AND settlement_outcome = ?")) {
+            statement.setString(1, to);
+            statement.setString(2, deathId);
+            statement.setString(3, from);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
     /**
      * Normal (non-event, non-friendly-fire) kill counts by killer for future {@code /top kills}.
      */

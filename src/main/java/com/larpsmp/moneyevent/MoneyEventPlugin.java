@@ -891,6 +891,13 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     new com.larpsmp.moneyevent.policy.PolicyRepository(dataSource), getLogger());
             policyService.refresh();
             heartbeatExecutor.scheduleWithFixedDelay(policyService::refresh, 10, 10, TimeUnit.SECONDS);
+            heartbeatExecutor.scheduleWithFixedDelay(() -> {
+                try {
+                    killAttribution.retryUnsettledDeaths(20);
+                } catch (RuntimeException exception) {
+                    getLogger().warning("Death settlement retry failed: " + exception.getMessage());
+                }
+            }, 30, 30, TimeUnit.SECONDS);
             if (webCommandsEnabled) {
                 WebCommandCatalog catalog = WebCommandCatalog.loadBundled();
                 heartbeatWriter = new HeartbeatWriter(dataSource, getPluginMeta().getVersion(), catalog, getLogger());

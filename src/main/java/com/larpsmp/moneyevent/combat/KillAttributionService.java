@@ -242,6 +242,38 @@ public final class KillAttributionService {
                 deathId, settlement, killRecord, tierOpt.get(), victim.username(), killer.username());
     }
 
+    /**
+     * Retries death settlements that failed on a storage error. Settlement is idempotent per death id, so a
+     * retry can never pay twice. Returns how many were settled (or finally skipped) this pass.
+     */
+    public int retryUnsettledDeaths(int limit) {
+        int resolved = 0;
+        try {
+            for (CombatKillRecord kill : killRepository.findByOutcome(
+                    com.larpsmp.moneyevent.wallet.EconomyRules.OUTCOME_STORAGE_FAILURE, limit)) {
+                Optional<PlayerTier> tier = teams.tierOf(kill.victimAccountId());
+                if (tier.isEmpty()) {
+                    continue;
+                }
+                DeathPaymentResult settlement = money.processDeathPayment(new DeathPaymentRequest(
+                        kill.deathId(),
+                        kill.victimAccountId(),
+                        kill.killerAccountId(),
+                        tier.get(),
+                        kill.friendlyFire(),
+                        kill.evidence()));
+                if (!com.larpsmp.moneyevent.wallet.EconomyRules.OUTCOME_STORAGE_FAILURE.equals(settlement.outcome())
+                        && killRepository.updateOutcome(kill.deathId(),
+                        com.larpsmp.moneyevent.wallet.EconomyRules.OUTCOME_STORAGE_FAILURE, settlement.outcome())) {
+                    resolved++;
+                }
+            }
+        } catch (SQLException exception) {
+            errorLogger.accept("Death settlement retry failed: " + exception.getMessage());
+        }
+        return resolved;
+    }
+
     private boolean isFriendlyFire(UUID victimAccountId, UUID killerAccountId) {
         Optional<Team> victimTeam = teams.teamOf(victimAccountId);
         Optional<Team> killerTeam = teams.teamOf(killerAccountId);

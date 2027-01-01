@@ -129,6 +129,32 @@ public final class TeamService {
         }
     }
 
+    // --- Throwing lookups for money paths. The lenient versions above turn a database error into "no team" /
+    // "not a competitor", which a settlement would record as a permanent (wrong) outcome. Money code must see
+    // the failure and write nothing, so the settlement can be retried.
+
+    public Optional<Team> teamOfOrThrow(UUID accountId) throws SQLException {
+        Optional<TeamMember> membership = repository.findMembership(accountId);
+        if (membership.isEmpty()) {
+            return Optional.empty();
+        }
+        return repository.findById(membership.get().teamId());
+    }
+
+    public boolean isCompetitorOrThrow(UUID accountId) throws SQLException {
+        return participation.isCompetitor(accountId);
+    }
+
+    public List<TeamMember> competitorsOfOrThrow(UUID teamId) throws SQLException {
+        List<TeamMember> competitors = new ArrayList<>();
+        for (TeamMember member : repository.membersOf(teamId)) {
+            if (participation.isCompetitor(member.accountId())) {
+                competitors.add(member);
+            }
+        }
+        return List.copyOf(competitors);
+    }
+
     public boolean isCompetitor(UUID accountId) {
         try {
             return participation.isCompetitor(accountId);

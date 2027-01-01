@@ -238,6 +238,37 @@ class KillAttributionServiceTest {
         }
     }
 
+    @Test
+    void aDeathThatFailedToSettleIsRetriedOnceAndPaidOnce() throws Exception {
+        try (CombatFixture fixture = open()) {
+            Team victims = fixture.createTeam("RetryVictims", TeamColor.YELLOW);
+            Team killers = fixture.createTeam("RetryKillers", TeamColor.GREEN);
+            TestDatabaseSupport.RegisteredPlayer victim = fixture.registerAssignTier(
+                    victims, "RetryVictim", PlayerTier.TIER_2);
+            fixture.fillTeam(victims, "RetryV", 3);
+            TestDatabaseSupport.RegisteredPlayer killer = fixture.registerAssignTier(
+                    killers, "RetryKiller", PlayerTier.TIER_1);
+            fixture.fillTeam(killers, "RetryK", 3);
+            long killerBefore = fixture.money().balance(killer.minecraftUuid()).balance();
+
+            // A death whose settlement hit a storage error: stored, unpaid, marked for retry.
+            fixture.kills().insert(new CombatKillRecord("death-retry-1", fixture.accountId(victim),
+                    fixture.accountId(killer), AttributionCause.MELEE, "melee", false, false,
+                    EconomyRules.OUTCOME_STORAGE_FAILURE, Instant.parse("2026-06-01T12:00:00Z")));
+            assertEquals(killerBefore, fixture.money().balance(killer.minecraftUuid()).balance());
+
+            assertEquals(1, fixture.attribution().retryUnsettledDeaths(10));
+            long paid = fixture.money().balance(killer.minecraftUuid()).balance();
+            assertTrue(paid > killerBefore, "the retry paid the killer");
+            assertEquals(EconomyRules.OUTCOME_APPLIED,
+                    fixture.kills().findByDeathId("death-retry-1").orElseThrow().settlementOutcome());
+
+            // Nothing left to retry, and a second pass never pays again.
+            assertEquals(0, fixture.attribution().retryUnsettledDeaths(10));
+            assertEquals(paid, fixture.money().balance(killer.minecraftUuid()).balance());
+        }
+    }
+
     private static CombatFixture open() throws Exception {
         TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("KillAttributionServiceTest");
         assumeTrue(fixture != null, "No reachable Postgres for combat attribution tests");
