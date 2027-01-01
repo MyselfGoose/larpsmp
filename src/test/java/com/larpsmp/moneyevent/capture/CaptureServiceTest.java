@@ -115,6 +115,22 @@ class CaptureServiceTest {
     }
 
     @Test
+    void theCaptureDayFollowsTheEventTimeZone() throws Exception {
+        try (CaptureFixture fixture = open()) {
+            // 23:30 UTC on 1 July is already 2 July in London (BST).
+            fixture.clock.instant = Instant.parse("2026-07-01T23:30:00Z");
+            fixture.service().setEventZone(java.time.ZoneId.of("Europe/London"));
+            fixture.service().start("quarry");
+            assertEquals("2026-07-02", fixture.service().activeSession().orElseThrow().dayKey());
+
+            fixture.service().setEventZone(ZoneOffset.UTC);
+            fixture.service().stop();
+            fixture.service().start("tower");
+            assertEquals("2026-07-01", fixture.service().activeSession().orElseThrow().dayKey());
+        }
+    }
+
+    @Test
     void pointsRotateInOrderForTwoCyclesPerDay() throws Exception {
         try (CaptureFixture fixture = open()) {
             Team blue = fixture.createTeam("CycleBlue", TeamColor.BLUE);

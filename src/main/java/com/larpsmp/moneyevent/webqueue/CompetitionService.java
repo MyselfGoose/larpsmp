@@ -31,6 +31,8 @@ public final class CompetitionService {
     private final Logger logger;
     /** True once the freeze (and results v1) is stored; a frozen-in-memory bank with this false is retried. */
     private volatile boolean freezePersisted;
+    private volatile java.time.ZoneId zone = java.time.ZoneId.of("Europe/London");
+    private volatile java.util.function.Consumer<java.time.ZoneId> zoneListener = ignored -> { };
 
     public CompetitionService(MoneyService money, TeamService teams, DataSource dataSource, Logger logger) {
         this.money = money;
@@ -50,9 +52,10 @@ public final class CompetitionService {
         try (Connection conn = dataSource.getConnection()) {
             ensureStateRow(conn);
             try (PreparedStatement stmt = conn.prepareStatement(
-                    "SELECT frozen_at, final_cutoff_at FROM competition_state WHERE id = 1");
+                    "SELECT frozen_at, final_cutoff_at, timezone FROM competition_state WHERE id = 1");
                  ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
+                    applyZone(rs.getString("timezone"));
                     Timestamp cutoff = rs.getTimestamp("final_cutoff_at");
                     money.setFinalCutoff(cutoff == null ? null : cutoff.toInstant());
                     Timestamp frozenAt = rs.getTimestamp("frozen_at");
@@ -67,6 +70,17 @@ public final class CompetitionService {
             logger.log(Level.WARNING, "Failed to read competition state", e);
         }
         checkCutoff();
+    }
+
+    /** The event time zone (competition days, schedules). */
+    public java.time.ZoneId zone() {
+        return zone;
+    }
+
+    /** Called with the current zone now and on every change; used so capture days follow the event zone. */
+    public void onZoneChange(java.util.function.Consumer<java.time.ZoneId> listener) {
+        this.zoneListener = listener;
+        listener.accept(zone);
     }
 
     public boolean isFreezePersisted() {
@@ -231,6 +245,20 @@ public final class CompetitionService {
                 stmt.setString(1, zoneId);
                 stmt.executeUpdate();
             }
+        }
+        applyZone(zoneId);
+    }
+
+    private void applyZone(@Nullable String zoneId) {
+        if (zoneId == null) {
+            return;
+        }
+        try {
+            java.time.ZoneId parsed = java.time.ZoneId.of(zoneId);
+            this.zone = parsed;
+            zoneListener.accept(parsed);
+        } catch (java.time.DateTimeException exception) {
+            logger.warning("Ignoring invalid competition time zone '" + zoneId + "'");
         }
     }
 

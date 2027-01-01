@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +35,7 @@ public final class CaptureService {
     private final Consumer<String> errorLogger;
     private final List<CaptureEventListener> listeners = new ArrayList<>();
     private BooleanSupplier otherEventLive = () -> false;
+    private volatile ZoneId eventZone = ZoneOffset.UTC;
 
     private CaptureConfig config;
     private CaptureProgressEngine engine;
@@ -327,7 +329,7 @@ public final class CaptureService {
         }
     }
 
-    /** Completed captures per point id since midnight UTC. */
+    /** Completed captures per point id since midnight in the event time zone. */
     public Map<String, Integer> completionsToday() {
         try {
             return repository.completionCounts(dayKey(clock.instant()));
@@ -417,8 +419,25 @@ public final class CaptureService {
         return teams.getTeam(teamId).map(Team::displayName).orElse(teamId.toString());
     }
 
-    private static String dayKey(Instant instant) {
-        return LocalDate.ofInstant(instant, ZoneOffset.UTC).toString();
+    /**
+     * The day a capture belongs to: the calendar day in the event time zone (so "twice per day" means per
+     * the event's own day, not per UTC day). Changing the zone mid-event restarts the day's count, so set it
+     * before the event.
+     */
+    private String dayKey(Instant instant) {
+        return LocalDate.ofInstant(instant, eventZone).toString();
+    }
+
+    public void setEventZone(ZoneId zone) {
+        this.eventZone = Objects.requireNonNull(zone, "zone");
+    }
+
+    public ZoneId eventZone() {
+        return eventZone;
+    }
+
+    static String dayKey(Instant instant, ZoneId zone) {
+        return LocalDate.ofInstant(instant, zone).toString();
     }
 
     private void fireOpened(CaptureSession session, CapturePointDefinition point) {

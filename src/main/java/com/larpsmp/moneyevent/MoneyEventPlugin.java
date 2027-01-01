@@ -899,6 +899,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
             boolean webCommandsEnabled = getConfig().getBoolean("web-commands.enabled", true);
             CompetitionService competitionService = new CompetitionService(
                     moneyService, teamService, dataSource, getLogger());
+            competitionService.onZoneChange(captureService::setEventZone);
             competitionService.restoreFromDatabase();
             StandingsSnapshotWriter snapshotWriter = new StandingsSnapshotWriter(
                     teamService, moneyService, dataSource, getLogger());
