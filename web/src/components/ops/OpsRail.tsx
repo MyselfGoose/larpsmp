@@ -11,11 +11,11 @@ const GROUPS = [
   { label: "Competition", links: [["/ops/schedule", "Schedule & cutoff"]] },
 ] as const;
 
-export function OpsRail() {
+export function OpsRail({ operator = false }: { operator?: boolean }) {
   const pathname = usePathname();
   return (
     <nav className="rail" aria-label="Operations">
-      {GROUPS.map((g) => (
+      {GROUPS.map((g) => ({ ...g, links: g.label === "Competition" && operator ? [...g.links, ["/ops/policy", "Policy"] as const] : g.links })).map((g) => (
         <div key={g.label}>
           <div className="rail__group">{g.label}</div>
           {g.links.map(([href, label]) => (

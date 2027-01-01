@@ -13,7 +13,7 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
     <div className="backoffice" style={{ background: "var(--ground)" }}>
       <StatusBar status={status} session={session} />
       <div className="console">
-        <OpsRail />
+        <OpsRail operator={session.isOperator} />
         <div className="console__main">{children}</div>
       </div>
     </div>

@@ -55,6 +55,9 @@ test.describe.serial("public visibility controls", () => {
     expect(totals.length, "team totals are public before hiding").toBeGreaterThan(0);
     // Sensitivity: the page check below only means something if the figure is visible to start with.
     expect(visibleText(before.get("/")!)).toContain(money(totals[0]!));
+    // Linked hiding: with the totals hidden the player balances must go too, or visitors add them up.
+    const balances = [...new Set(figures(before.get("/api/standings/players")!, "balance"))];
+    expect(balances.length, "player balances are public before hiding").toBeGreaterThan(0);
 
     await setVisibility(page, "visibility.teamtotals", "hide");
     // The public read model trails the plugin's "done" by a moment, so poll until it settles.
@@ -66,6 +69,9 @@ test.describe.serial("public visibility controls", () => {
             for (const t of totals) {
               if (visibleText(body).includes(money(t))) leaks.push(`${path} prints ${money(t)}`);
               if (new RegExp(`"wealth"\\s*:\\s*${t}\\b`).test(shipped(body))) leaks.push(`${path} serves wealth ${t}`);
+            }
+            for (const b of balances) {
+              if (new RegExp(`"balance"\\s*:\\s*${b}\\b`).test(shipped(body))) leaks.push(`${path} serves balance ${b} while totals are hidden`);
             }
             // The gap to the leader is a difference of two hidden totals: it must not leak them either.
             if (figures(shipped(body), "gap_to_leader").some((g) => Number(g) > 0)) leaks.push(`${path} serves a gap to the leader`);

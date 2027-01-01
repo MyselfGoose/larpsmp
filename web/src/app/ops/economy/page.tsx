@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { requireCapability } from "@/lib/dal";
 import { appQuery } from "@/lib/db-app";
 import { CommandForm } from "@/components/CommandForm";
-import { MoneyPanel } from "./MoneyPanel";
+import { MoneyPanel, type MoneyRules } from "./MoneyPanel";
+import { listPolicy } from "@/lib/private/ops";
+import { POLICY_SETTINGS, effectiveValue } from "@/lib/policy-settings";
 
 export const metadata: Metadata = { title: "Economy · Ops" };
 export const dynamic = "force-dynamic";
@@ -38,7 +40,17 @@ function Flag({ on, onLabel, offLabel }: { on: boolean | undefined; onLabel: str
 
 export default async function EconomyPage() {
   const session = await requireCapability("admin_elevated");
-  const { accounts, settings, hidden, overrides } = await load();
+  const [{ accounts, settings, hidden, overrides }, stored] = await Promise.all([load(), listPolicy()]);
+  const policy = (key: string) => effectiveValue(POLICY_SETTINGS.find((x) => x.key === key)!, stored.find((r) => r.key === key)?.value);
+  const me = accounts.find((a) => a.username.toLowerCase() === session.username.toLowerCase());
+  const rules: MoneyRules = {
+    selfMoney: policy("admin.self.money") as MoneyRules["selfMoney"],
+    teamMoney: policy("admin.team.money") as MoneyRules["teamMoney"],
+    stepUpOver: Number(policy("admin.money.step_up_over")),
+    windowMinutes: Number(policy("admin.money.window_minutes")),
+    windowStepUpOver: Number(policy("admin.money.window_step_up_over")),
+    selfTeam: me?.competitor ? me.team_name : null,
+  };
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
   const players = accounts.map((a) => ({ value: a.username, label: a.username }));
 
@@ -49,7 +61,7 @@ export default async function EconomyPage() {
       <div className="grid grid--2">
         <section className="panel">
           <h2 className="panel__title">Adjust a balance</h2>
-          <MoneyPanel self={session.username} accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
+          <MoneyPanel self={session.username} rules={rules} accounts={accounts.map((a) => ({ username: a.username, balance: a.balance, teamName: a.team_name }))} />
         </section>
 
         <section className="panel">
@@ -98,7 +110,7 @@ export default async function EconomyPage() {
       <section className="panel">
         <h2 className="panel__title">Public visibility</h2>
         <div className="grid grid--3">
-          <CommandForm compact type="visibility.teamtotals" title="Team totals" description="Show or hide team wealth on the public site and in-game. Visitors can still add up visible player balances, so hide those too to keep team wealth private." submitLabel="Apply" confirm="This changes what every visitor sees, straight away." revalidate="/ops/economy" />
+          <CommandForm compact type="visibility.teamtotals" title="Team totals" description="Show or hide team wealth on the public site and in-game. While the policy “Hiding team totals also hides player balances” is on (the default), player balances and money amounts in the public feed are hidden with it, so visitors cannot add them up." submitLabel="Apply" confirm="This changes what every visitor sees, straight away." revalidate="/ops/economy" />
           <CommandForm compact type="visibility.allplayers" title="All player balances" description="Show or hide every player’s balance publicly." submitLabel="Apply" confirm="This changes what every visitor sees, straight away." revalidate="/ops/economy" />
           <CommandForm compact type="visibility.player" title="One player" description="Hide or show a single player’s balance. While team totals are visible, it can be worked out from the total minus the teammates." submitLabel="Apply" fields={{ player: { options: players } }} revalidate="/ops/economy" />
         </div>

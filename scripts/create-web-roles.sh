@@ -112,6 +112,7 @@ GRANT SELECT ON TABLE wallet_transactions TO :"role";
 GRANT SELECT ON TABLE wallets TO :"role";
 GRANT SELECT ON TABLE economy_settings TO :"role";
 GRANT SELECT ON TABLE hidden_balance_accounts TO :"role";
+GRANT SELECT ON TABLE platform_policy TO :"role";
 GRANT SELECT ON TABLE combat_kills TO :"role";
 GRANT SELECT ON TABLE economy_kill_money_player_overrides TO :"role";
 GRANT SELECT ON TABLE economy_kill_money_events TO :"role";

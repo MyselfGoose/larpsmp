@@ -1,0 +1,112 @@
+[
+  {
+    "key": "admin.self.money",
+    "group": "Competing admins",
+    "label": "Money aimed at yourself",
+    "help": "Money an admin gives, takes or sets on their own account. Deny blocks it; step up asks for a fresh email code.",
+    "type": "choice",
+    "default": "deny",
+    "choices": [
+      "deny",
+      "step_up",
+      "allow"
+    ]
+  },
+  {
+    "key": "admin.team.money",
+    "group": "Competing admins",
+    "label": "Money aimed at your own team",
+    "help": "Money changes on a teammate of the acting admin, which moves their team's total.",
+    "type": "choice",
+    "default": "step_up",
+    "choices": [
+      "deny",
+      "step_up",
+      "allow"
+    ]
+  },
+  {
+    "key": "admin.self.standing",
+    "group": "Competing admins",
+    "label": "Role, tier, team or visibility aimed at yourself",
+    "help": "Changing your own role, tier, team or balance visibility.",
+    "type": "choice",
+    "default": "step_up",
+    "choices": [
+      "deny",
+      "step_up",
+      "allow"
+    ]
+  },
+  {
+    "key": "admin.team.standing",
+    "group": "Competing admins",
+    "label": "Role, tier, team or visibility on your own team",
+    "help": "The same changes on a teammate, or moving someone onto the acting admin's team.",
+    "type": "choice",
+    "default": "step_up",
+    "choices": [
+      "deny",
+      "step_up",
+      "allow"
+    ]
+  },
+  {
+    "key": "admin.money.step_up_over",
+    "group": "Money safeguards",
+    "label": "Fresh code above (per command, $)",
+    "help": "A single give or take above this amount needs a fresh email code. 0 means always.",
+    "type": "int",
+    "default": "100",
+    "min": 0,
+    "max": 1000000
+  },
+  {
+    "key": "admin.money.window_minutes",
+    "group": "Money safeguards",
+    "label": "Rolling window (minutes)",
+    "help": "Window for the running total below.",
+    "type": "int",
+    "default": "10",
+    "min": 1,
+    "max": 1440
+  },
+  {
+    "key": "admin.money.window_step_up_over",
+    "group": "Money safeguards",
+    "label": "Fresh code above (running total, $)",
+    "help": "Once one admin has moved more than this in the window, further changes need a fresh code. Stops splitting a big change into small ones.",
+    "type": "int",
+    "default": "100",
+    "min": 0,
+    "max": 10000000
+  },
+  {
+    "key": "admin.money.window_cap",
+    "group": "Money safeguards",
+    "label": "Hard cap per window ($, 0 = none)",
+    "help": "Refuses any change that would push one admin's running total over this, even with a fresh code.",
+    "type": "int",
+    "default": "0",
+    "min": 0,
+    "max": 100000000
+  },
+  {
+    "key": "admin.commands_per_10_min",
+    "group": "Money safeguards",
+    "label": "Commands per admin per 10 minutes",
+    "help": "Throttle on website commands from one account.",
+    "type": "int",
+    "default": "60",
+    "min": 5,
+    "max": 1000
+  },
+  {
+    "key": "public.link_totals_and_players",
+    "group": "Public visibility",
+    "label": "Hiding team totals also hides player balances",
+    "help": "On: while team totals are hidden, player balances and money amounts in the public feed are hidden too, because visitors could add them up. Off: the two switches are independent.",
+    "type": "bool",
+    "default": "true"
+  }
+]

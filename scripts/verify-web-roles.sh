@@ -39,6 +39,8 @@ check "${AUTH}" "slide idle expiry and last seen"    "UPDATE web_sessions SET la
 check "${AUTH}" "revoke a session"                   "UPDATE web_sessions SET revoked_at = now(), revoke_reason = 'logout' WHERE false"
 check "${AUTH}" "record a login attempt"             "INSERT INTO web_auth_attempts (identifier, ip_hash, success) VALUES ('x', 'y', false)"
 check "${APP}"  "read team and wallet data"          "SELECT 1 FROM wallets LIMIT 1; SELECT 1 FROM teams LIMIT 1"
+check "${APP}"  "read the platform policy"          "SELECT key, value FROM platform_policy LIMIT 1"
+refuse "${APP}" "write the platform policy"          "INSERT INTO platform_policy (key, value) VALUES ('admin.self.money', 'allow')"
 check "${PUB}"  "read the public read model"         "SELECT 1 FROM public_team_standings LIMIT 1"
 refuse "${AUTH}" "set the MFA time"                  "UPDATE web_sessions SET mfa_verified_at = now() WHERE false"
 refuse "${AUTH}" "read the command verifier"         "SELECT command_verifier FROM web_sessions LIMIT 1"

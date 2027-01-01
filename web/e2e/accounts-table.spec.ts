@@ -50,12 +50,25 @@ test("Manage preselects that player in the change forms", async ({ page }) => {
   await expect(page.locator(".cmd-form:has(input[name=__type][value='tier.set']) select[name=player]")).toHaveValue("");
 });
 
-test("the money form warns up front that changing your own balance needs a fresh code", async ({ page }) => {
+test("the money form follows policy: own balance blocked, a teammate needs a code, others do not", async ({ page }) => {
   await page.goto("/ops/economy");
-  const note = page.getByText("Needs a fresh email code (30 min)");
-  await page.locator("#money-player").selectOption("ana"); // the signed-in admin
+  const stepUp = page.getByText("Needs a fresh email code (30 min)");
+  const blocked = page.getByText(/Policy does not allow an admin to change/);
+  const submit = page.getByRole("button", { name: "Give money" });
   await page.locator("#money-amount").fill("1");
-  await expect(note).toBeVisible();
-  await page.locator("#money-player").selectOption("otto");
-  await expect(note).toBeHidden();
+  await page.locator("#money-player").selectOption("ana"); // the signed-in admin
+  await expect(blocked).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.locator("#money-player").selectOption("tom"); // on ana's team
+  await expect(stepUp).toBeVisible();
+  await expect(blocked).toBeHidden();
+  await page.locator("#money-player").selectOption("rex"); // another team
+  await expect(stepUp).toBeHidden();
+  await expect(submit).toBeEnabled();
+});
+
+test("the policy page is for operators only", async ({ page }) => {
+  await page.goto("/ops/policy");
+  await expect(page).toHaveURL(/\/ops$/);
+  await expect(page.getByRole("link", { name: "Policy" })).toHaveCount(0);
 });

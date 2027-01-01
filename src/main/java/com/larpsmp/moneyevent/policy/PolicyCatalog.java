@@ -57,39 +57,7 @@ public final class PolicyCatalog {
     public static final String COMMANDS_PER_10_MIN = "admin.commands_per_10_min";
     public static final String LINK_TOTALS_AND_PLAYERS = "public.link_totals_and_players";
 
-    private static final List<String> ACTION = List.of("deny", "step_up", "allow");
-
-    private static final List<Setting> SETTINGS = List.of(
-            new Setting(SELF_MONEY, "Competing admins", "Money aimed at yourself",
-                    "When an admin who is also a competitor gives, takes or sets money on their own account. Deny blocks it, step up asks for a fresh email code.",
-                    Type.CHOICE, "deny", ACTION, 0, 0),
-            new Setting(TEAM_MONEY, "Competing admins", "Money aimed at your own team",
-                    "Money changes on a teammate of the acting admin, which moves their team's total.",
-                    Type.CHOICE, "step_up", ACTION, 0, 0),
-            new Setting(SELF_STANDING, "Competing admins", "Role, tier, team or visibility aimed at yourself",
-                    "Changing your own role, tier, team or balance visibility.",
-                    Type.CHOICE, "step_up", ACTION, 0, 0),
-            new Setting(TEAM_STANDING, "Competing admins", "Role, tier, team or visibility on your own team",
-                    "The same changes on a teammate, or moving someone onto the acting admin's team.",
-                    Type.CHOICE, "step_up", ACTION, 0, 0),
-            new Setting(MONEY_STEP_UP_OVER, "Money safeguards", "Fresh code above (per command, $)",
-                    "A single give or take above this amount needs a fresh email code. 0 means always.",
-                    Type.INT, "100", List.of(), 0, 1_000_000),
-            new Setting(MONEY_WINDOW_MINUTES, "Money safeguards", "Rolling window (minutes)",
-                    "Window for the running total below.",
-                    Type.INT, "10", List.of(), 1, 1440),
-            new Setting(MONEY_WINDOW_STEP_UP_OVER, "Money safeguards", "Fresh code above (running total, $)",
-                    "Once one admin has moved more than this in the window, further changes need a fresh code. Stops splitting a big change into small ones.",
-                    Type.INT, "100", List.of(), 0, 10_000_000),
-            new Setting(MONEY_WINDOW_CAP, "Money safeguards", "Hard cap per window ($, 0 = none)",
-                    "Refuses any change that would push one admin's running total over this, even with a fresh code.",
-                    Type.INT, "0", List.of(), 0, 100_000_000),
-            new Setting(COMMANDS_PER_10_MIN, "Money safeguards", "Commands per admin per 10 minutes",
-                    "Throttle on website commands from one account.",
-                    Type.INT, "60", List.of(), 5, 1000),
-            new Setting(LINK_TOTALS_AND_PLAYERS, "Public visibility", "Hiding team totals also hides player balances",
-                    "On: while team totals are hidden, player balances and money amounts in the public feed are hidden too, because visitors could add them up. Off: the two switches are independent.",
-                    Type.BOOL, "true", List.of(), 0, 1));
+    private static final List<Setting> SETTINGS = load();
 
     private static final Map<String, Setting> BY_KEY;
 
@@ -99,6 +67,33 @@ public final class PolicyCatalog {
             map.put(setting.key(), setting);
         }
         BY_KEY = Map.copyOf(map);
+    }
+
+    /** The setting list is policy-settings.json, the same file the website renders its Policy page from. */
+    private static List<Setting> load() {
+        try (java.io.InputStream in = PolicyCatalog.class.getResourceAsStream("/policy-settings.json")) {
+            if (in == null) {
+                throw new IllegalStateException("policy-settings.json is missing from the plugin jar");
+            }
+            com.google.gson.JsonArray array = com.google.gson.JsonParser.parseString(
+                    new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonArray();
+            List<Setting> list = new java.util.ArrayList<>();
+            for (com.google.gson.JsonElement element : array) {
+                com.google.gson.JsonObject o = element.getAsJsonObject();
+                List<String> choices = new java.util.ArrayList<>();
+                if (o.has("choices")) {
+                    o.getAsJsonArray("choices").forEach(c -> choices.add(c.getAsString()));
+                }
+                list.add(new Setting(o.get("key").getAsString(), o.get("group").getAsString(),
+                        o.get("label").getAsString(), o.get("help").getAsString(),
+                        Type.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT)),
+                        o.get("default").getAsString(), List.copyOf(choices),
+                        o.has("min") ? o.get("min").getAsLong() : 0, o.has("max") ? o.get("max").getAsLong() : 0));
+            }
+            return List.copyOf(list);
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Could not read policy-settings.json", exception);
+        }
     }
 
     private PolicyCatalog() {

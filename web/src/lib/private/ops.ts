@@ -160,3 +160,14 @@ export async function getCompetitionState(): Promise<CompetitionState> {
   const r = rows[0];
   return { timezone: r?.timezone ?? "Europe/London", finalCutoffAt: r?.final_cutoff_at ? new Date(r.final_cutoff_at) : null, frozenAt: r?.frozen_at ? new Date(r.frozen_at) : null, resultsPublishedAt: r?.results_published_at ? new Date(r.results_published_at) : null };
 }
+
+export interface PolicyRow { key: string; value: string; updatedAt: Date; updatedBy: string | null }
+
+/** Stored policy values (the plugin treats anything missing or invalid as the default). */
+export async function listPolicy(): Promise<PolicyRow[]> {
+  const rows = await appQuery<{ key: string; value: string; updated_at: Date; updated_by: string | null }>(
+    `SELECT p.key, p.value, p.updated_at, a.username AS updated_by
+     FROM platform_policy p LEFT JOIN accounts a ON a.id = p.updated_by ORDER BY p.key`,
+  );
+  return rows.map((r) => ({ key: r.key, value: r.value, updatedAt: new Date(r.updated_at), updatedBy: r.updated_by }));
+}
