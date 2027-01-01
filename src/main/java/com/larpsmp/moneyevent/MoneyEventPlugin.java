@@ -158,6 +158,7 @@ public final class MoneyEventPlugin extends JavaPlugin {
     private HikariDataSource dataSource;
     private ExecutorService authExecutor;
     private ScheduledExecutorService rateLimitCleanupExecutor;
+    private ExecutorService captureTempWriter;
     private BukkitTask autosaveTask;
     private CaptureTickTask captureTickTask;
     private AceHuntTickTask aceHuntTickTask;
@@ -473,10 +474,17 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     moneyService,
                     teamService,
                     message -> getLogger().severe(message));
+            // Temp-block changes are written through in order on one thread so block events never wait on SQL.
+            captureTempWriter = Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "larpsmp-capture-temp-writer");
+                thread.setDaemon(true);
+                return thread;
+            });
             CaptureTempBlockTracker tempBlocks = new CaptureTempBlockTracker(
                     captureRepository,
                     java.time.Clock.systemUTC(),
-                    message -> getLogger().severe(message));
+                    message -> getLogger().severe(message),
+                    captureTempWriter);
             CaptureBossBarPresenter bossBar = new CaptureBossBarPresenter(teamService);
             captureBossBar = bossBar;
             CaptureOccupancyScanner occupancy = new CaptureOccupancyScanner(
@@ -1010,6 +1018,18 @@ public final class MoneyEventPlugin extends JavaPlugin {
             }
             commandProcessor = null;
             commandProcessorThread = null;
+        }
+        if (captureTempWriter != null) {
+            // Graceful: queued temp-block writes must land or a restart would forget platform blocks.
+            captureTempWriter.shutdown();
+            try {
+                if (!captureTempWriter.awaitTermination(5, TimeUnit.SECONDS)) {
+                    getLogger().warning("Timed out flushing capture temp-block writes.");
+                }
+            } catch (InterruptedException interruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            captureTempWriter = null;
         }
         shutdownExecutor(heartbeatExecutor, "heartbeat executor");
         heartbeatExecutor = null;
