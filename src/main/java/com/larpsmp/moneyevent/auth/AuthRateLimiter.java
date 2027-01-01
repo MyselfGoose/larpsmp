@@ -98,6 +98,20 @@ public final class AuthRateLimiter {
         keyed.remove("id:" + identifier.toLowerCase(java.util.Locale.ROOT));
     }
 
+    // --- signups per client address (memory; the unverified-account cap is the database-backed backstop) ---
+
+    private static final long SIGNUP_WINDOW_MILLIS = 24L * 3_600_000L;
+
+    public boolean isSignupAddressLimited(@org.jetbrains.annotations.Nullable String address, int max) {
+        return address != null && isKeyLimited("su:" + address, Math.max(1, max), SIGNUP_WINDOW_MILLIS);
+    }
+
+    public void recordSignup(@org.jetbrains.annotations.Nullable String address) {
+        if (address != null) {
+            recordKey("su:" + address, SIGNUP_WINDOW_MILLIS);
+        }
+    }
+
     private boolean isKeyLimited(String key, int max, long window) {
         FailureWindow existing = keyed.get(key);
         if (existing == null) {
@@ -161,7 +175,7 @@ public final class AuthRateLimiter {
                 iterator.remove();
             }
         }
-        long longest = Math.max(addressWindowMillis, accountWindowSeconds * 1_000L);
+        long longest = Math.max(SIGNUP_WINDOW_MILLIS, Math.max(addressWindowMillis, accountWindowSeconds * 1_000L));
         keyed.entrySet().removeIf(entry -> now - entry.getValue().startedAtMillis() >= longest);
     }
 

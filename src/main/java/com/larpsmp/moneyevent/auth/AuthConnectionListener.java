@@ -345,9 +345,10 @@ public final class AuthConnectionListener implements Listener {
             audience.showDialog(dialogFactory.signupDialog(config.messages().signupRateLimited()));
             return;
         }
+        String signupAddress = remoteAddressOf(session);
         authExecutor.execute(() -> {
             try {
-                SignupResult result = service.signup(username, email, password, profileId, minecraftName);
+                SignupResult result = service.signup(username, email, password, profileId, minecraftName, signupAddress);
                 applySignupResult(session, audience, result);
             } catch (Exception exception) {
                 logger.log(Level.SEVERE, "Unexpected signup error for profile " + profileId, exception);

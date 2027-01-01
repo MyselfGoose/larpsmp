@@ -62,6 +62,43 @@ public final class AccountRepository {
         }
     }
 
+    public int countUnverified() throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT count(*) FROM accounts WHERE email_verified = FALSE");
+             ResultSet resultSet = statement.executeQuery()) {
+            resultSet.next();
+            return resultSet.getInt(1);
+        }
+    }
+
+    /**
+     * Removes signups that never verified their email. Only accounts with nothing attached are removed: a
+     * team membership, participation flag, staff role, wallet history or web-command record keeps the account.
+     */
+    public int purgeStaleUnverified(int olderThanHours) throws SQLException {
+        String sql = """
+                DELETE FROM accounts a
+                WHERE a.email_verified = FALSE
+                  AND a.created_at < now() - make_interval(hours => ?)
+                  AND NOT EXISTS (SELECT 1 FROM team_memberships m WHERE m.account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM account_participation p WHERE p.account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM account_plugin_admins x WHERE x.account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM account_server_operators o WHERE o.account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM combat_kills k
+                                  WHERE k.victim_account_id = a.id OR k.killer_account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM wallet_transactions t
+                                  WHERE t.actor_account_id = a.id OR t.source_account_id = a.id
+                                     OR t.destination_account_id = a.id)
+                  AND NOT EXISTS (SELECT 1 FROM web_commands c WHERE c.actor_account_id = a.id)
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, Math.max(1, olderThanHours));
+            return statement.executeUpdate();
+        }
+    }
+
     public Optional<Account> findByEmail(String email) throws SQLException {
         String sql = "SELECT " + ACCOUNT_COLUMNS + " FROM accounts WHERE email = ?";
         try (Connection connection = dataSource.getConnection();

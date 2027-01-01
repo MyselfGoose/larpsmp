@@ -195,6 +195,11 @@ auth:
     max-password-length: 64
     min-username-length: 3
     max-username-length: 16
+    # Each signup sends an email, so open signup needs limits.
+    max-per-address-per-day: 3      # signups per client address per 24 h
+    max-unverified: 50              # accounts waiting for their email code, server-wide
+    unverified-expiry-hours: 24     # unverified accounts with no team, wallet activity or role are removed after this
+    email-allowlist: []             # empty = anyone; else "name@host" or "@host" entries (e.g. "@school.edu")
   rate-limit:
     max-attempts: 5              # failures per Minecraft profile ...
     window-seconds: 300          # ... in this window

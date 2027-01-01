@@ -49,13 +49,50 @@ public record AuthConfig(
         }
     }
 
+    /**
+     * Signup limits. Each signup sends an email, so an open signup can be used to flood a mailbox or the email
+     * quota: {@code maxPerAddressPerDay} caps signups per client address, {@code maxUnverified} caps accounts
+     * waiting for their code (they expire after {@code unverifiedExpiryHours}), and a non-empty
+     * {@code emailAllowlist} restricts signup to listed emails ({@code name@host}) or domains ({@code @host}).
+     */
     public record SignupConfig(
             boolean enabled,
             int minPasswordLength,
             int maxPasswordLength,
             int minUsernameLength,
-            int maxUsernameLength
+            int maxUsernameLength,
+            int maxPerAddressPerDay,
+            int maxUnverified,
+            int unverifiedExpiryHours,
+            java.util.List<String> emailAllowlist
     ) {
+        public SignupConfig {
+            emailAllowlist = emailAllowlist == null ? java.util.List.of() : java.util.List.copyOf(emailAllowlist);
+        }
+
+        public SignupConfig(boolean enabled, int minPasswordLength, int maxPasswordLength,
+                            int minUsernameLength, int maxUsernameLength) {
+            this(enabled, minPasswordLength, maxPasswordLength, minUsernameLength, maxUsernameLength,
+                    3, 50, 24, java.util.List.of());
+        }
+
+        /** True when the allowlist is empty (everyone) or the email matches an entry. */
+        public boolean emailAllowed(String email) {
+            if (emailAllowlist.isEmpty()) {
+                return true;
+            }
+            String lower = email.toLowerCase(java.util.Locale.ROOT).trim();
+            for (String entry : emailAllowlist) {
+                String rule = entry.toLowerCase(java.util.Locale.ROOT).trim();
+                if (rule.isEmpty()) {
+                    continue;
+                }
+                if (rule.startsWith("@") ? lower.endsWith(rule) : lower.equals(rule)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /**
@@ -204,7 +241,11 @@ public record AuthConfig(
                 Math.max(1, config.getInt("auth.signup.min-password-length", 8)),
                 Math.max(1, config.getInt("auth.signup.max-password-length", 64)),
                 Math.max(1, config.getInt("auth.signup.min-username-length", 3)),
-                Math.max(1, config.getInt("auth.signup.max-username-length", 16))
+                Math.max(1, config.getInt("auth.signup.max-username-length", 16)),
+                Math.max(1, config.getInt("auth.signup.max-per-address-per-day", 3)),
+                Math.max(1, config.getInt("auth.signup.max-unverified", 50)),
+                Math.max(1, config.getInt("auth.signup.unverified-expiry-hours", 24)),
+                config.getStringList("auth.signup.email-allowlist")
         );
 
         RateLimitConfig rateLimit = new RateLimitConfig(

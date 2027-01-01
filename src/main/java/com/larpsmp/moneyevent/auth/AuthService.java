@@ -87,6 +87,17 @@ public final class AuthService {
             UUID minecraftUuid,
             @Nullable String minecraftName
     ) {
+        return signup(rawUsername, rawEmail, password, minecraftUuid, minecraftName, null);
+    }
+
+    public SignupResult signup(
+            String rawUsername,
+            String rawEmail,
+            String password,
+            UUID minecraftUuid,
+            @Nullable String minecraftName,
+            @Nullable String remoteAddress
+    ) {
         if (rateLimiter.isLimited(minecraftUuid)) {
             return new SignupResult.RateLimited();
         }
@@ -103,7 +114,19 @@ public final class AuthService {
         String username = normalize(rawUsername);
         String email = normalize(rawEmail);
 
+        if (!signupConfig.emailAllowed(email)) {
+            return new SignupResult.ValidationError("Signups are limited to approved email addresses.");
+        }
+        if (rateLimiter.isSignupAddressLimited(remoteAddress, signupConfig.maxPerAddressPerDay())) {
+            return new SignupResult.RateLimited();
+        }
+
         try {
+            if (repository.countUnverified() >= signupConfig.maxUnverified()) {
+                logger.warning("Signup refused: " + signupConfig.maxUnverified()
+                        + " accounts are already waiting for email verification.");
+                return new SignupResult.RateLimited();
+            }
             if (repository.findByUsername(username).isPresent()) {
                 rateLimiter.recordFailure(minecraftUuid);
                 return new SignupResult.UsernameTaken();
@@ -124,6 +147,7 @@ public final class AuthService {
                     minecraftName
             );
 
+            rateLimiter.recordSignup(remoteAddress);
             EmailChallengeService.IssueResult issue =
                     emailChallengeService.issueAndSend(account, EmailChallengePurpose.SIGNUP_VERIFY);
             rateLimiter.clear(minecraftUuid);

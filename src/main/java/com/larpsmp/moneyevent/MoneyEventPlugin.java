@@ -290,6 +290,21 @@ public final class MoneyEventPlugin extends JavaPlugin {
                         TimeUnit.SECONDS
                 );
 
+                // Unverified signups that never finished expire, so abandoned or abusive signups do not pile up.
+                AccountRepository expiryAccounts = accountRepository;
+                int expiryHours = authConfig.signup().unverifiedExpiryHours();
+                rateLimitCleanupExecutor.scheduleWithFixedDelay(() -> {
+                    try {
+                        int removed = expiryAccounts.purgeStaleUnverified(expiryHours);
+                        if (removed > 0) {
+                            getLogger().info("Removed " + removed + " unverified signup(s) older than "
+                                    + expiryHours + "h.");
+                        }
+                    } catch (Exception exception) {
+                        getLogger().warning("Unverified-signup cleanup failed: " + exception.getMessage());
+                    }
+                }, 5L, 600L, TimeUnit.SECONDS);
+
                 databaseReady = true;
                 getLogger().info("PostgreSQL authentication ready ("
                         + authConfig.database().jdbcUrl() + ").");
