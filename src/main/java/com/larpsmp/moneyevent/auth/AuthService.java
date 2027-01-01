@@ -136,8 +136,21 @@ public final class AuthService {
                 return new SignupResult.EmailTaken();
             }
 
+            // A profile that already belongs to a verified account is not up for grabs: signing up must not
+            // silently take it away from that account's owner (log in instead). A profile held only by an
+            // unverified, abandoned signup is moved to the new account.
+            Optional<AccountIdentity> bound = repository.findIdentityByMinecraftUuid(minecraftUuid);
+            if (bound.isPresent()) {
+                Optional<Account> holder = repository.findById(bound.get().accountId());
+                if (holder.isPresent() && holder.get().emailVerified()) {
+                    rateLimiter.recordFailure(minecraftUuid);
+                    return new SignupResult.ValidationError(
+                            "This Minecraft profile is already linked to an account. Log in instead.");
+                }
+            }
+
             // Username/email uniqueness is what matters. The connecting Minecraft profile is
-            // attached to this new account (moving it off any previous account), matching login.
+            // attached to this new account (moving it off an abandoned unverified signup), matching login.
             String passwordHash = passwordHasher.hash(password);
             Account account = repository.createAccountWithIdentity(
                     username,

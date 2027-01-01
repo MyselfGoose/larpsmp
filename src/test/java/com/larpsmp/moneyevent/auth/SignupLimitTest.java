@@ -128,4 +128,28 @@ class SignupLimitTest {
             statement.executeUpdate();
         }
     }
+
+    @Test
+    void signingUpNeverStealsAProfileFromAVerifiedAccount() throws Exception {
+        AuthService service = service(config(100, 1000, List.of()));
+        UUID profile = UUID.randomUUID();
+        assertInstanceOf(SignupResult.PendingVerification.class,
+                service.signup("sl" + tag + "1", "sl" + tag + "1@example.com", "password-1", profile, "P1", null));
+        Account owner = fixture.accounts().findByUsername("sl" + tag + "1").orElseThrow();
+
+        // Still unverified (abandoned): the profile may move to a new signup.
+        assertInstanceOf(SignupResult.PendingVerification.class,
+                service.signup("sl" + tag + "2", "sl" + tag + "2@example.com", "password-2", profile, "P2", null));
+        Account second = fixture.accounts().findByUsername("sl" + tag + "2").orElseThrow();
+        assertEquals(second.id(), fixture.accounts().findIdentityByMinecraftUuid(profile).orElseThrow().accountId());
+
+        // Once that account is verified, a third signup from the same profile is refused.
+        fixture.accounts().markEmailVerified(second.id());
+        assertInstanceOf(SignupResult.ValidationError.class,
+                service.signup("sl" + tag + "3", "sl" + tag + "3@example.com", "password-3", profile, "P3", null));
+        assertEquals(second.id(), fixture.accounts().findIdentityByMinecraftUuid(profile).orElseThrow().accountId(),
+                "the verified account kept its binding");
+        assertTrue(fixture.accounts().findByUsername("sl" + tag + "3").isEmpty(), "no account was created");
+        assertFalse(owner.id().equals(second.id()));
+    }
 }

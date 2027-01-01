@@ -204,10 +204,11 @@ final class AuthServiceIntegrationTest {
 
     @Test
     @Order(5)
-    void signupSecondAccountFromSameMinecraftProfileRebinds() throws Exception {
+    void signupFromAProfileBoundToAVerifiedAccountIsRefusedAndKeepsTheBinding() throws Exception {
         emailSender.clear();
         SignupResult second = authService.signup(SECOND_USERNAME, SECOND_EMAIL, PASSWORD, PROFILE_A, "PlayerA");
-        assertInstanceOf(SignupResult.PendingVerification.class, second);
+        assertInstanceOf(SignupResult.ValidationError.class, second);
+        assertTrue(emailSender.lastCode().isEmpty(), "no email is sent for a refused signup");
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement bound = connection.prepareStatement(
@@ -220,27 +221,18 @@ final class AuthServiceIntegrationTest {
             bound.setObject(1, PROFILE_A);
             try (ResultSet resultSet = bound.executeQuery()) {
                 assertTrue(resultSet.next());
-                assertEquals(SECOND_USERNAME, resultSet.getString("username"));
+                assertEquals(USERNAME, resultSet.getString("username"), "the verified account kept its profile");
                 assertFalse(resultSet.next());
             }
         }
-
         try (Connection connection = dataSource.getConnection();
-             PreparedStatement wallet = connection.prepareStatement(
-                     """
-                     SELECT w.balance
-                     FROM wallets w
-                     INNER JOIN accounts a ON a.id = w.account_id
-                     WHERE a.username = ?
-                     """)) {
-            wallet.setString(1, SECOND_USERNAME);
-            try (ResultSet resultSet = wallet.executeQuery()) {
-                assertTrue(resultSet.next());
-                assertEquals(0, resultSet.getLong("balance"));
+             PreparedStatement exists = connection.prepareStatement("SELECT 1 FROM accounts WHERE username = ?")) {
+            exists.setString(1, SECOND_USERNAME);
+            try (ResultSet resultSet = exists.executeQuery()) {
+                assertFalse(resultSet.next(), "no second account was created");
             }
         }
 
-        // Previous account remains and can reclaim this profile via login after verify flow.
         LoginResult reclaim = authService.login(USERNAME, PASSWORD, PROFILE_A, "PlayerA");
         assertInstanceOf(LoginResult.Success.class, reclaim);
     }
