@@ -604,10 +604,55 @@ public final class AceHuntService {
                 world.teleportToSpawn(accountId, config.lockupSpawn());
                 return;
             }
-            confinementTerritory(accountId).ifPresent(territory -> {
-                world.applyTerritoryBorder(accountId, territory);
-            });
+            if (!seatLateHunter(session, accountId)) {
+                confinementTerritory(accountId).ifPresent(territory -> {
+                    world.applyTerritoryBorder(accountId, territory);
+                });
+            }
         }
+    }
+
+    /**
+     * A hunter who was offline when the hunt began is confined like everyone else the moment they join, so
+     * they get what {@link #beginHunt} gives the others: a saved return point, the hunters' kill-money
+     * entry, their starting spawn and the border. Without the snapshot they would never be sent home.
+     *
+     * @return true when the player was placed here (border included)
+     */
+    private boolean seatLateHunter(AceHuntSession session, UUID accountId) {
+        if (session.phase() == AceHuntPhase.PREP || session.isAce(accountId)
+                || session.snapshots().containsKey(accountId)) {
+            return false;
+        }
+        Optional<Team> team = teams.teamOf(accountId);
+        if (team.isEmpty()) {
+            return false;
+        }
+        UUID targetTeamId = session.huntAssignments().get(team.get().id());
+        Optional<AceHuntTerritory> target = targetTeamId == null
+                ? Optional.empty() : resolveTerritory(targetTeamId);
+        if (target.isEmpty()) {
+            return false;
+        }
+        AceHuntLocationSnapshot snapshot = world.captureLocation(
+                accountId, AceHuntLocationSnapshot.ParticipantRole.HUNTER);
+        if (snapshot == null) {
+            return false;
+        }
+        session.putSnapshot(snapshot);
+        try {
+            repository.upsertSnapshot(session.sessionId(), snapshot);
+        } catch (SQLException exception) {
+            errorLogger.accept("Late hunter snapshot failed: " + exception.getMessage());
+        }
+        try {
+            money.addKillMoneyEventParticipant(AceHuntRules.EVENT_ID, accountId);
+        } catch (IOException exception) {
+            errorLogger.accept("Kill money add late hunter failed: " + exception.getMessage());
+        }
+        world.teleportToSpawn(accountId, target.get().hunterSpawn());
+        world.applyTerritoryBorder(accountId, target.get());
+        return true;
     }
 
     private DeathHandlingResult handleAceDeath(
@@ -772,6 +817,12 @@ public final class AceHuntService {
                 world.teleportToSnapshot(accountId, snapshot);
             }
             world.setSurvival(accountId);
+        }
+        // Everyone who could have been confined loses the border, snapshot or not.
+        for (UUID hunterTeamId : session.huntAssignments().keySet()) {
+            for (TeamMember member : teams.membersOf(hunterTeamId)) {
+                world.clearBorder(member.accountId());
+            }
         }
         for (UUID aceAccountId : session.acesByTeam().values()) {
             world.clearBorder(aceAccountId);

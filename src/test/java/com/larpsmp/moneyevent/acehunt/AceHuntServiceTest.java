@@ -146,6 +146,68 @@ class AceHuntServiceTest {
     }
 
     @Test
+    void aHunterWhoJoinsAfterTheHuntBeganIsSnapshottedSeatedAndFreedAtTheEnd() throws Exception {
+        try (AceHuntFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.nominateAndCycle(setup);
+            java.util.Set<UUID> online = new java.util.HashSet<>();
+            List<String> calls = new ArrayList<>();
+            fixture.service().setWorldActions(new AceHuntWorldActions() {
+                @Override
+                public AceHuntLocationSnapshot captureLocation(UUID accountId,
+                                                               AceHuntLocationSnapshot.ParticipantRole role) {
+                    return online.contains(accountId)
+                            ? new AceHuntLocationSnapshot(accountId, "world", 1, 64, 1, 0, 0, role) : null;
+                }
+
+                @Override
+                public void teleportToSpawn(UUID accountId, AceHuntSpawnPoint spawn) {
+                    calls.add("spawn " + accountId);
+                }
+
+                @Override
+                public void applyTerritoryBorder(UUID accountId, AceHuntTerritory territory) {
+                    calls.add("border " + accountId);
+                }
+
+                @Override
+                public void clearBorder(UUID accountId) {
+                    calls.add("clear " + accountId);
+                }
+
+                @Override
+                public void teleportToSnapshot(UUID accountId, AceHuntLocationSnapshot snapshot) {
+                    calls.add("home " + accountId);
+                }
+            });
+            online.add(setup.blueAceAccountId());
+            online.add(setup.redAceAccountId());
+            online.add(setup.yellowAceAccountId());
+            assertTrue(fixture.service().startPrep().success());
+            // The blue hunter is offline when the hunt begins.
+            assertTrue(fixture.service().beginHunt().success());
+            UUID late = setup.blueHunterAccountId();
+            assertFalse(fixture.service().activeSession().orElseThrow().snapshots().containsKey(late));
+
+            online.add(late);
+            calls.clear();
+            fixture.service().onPlayerJoin(late);
+
+            assertTrue(fixture.service().activeSession().orElseThrow().snapshots().containsKey(late));
+            assertTrue(calls.contains("spawn " + late));
+            assertTrue(calls.contains("border " + late));
+            assertTrue(fixture.repository().findSession(
+                    fixture.service().activeSession().orElseThrow().sessionId()).orElseThrow()
+                    .snapshots().containsKey(late), "persisted, so a restart still sends them home");
+
+            calls.clear();
+            assertTrue(fixture.service().stop().success());
+            assertTrue(calls.contains("clear " + late));
+            assertTrue(calls.contains("home " + late));
+        }
+    }
+
+    @Test
     void huntTimerAdvancesToSurfaceThenBan() throws Exception {
         try (AceHuntFixture fixture = open()) {
             TeamSetup setup = fixture.seedThreeTeams();
@@ -252,6 +314,10 @@ class AceHuntServiceTest {
 
         AceHuntService service() {
             return service;
+        }
+
+        JdbcAceHuntRepository repository() {
+            return repository;
         }
 
         MoneyService money() {
