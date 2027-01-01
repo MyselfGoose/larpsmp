@@ -82,3 +82,9 @@ dev-server/web.pid
 # Database backups (scripts/backup-db.sh)
 backups/
 /.next-prod/
+
+# Internal reports, plans and development notes: kept locally, never on the remote
+SESSION-REPORT.md
+documentation/06-roadmap/
+documentation/04-development/project-briefing.md
+documentation/04-development/test-guide-*.md
