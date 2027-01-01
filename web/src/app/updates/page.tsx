@@ -17,7 +17,10 @@ export default function UpdatesPage() {
     <div className="container page updates">
       <PageHead title="Updates" sub="How the money war was built: what changed, in plain words, newest first." />
       <p className="updates__note">
-        These versions are development milestones reconstructed from the project&rsquo;s history. None has been released or tagged yet. Each is dated by the day its work was finished (UTC), so several can share a day.
+        {CHANGELOG.entries.some((e) => e.status === "release")
+          ? <>Versions marked Released are tagged in Git and were deployed; the rest are development milestones reconstructed from the project&rsquo;s history.</>
+          : <>These versions are development milestones reconstructed from the project&rsquo;s history. None has been released or tagged yet.</>}
+        {" "}Each is dated by the day its work was finished (UTC), so several can share a day.
       </p>
 
       <Section title="Latest update">
