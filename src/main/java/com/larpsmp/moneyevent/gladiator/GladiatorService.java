@@ -146,7 +146,12 @@ public final class GladiatorService {
             if (otherEventLive.getAsBoolean()) {
                 return AdminResult.error("Another event is live. Stop it before opening Gladiators.");
             }
-            // Replace any ended session held for payout.
+            // An ended session whose prizes were never paid must not be silently replaced: the teams would
+            // lose their prizes. Pay it first (an empty scoreboard pays nothing and completes at once).
+            if (activeSession != null && !activeSession.payoutCompleted()) {
+                return AdminResult.error("The previous Gladiators session has not been paid out. "
+                        + "Run /larp gladiators payout first.");
+            }
             activeSession = null;
             if (!config.arena().isDefined()) {
                 return AdminResult.error("Define the arena region first (/larp gladiators arena define arena …).");
@@ -239,16 +244,31 @@ public final class GladiatorService {
             }
 
             session.end(now);
+            boolean saved = true;
             try {
                 repository.upsertSession(session);
                 // Keep runtime pointing at the ended session so payout can still resolve it.
                 repository.setRuntime(session.sessionId(), now);
-                money.clearKillMoneyEventParticipants(GladiatorRules.EVENT_ID);
-            } catch (SQLException | IOException exception) {
+            } catch (SQLException exception) {
+                saved = false;
                 errorLogger.accept("Failed to stop Gladiators cleanly: " + exception.getMessage());
+            } finally {
+                // Whatever happened to the save, the session is over in game: players must stop counting as
+                // event participants for kill money.
+                try {
+                    money.clearKillMoneyEventParticipants(GladiatorRules.EVENT_ID);
+                } catch (IOException exception) {
+                    saved = false;
+                    errorLogger.accept("Failed to clear Gladiators kill-money participants: "
+                            + exception.getMessage());
+                }
             }
             // Keep ended session in memory for payout; isLive() is false.
             world.broadcast(config.messages().sessionStopped());
+            if (!saved) {
+                return AdminResult.ok("Gladiators stopped and bodies restored, but the ended state was not fully "
+                        + "saved (see the server log). Payout still works from memory; do not restart before it.");
+            }
             return AdminResult.ok("Gladiators stopped. Bodies restored. Use /larp gladiators payout when ready.");
         }
     }
@@ -762,11 +782,9 @@ public final class GladiatorService {
             if (session.payoutCompleted()) {
                 return AdminResult.ok("Payout already completed for this session.");
             }
-            if (session.phase().isLive() && session.activeFight().isPresent()) {
-                return AdminResult.error("Finish the active fight before payout.");
-            }
-            if (session.phase().isLive() && session.phase() == GladiatorPhase.KIT_BAN) {
-                return AdminResult.error("Cancel or finish the duel ban before payout.");
+            if (session.phase().isLive()) {
+                // Prizes follow the final placements; paying mid-session would settle a half-played table.
+                return AdminResult.error("Stop Gladiators (/larp gladiators stop) before paying out.");
             }
 
             Map<UUID, Integer> places = GladiatorPlacements.placesFromPoints(session.pointsByTeam());

@@ -303,6 +303,28 @@ class GladiatorServiceTest {
         }
     }
 
+    @Test
+    void payoutWaitsForStopAndAnUnpaidEndedSessionIsNotReplaced() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            fixture.seedThreeTeams();
+            assertTrue(fixture.service().open().success());
+
+            // Mid-session payout would settle a half-played table.
+            GladiatorService.AdminResult early = fixture.service().payout();
+            assertFalse(early.success());
+            assertTrue(early.message().contains("Stop Gladiators"), early.message());
+
+            assertTrue(fixture.service().stop().success());
+            // Ended but unpaid: opening again would throw the prizes away.
+            GladiatorService.AdminResult reopen = fixture.service().open();
+            assertFalse(reopen.success());
+            assertTrue(reopen.message().contains("payout"), reopen.message());
+
+            assertTrue(fixture.service().payout().success());
+            assertTrue(fixture.service().open().success(), "once paid, a new session may open");
+        }
+    }
+
     private static GladiatorFixture open() throws Exception {
         TestDatabaseSupport.Fixture moneyFixture = TestDatabaseSupport.open("GladiatorServiceTest");
         assumeTrue(moneyFixture != null, "Postgres unavailable");
