@@ -110,7 +110,7 @@ public final class GladiatorListener implements Listener {
             return;
         }
         UUID accountId = session.get().accountId();
-        if (isExemptAdmin(event.getPlayer(), accountId)) {
+        if (!isConfined(accountId) || isExemptAdmin(event.getPlayer(), accountId)) {
             return;
         }
         Location to = event.getTo();
@@ -159,7 +159,7 @@ public final class GladiatorListener implements Listener {
             return;
         }
         UUID accountId = session.get().accountId();
-        if (isExemptAdmin(event.getPlayer(), accountId)) {
+        if (!isConfined(accountId) || isExemptAdmin(event.getPlayer(), accountId)) {
             return;
         }
         Location to = event.getTo();
@@ -213,7 +213,7 @@ public final class GladiatorListener implements Listener {
             return;
         }
         UUID accountId = session.get().accountId();
-        if (isExemptAdmin(event.getPlayer(), accountId)) {
+        if (!isConfined(accountId) || isExemptAdmin(event.getPlayer(), accountId)) {
             return;
         }
         if (service.shouldConfineToSeats(accountId) || service.shouldConfineToArena(accountId)) {
@@ -242,13 +242,37 @@ public final class GladiatorListener implements Listener {
         seatRespawns.remove(event.getPlayer().getUniqueId());
     }
 
+    /** In-memory check, cheap enough for every block of movement. Anything else skips the admin lookup. */
+    private boolean isConfined(UUID accountId) {
+        return service.shouldConfineToArena(accountId) || service.shouldConfineToSeats(accountId);
+    }
+
+    private static final long ADMIN_CACHE_MS = 30_000;
+    private record CachedAdmin(boolean admin, long at) {
+    }
+
+    private final java.util.concurrent.ConcurrentMap<UUID, CachedAdmin> adminCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The admin lookup is a database query: remember the answer briefly instead of asking on every event. */
+    private boolean isPluginAdmin(UUID minecraftUuid) {
+        long now = System.currentTimeMillis();
+        CachedAdmin cached = adminCache.get(minecraftUuid);
+        if (cached != null && now - cached.at() < ADMIN_CACHE_MS) {
+            return cached.admin();
+        }
+        boolean admin = accountAdmins.isAdminMinecraftUuid(minecraftUuid);
+        adminCache.put(minecraftUuid, new CachedAdmin(admin, now));
+        return admin;
+    }
+
     private boolean isExemptAdmin(Player player, UUID accountId) {
         if (service.shouldConfineToArena(accountId) && service.activeSession()
                 .map(s -> s.isAliveFighter(accountId)).orElse(false)) {
             return false;
         }
         // Account-backed plugin admin or server operator only (not raw Bukkit op).
-        return accountAdmins.isAdminMinecraftUuid(player.getUniqueId());
+        return isPluginAdmin(player.getUniqueId());
     }
 
     private @Nullable Location seatsLocation() {
