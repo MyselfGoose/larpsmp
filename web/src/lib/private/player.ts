@@ -1,4 +1,4 @@
-import { walletDelta } from "@/lib/wallet-labels";
+import { groupLedger, type LedgerRow } from "@/lib/wallet-labels";
 import "server-only";
 import { appQuery } from "../db-app";
 
@@ -108,31 +108,16 @@ export interface WalletEntry {
   createdAt: string;
 }
 
-/** The player's own ledger (successful rows only), newest first. */
+/**
+ * The player's own ledger (successful rows only), newest first, one line per kill (see groupLedger).
+ * Rows are read up to a safe cap and grouped before paging, so a page never splits a kill.
+ */
 export async function getWalletHistory(
   accountId: string,
   limit: number = 50,
   offset: number = 0,
 ): Promise<{ entries: WalletEntry[]; total: number }> {
-  const countRows = await appQuery<{ cnt: number }>(
-    `SELECT COUNT(*)::int AS cnt FROM wallet_transactions
-     WHERE status = 'SUCCESS' AND (source_account_id = $1 OR destination_account_id = $1)`,
-    [accountId],
-  );
-  const total = countRows[0]?.cnt ?? 0;
-
-  const rows = await appQuery<{
-    id: string;
-    type: string;
-    amount: number;
-    is_out: boolean;
-    single: boolean;
-    balance_before: number | null;
-    balance_after: number | null;
-    reason: string;
-    counterparty: string | null;
-    created_at: string;
-  }>(
+  const rows = await appQuery<LedgerRow>(
     `SELECT wt.id, wt.type, wt.amount,
             (wt.source_account_id = $1) AS is_out,
             (wt.destination_account_id IS NULL) AS single,
@@ -140,30 +125,20 @@ export async function getWalletHistory(
             CASE WHEN wt.source_account_id = $1 THEN wt.source_balance_after ELSE wt.destination_balance_after END AS balance_after,
             wt.reason,
             CASE WHEN wt.source_account_id = $1 THEN da.username ELSE sa.username END AS counterparty,
+            CASE WHEN wt.source_account_id = $1 THEN da.username ELSE sa.username END AS other_party,
+            wt.external_ref_id,
+            wt.parent_transaction_id,
             wt.created_at
      FROM wallet_transactions wt
      LEFT JOIN accounts sa ON sa.id = wt.source_account_id
      LEFT JOIN accounts da ON da.id = wt.destination_account_id
      WHERE wt.status = 'SUCCESS' AND (wt.source_account_id = $1 OR wt.destination_account_id = $1)
      ORDER BY wt.created_at DESC, wt.id
-     LIMIT $2 OFFSET $3`,
-    [accountId, limit, offset],
+     LIMIT 5000`,
+    [accountId],
   );
-
-  return {
-    entries: rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      // Single-wallet rows (ADD/REMOVE/SET/STARTING_BALANCE) store the wallet as the source, so the
-      // direction comes from the wallet's own before/after balances, not from which side it is on.
-      delta: walletDelta(r),
-      balanceAfter: r.balance_after,
-      reason: r.reason || null,
-      counterparty: r.counterparty,
-      createdAt: r.created_at,
-    })),
-    total,
-  };
+  const all = groupLedger(rows);
+  return { entries: all.slice(offset, offset + limit), total: all.length };
 }
 
 export interface KillRecord {
