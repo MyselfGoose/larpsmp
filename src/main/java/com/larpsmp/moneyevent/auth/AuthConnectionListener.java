@@ -39,6 +39,8 @@ public final class AuthConnectionListener implements Listener {
     private final ExecutorService authExecutor;
     private final Logger logger;
     private final boolean databaseReady;
+    /** Accounts that must never be auto-admitted (plugin admins and server operators). Unset means nobody is. */
+    private volatile @Nullable java.util.function.Predicate<UUID> privilegedAccount;
 
     public AuthConnectionListener(
             AuthConfig config,
@@ -817,6 +819,17 @@ public final class AuthConnectionListener implements Listener {
      * @return true if the player was admitted (caller should allow join); false to fall through
      *         to the normal login/verify/signup dialog flow
      */
+    public void setPrivilegedAccountCheck(java.util.function.Predicate<UUID> check) {
+        this.privilegedAccount = check;
+    }
+
+    /** Pure rule for remember-me admission, kept separate so it can be tested without a connection. */
+    static boolean rememberAllowed(RememberSession session, boolean privileged, java.time.Instant now, int maxDays) {
+        return session.isActive()
+                && !privileged
+                && session.lastUsedAt().isAfter(now.minus(java.time.Duration.ofDays(maxDays)));
+    }
+
     private boolean tryAutoLogin(PlayerConfigurationConnection connection, UUID profileId) {
         if (!config.autoLoginBoundUuid() || rememberSessions == null
                 || authService == null || playerStates == null) {
@@ -844,6 +857,20 @@ public final class AuthConnectionListener implements Listener {
         }
 
         if (!account.emailVerified()) {
+            return false;
+        }
+
+        // Fail closed: without the privilege check nobody is auto-admitted, and admins and operators
+        // never are (the profile UUID is only a launcher name on an offline-mode server).
+        java.util.function.Predicate<UUID> privilegedCheck = privilegedAccount;
+        boolean privileged;
+        try {
+            privileged = privilegedCheck == null || privilegedCheck.test(account.id());
+        } catch (RuntimeException exception) {
+            logger.log(Level.WARNING, "Privilege check failed during auto-login; asking for the password", exception);
+            return false;
+        }
+        if (!rememberAllowed(remembered, privileged, java.time.Instant.now(), config.autoLoginMaxDays())) {
             return false;
         }
 

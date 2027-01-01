@@ -28,7 +28,7 @@ status.
    `config.yml` so every new key has a sane value.
 3. All event-specific config (finale world, capture points, spawn points, etc.) must be set via in-game
    define commands before the event.
-4. `auth.auto-login-bound-uuid` (true) — remember-me auto-admit.
+4. `auth.auto-login-bound-uuid` must stay **false**. The server runs in offline mode, so the profile UUID is only a launcher name and anyone can present it; remember-me would then admit them as that player with no password. Even when enabled, admins and operators are never auto-admitted and sessions older than `auth.auto-login-max-days` (14) are ignored. The live server's current value must also be false.
 
 ## 3. Database
 

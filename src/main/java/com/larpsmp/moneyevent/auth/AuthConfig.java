@@ -12,6 +12,7 @@ public record AuthConfig(
         boolean enabled,
         int timeoutSeconds,
         boolean autoLoginBoundUuid,
+        int autoLoginMaxDays,
         DatabaseConfig database,
         SignupConfig signup,
         RateLimitConfig rateLimit,
@@ -184,7 +185,8 @@ public record AuthConfig(
         return new AuthConfig(
                 config.getBoolean("auth.enabled", true),
                 timeoutSeconds,
-                config.getBoolean("auth.auto-login-bound-uuid", true),
+                config.getBoolean("auth.auto-login-bound-uuid", false),
+                Math.clamp(config.getInt("auth.auto-login-max-days", 14), 1, 365),
                 database,
                 signup,
                 rateLimit,

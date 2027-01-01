@@ -391,6 +391,17 @@ public final class MoneyEventPlugin extends JavaPlugin {
                     moneyAccounts,
                     accountSessionManager,
                     message -> getLogger().severe(message));
+            AccountAdminRepository privilegeAdmins = new AccountAdminRepository(dataSource);
+            AccountServerOperatorRepository privilegeOperators = new AccountServerOperatorRepository(dataSource);
+            // Fail closed: a database error counts as "privileged", so remember-me never admits on doubt.
+            authListener.setPrivilegedAccountCheck(accountId -> {
+                try {
+                    return privilegeAdmins.isAdmin(accountId) || privilegeOperators.isServerOperator(accountId);
+                } catch (java.sql.SQLException exception) {
+                    getLogger().warning("Privilege check failed for remember-me: " + exception.getMessage());
+                    return true;
+                }
+            });
             TeamAdminTool teamAdminTool = new TeamAdminTool(this);
             playerStateService.setCaptureExcludedItem(teamAdminTool::isTool);
             TeamAdminSession teamAdminSessions = new TeamAdminSession();

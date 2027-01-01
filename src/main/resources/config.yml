@@ -171,8 +171,12 @@ auth:
   # Longer default so players can check email during the configuration-phase gate.
   timeout-seconds: 600
   # Remember-me: when true, a verified player who logged in once is auto-admitted on reconnect
-  # (no password dialog) until they /logout or trust is revoked. Set false to always ask.
-  auto-login-bound-uuid: true
+  # (no password dialog) until they /logout, trust is revoked or it is older than auto-login-max-days.
+  # SECURITY: this server runs in offline mode, so the profile UUID is derived from the launcher name
+  # and anyone can present it. Leave this FALSE for a real event. Admins and operators are never
+  # auto-admitted, whatever this says.
+  auto-login-bound-uuid: false
+  auto-login-max-days: 14
   database:
     jdbc-url: "jdbc:postgresql://127.0.0.1:5433/larpsmp"
     username: "larpsmp"
