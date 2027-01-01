@@ -50,6 +50,8 @@ public final class FinaleService {
     private @Nullable FinaleSession activeSession;
     /** Participants between death and respawn this session; in-memory, main-thread only. */
     private final Set<UUID> awaitingRespawn = new HashSet<>();
+    /** Egg carry time left when the finale was paused (in memory; a restart while paused restarts the window). */
+    private @Nullable Long eggCarryRemainingMillis;
     private @Nullable FinaleKit cachedKit;
     private boolean kitLoaded;
 
@@ -265,6 +267,21 @@ public final class FinaleService {
             if (!config.competitorSpawn().isDefined()) {
                 missing.add("competitor spawn (/larp finale define spawn)");
             }
+            // The finale runs capture points then the egg escape: refuse to start a map that would stall
+            // half-way with players already pulled in and their gear cleared.
+            for (int i = 0; i < FinaleRules.CAPTURE_POINT_COUNT; i++) {
+                if (config.capturePoints().size() <= i || !config.capturePoints().get(i).isDefined()) {
+                    missing.add("capture point " + (i + 1));
+                }
+            }
+            for (int i = 0; i < FinaleRules.EGG_COUNT; i++) {
+                if (config.eggSpawns().size() <= i || !config.eggSpawns().get(i).isDefined()) {
+                    missing.add("egg spawn " + (i + 1));
+                }
+            }
+            if (!config.portal().isDefined()) {
+                missing.add("egg portal");
+            }
             if (!missing.isEmpty()) {
                 return AdminResult.error("Finale config incomplete: " + String.join("; ", missing) + ".");
             }
@@ -337,6 +354,11 @@ public final class FinaleService {
             }
             Instant now = clock.instant();
             session.setPaused(true);
+            if (session.eggState() == FinaleEggState.CARRIED && session.eggCarryDeadline() != null) {
+                // The carry timer stops with the finale: keep what was left, put it back on resume.
+                eggCarryRemainingMillis = Math.max(0L,
+                        session.eggCarryDeadline().toEpochMilli() - now.toEpochMilli());
+            }
             if (session.phase().isIntermission() && session.intermissionDeadline() != null) {
                 long remaining = Math.max(0L,
                         session.intermissionDeadline().toEpochMilli() - now.toEpochMilli());
@@ -361,6 +383,11 @@ public final class FinaleService {
             }
             Instant now = clock.instant();
             session.setPaused(false);
+            if (session.eggState() == FinaleEggState.CARRIED && session.eggCarrier() != null
+                    && eggCarryRemainingMillis != null) {
+                session.setEggCarried(session.eggCarrier(), now.plusMillis(eggCarryRemainingMillis));
+            }
+            eggCarryRemainingMillis = null;
             if (session.phase().isIntermission() && session.intermissionRemainingMillis() != null) {
                 session.setIntermissionDeadline(now.plusMillis(session.intermissionRemainingMillis()));
                 session.setIntermissionRemainingMillis(null);
@@ -735,6 +762,12 @@ public final class FinaleService {
                 return EggPickupOutcome.refused("The egg escape is not running.");
             }
             FinaleSession session = activeSession;
+            if (session.paused()) {
+                return EggPickupOutcome.refused("The finale is paused.");
+            }
+            if (eggIndex < 1 || eggIndex > FinaleRules.EGG_COUNT) {
+                return EggPickupOutcome.refused("That egg does not exist.");
+            }
             if (session.eggState() != FinaleEggState.AVAILABLE || session.eggIndex() != eggIndex) {
                 return EggPickupOutcome.refused("That egg is not available.");
             }
@@ -764,6 +797,9 @@ public final class FinaleService {
                 return;
             }
             FinaleSession session = activeSession;
+            if (session.paused()) {
+                return; // nothing is delivered while the finale is paused
+            }
             if (session.eggState() != FinaleEggState.CARRIED
                     || !accountId.equals(session.eggCarrier())) {
                 return;

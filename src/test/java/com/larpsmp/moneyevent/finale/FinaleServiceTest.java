@@ -283,6 +283,53 @@ class FinaleServiceTest {
     }
 
     @Test
+    void startRefusesAMapWithoutCapturePointsEggsOrPortal() throws Exception {
+        try (Fixture fixture = open()) {
+            fixture.seedTeam("FA", "F1");
+            fixture.service.replaceConfig(FinaleConfig.defaults().withWorld("finale")
+                    .withCompetitorSpawn(FinaleSpawnPoint.undefined().at("finale", 0.5, 65, 0.5, 0, 0)));
+            FinaleService.AdminResult result = fixture.service.start();
+            assertFalse(result.success());
+            assertTrue(result.message().contains("capture point 1"), result.message());
+            assertTrue(result.message().contains("egg spawn 5"), result.message());
+            assertTrue(result.message().contains("egg portal"), result.message());
+            assertFalse(fixture.service.isLive());
+            assertTrue(fixture.world.calls.isEmpty(), "nobody was pulled in or cleared");
+        }
+    }
+
+    @Test
+    void pausingStopsEggPickupDeliveryAndTheCarryTimer() throws Exception {
+        try (Fixture fixture = open()) {
+            UUID a = fixture.seedTeam("FA", "F1");
+            fixture.world.online.add(a);
+            fixture.wireEgg(120, 50);
+            assertTrue(fixture.service.start().success());
+            fixture.advanceToEggEscape();
+            assertTrue(fixture.service.pickupEgg(a, 1).success());
+            fixture.advanceClockSeconds(100); // 20 s of carry left
+
+            assertTrue(fixture.service.pause().success());
+            fixture.advanceClockSeconds(600);  // a long pause
+            fixture.service.deliverEgg(a);
+            assertEquals(0, fixture.service.activeSession().orElseThrow().eggDeliveredCount(),
+                    "no delivery while paused");
+            fixture.service.tick();
+            assertEquals(FinaleEggState.CARRIED, fixture.service.activeSession().orElseThrow().eggState(),
+                    "the carry timer did not run out during the pause");
+
+            assertTrue(fixture.service.resume().success());
+            fixture.service.tick();
+            assertEquals(FinaleEggState.CARRIED, fixture.service.activeSession().orElseThrow().eggState(),
+                    "still carrying right after resume");
+            fixture.advanceClockSeconds(21);
+            fixture.service.tick();
+            assertEquals(FinaleEggState.AVAILABLE, fixture.service.activeSession().orElseThrow().eggState(),
+                    "the remaining ~20 s ran out after resume and the egg returned");
+        }
+    }
+
+    @Test
     void newLifeAfterRespawnReenablesKitPurchase() throws Exception {
         try (Fixture fixture = open()) {
             UUID a = fixture.seedTeam("FA", "F1");
@@ -654,13 +701,26 @@ class FinaleServiceTest {
                     return now.get();
                 }
             };
-            this.config = FinaleConfig.defaults()
-                    .withWorld("finale")
-                    .withCompetitorSpawn(FinaleSpawnPoint.undefined().at("finale", 0.5, 65, 0.5, 0, 0));
+            this.config = fullConfig();
             this.service = new FinaleService(config, repository, teams, clock, errors::add);
             this.service.setWorldActions(world);
             this.service.setKitDebit(fixture.money()::processFinaleKitPurchase);
             scrub();
+        }
+
+        /** A complete finale map: spawn, three capture points, five egg spawns and the portal. */
+        static FinaleConfig fullConfig() {
+            FinaleConfig built = FinaleConfig.defaults()
+                    .withWorld("finale")
+                    .withCompetitorSpawn(FinaleSpawnPoint.undefined().at("finale", 0.5, 65, 0.5, 0, 0))
+                    .withPortal(new FinaleCuboid("finale", 50, 60, 50, 55, 70, 55));
+            for (int i = 1; i <= FinaleRules.CAPTURE_POINT_COUNT; i++) {
+                built = built.withCapturePoint(i, new FinaleCuboid("finale", i * 10, 60, 0, i * 10 + 4, 70, 4));
+            }
+            for (int i = 1; i <= FinaleRules.EGG_COUNT; i++) {
+                built = built.withEggSpawn(i, FinaleSpawnPoint.undefined().at("finale", i * 3 + 0.5, 65, 20.5, 0, 0));
+            }
+            return built;
         }
 
         private final AtomicReference<CaptureAdvantage> advantage =
