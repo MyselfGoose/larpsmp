@@ -29,6 +29,8 @@ public final class CompetitionService {
     private final TeamService teams;
     private final DataSource dataSource;
     private final Logger logger;
+    /** True once the freeze (and results v1) is stored; a frozen-in-memory bank with this false is retried. */
+    private volatile boolean freezePersisted;
 
     public CompetitionService(MoneyService money, TeamService teams, DataSource dataSource, Logger logger) {
         this.money = money;
@@ -55,6 +57,7 @@ public final class CompetitionService {
                     money.setFinalCutoff(cutoff == null ? null : cutoff.toInstant());
                     Timestamp frozenAt = rs.getTimestamp("frozen_at");
                     if (frozenAt != null) {
+                        freezePersisted = true;
                         money.setFrozen(true);
                         logger.info("Competition frozen since " + frozenAt.toInstant());
                     }
@@ -66,8 +69,15 @@ public final class CompetitionService {
         checkCutoff();
     }
 
+    public boolean isFreezePersisted() {
+        return freezePersisted;
+    }
+
     public void checkCutoff() {
         if (money.isFrozen()) {
+            if (!freezePersisted) {
+                freeze("retrying to save the freeze", null); // frozen in memory, database write failed before
+            }
             return;
         }
         try (Connection conn = dataSource.getConnection();
@@ -89,10 +99,10 @@ public final class CompetitionService {
      * Freeze money and record results v1. The results snapshot is taken while holding the
      * MoneyService lock, so it contains exactly the commits before the freeze.
      */
-    public void freeze(String reason, @Nullable UUID actorAccountId) {
+    public boolean freeze(String reason, @Nullable UUID actorAccountId) {
         synchronized (money) {
-            if (money.isFrozen()) {
-                return;
+            if (money.isFrozen() && freezePersisted) {
+                return true;
             }
             money.setFrozen(true);
             try (Connection conn = dataSource.getConnection()) {
@@ -106,15 +116,18 @@ public final class CompetitionService {
                     }
                     recordResults(conn, reason, actorAccountId);
                     conn.commit();
+                    freezePersisted = true;
                 } catch (SQLException exception) {
                     conn.rollback();
                     throw exception;
                 }
             } catch (SQLException e) {
-                logger.log(Level.SEVERE, "Failed to persist freeze (money stays frozen in memory)", e);
+                logger.log(Level.SEVERE, "Failed to persist freeze (money stays frozen in memory; will retry)", e);
+                return false;
             }
         }
         logger.info("Competition frozen: " + reason);
+        return true;
     }
 
     private void recordResults(Connection conn, String reason, @Nullable UUID actor) throws SQLException {

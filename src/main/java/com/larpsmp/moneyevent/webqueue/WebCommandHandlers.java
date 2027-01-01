@@ -469,10 +469,15 @@ public final class WebCommandHandlers implements WebCommandProcessor.Executor {
     }
 
     private Outcome cutoffNow(Actor actor) {
-        if (money.isFrozen()) {
+        if (money.isFrozen() && competition.isFreezePersisted()) {
             return Outcome.rejected("competition_frozen", "The competition is already frozen.");
         }
-        competition.freeze("declared by " + actor.username() + " (web)", actor.accountId());
+        if (!competition.freeze("declared by " + actor.username() + " (web)", actor.accountId())) {
+            // Money is frozen in memory (the safe side) but the database write failed; it is retried every 10 s.
+            return Outcome.failed("freeze_not_saved",
+                    "Money is frozen, but the freeze could not be saved to the database yet. It is retried "
+                            + "automatically; check the server log and do not restart before it saves.");
+        }
         JsonObject result = new JsonObject();
         result.addProperty("frozen", money.isFrozen());
         return Outcome.applied(result);
