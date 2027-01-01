@@ -1,0 +1,183 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">4</div>
+  <h1 data-num="4">Managing players and teams</h1>
+  <p class="opener__lede">Find any player, give them a role, a team, a tier and a captaincy, and put things right when plans change.</p>
+  <ul class="opener__list"><li>Roles: competitor or spectator</li><li>Finding a player</li><li>The player page</li><li>Teams, tiers and captains</li><li>Moving and removing players</li><li>Signing players out</li><li>Creating and changing teams</li><li>What players see</li></ul>
+</section>
+
+<h2>Roles: competitor or spectator</h2>
+<p class="lede">Every account has one of three states. You choose it, and you can change it at any time until the bank closes.</p>
+<table>
+  <thead><tr><th style="width:30mm">Role</th><th>What it means</th></tr></thead>
+  <tbody>
+    <tr><td><strong>No role</strong></td><td>A new account. It can join the server, but it isn’t part of the competition yet. The Overview page lists these under <strong>Needs attention</strong>.</td></tr>
+    <tr><td><strong>Competitor</strong></td><td>Plays for a team. Holds competition money, counts towards team wealth, earns and pays kill money, and takes part in events. Receives $200 the first time.</td></tr>
+    <tr><td><strong>Spectator</strong></td><td>Can be in the world but holds no competition money and counts for nobody. Use this for helpers, non-playing admins and the auction host.</td></tr>
+  </tbody>
+</table>
+<div class="note"><p>Administrator powers are separate from roles. An admin can be a competitor (a “competing admin”) or a spectator. Chapter 8 covers the extra rules for competing admins.</p></div>
+
+<div class="task">
+  <h3>Find a player</h3>
+  <div class="task__what"><p>Open the list of every account and jump to one player’s page.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Accounts</span> in the menu.</li>
+    <li>Type part of the name in the filter box <span class="pin-ref">1</span>. The list shortens as you type.</li>
+    <li>Choose the player’s name <span class="pin-ref">2</span> or <strong>Open</strong> <span class="pin-ref">3</span> at the end of their row.</li>
+  </ol>
+  <figure class="shot" data-shot="accounts-table" data-marks="1,2,3"><figcaption><b>The Accounts list.</b> Each row shows role, team (and captain), tier, balance and any flags, such as <em>Admin</em> or <em>Hidden balance</em>.</figcaption></figure>
+</div>
+
+<h2>The player page</h2>
+<p>A player’s page shows everything about them in one place, and has forms to change them without choosing the player again.</p>
+<figure class="shot" data-shot="account-detail" data-marks="1,2"><figcaption><b>The top of a player page.</b> <b>1</b> The Money panel, with balance, share of team wealth, kills/deaths and the <b>Give, take or set balance</b> link. <b>2</b> Signed-in browsers.</figcaption></figure>
+<p>Further down the page:</p>
+<ul>
+  <li><strong>Account</strong>: when the account was created, the last website sign-in and when the player was last seen in Minecraft.</li>
+  <li><strong>Manage</strong>: the same forms as the Accounts page (role, team, tier, captain, visibility and signing out), already set to this player.</li>
+  <li><strong>Recent ledger</strong>: the player’s latest money movements.</li>
+  <li><strong>Recent admin actions</strong>: changes administrators have made to this player.</li>
+</ul>
+<figure class="shot" data-shot="account-manage"><figcaption><b>Some of the forms in Manage</b> on a player page.</figcaption></figure>
+
+<h2>Teams, tiers and captains</h2>
+
+<div class="task">
+  <h3>Put a player on a team</h3>
+  <div class="task__what"><p>Adds the player to a team. If they weren’t a competitor yet, this makes them one and pays their $200 starting money.</p></div>
+  <div class="before"><p>The team exists (see “Create a team” below).</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Accounts</span>, find the <strong>Assign to team</strong> form. (On a player page it is <strong>Move to team</strong>.)</li>
+    <li>Choose the <strong>Player</strong> and the <strong>Team</strong>.</li>
+    <li>Press <strong>Assign</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p><span class="chip chip--ok">Done</span> with a message such as “Assigned juno to Red.” It may also list reminders, for example that the team has 3/4 members.</p></div>
+    <div class="ifnot"><p>“already on …”: they are already on that team. The money didn’t arrive: check the player’s Recent ledger for “Initial competitor balance”. It is paid only once per account, ever.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="accounts-forms"><figcaption><b>Set role, Assign to team, Set tier and Balance visibility</b> on the Accounts page.</figcaption></figure>
+
+<div class="task">
+  <h3>Set a player’s role</h3>
+  <div class="task__what"><p>Makes a player a competitor or a spectator.</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Accounts</span> › <strong>Set role</strong>, choose the <strong>Player</strong> and the <strong>Role</strong> (<em>Competitor</em> or <em>Spectator</em>).</li>
+    <li>Press <strong>Set role</strong>, read the warning, then press <strong>Confirm: Set role</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>“Set … as competitor.” or “Set … as spectator.” The Accounts list shows the new role.</p></div>
+    <div class="ifnot"><p>To remove a role completely (back to “no role”), use <strong>Clear role</strong>.</p></div>
+  </div>
+</div>
+<div class="warn"><p>Making a team member a spectator takes their money out of their team’s wealth straight away. Their wallet keeps the money, but it no longer counts for anyone.</p></div>
+
+<div class="task">
+  <h3>Set a player’s tier</h3>
+  <div class="task__what"><p>Gives a competitor their strength rating, 1 (strongest) to 4. It decides how much a rival earns for killing them (Chapter 5).</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Accounts</span> › <strong>Set tier</strong>, choose the <strong>Player</strong> and type the <strong>Tier</strong> (1, 2, 3 or 4).</li>
+    <li>Press <strong>Set tier</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>The tier shows in the Accounts list and on the Teams page.</p></div>
+    <div class="ifnot"><p>A competitor with no tier appears under <strong>Needs attention</strong>. <strong>Clear tier</strong> removes a tier if you set one by mistake.</p></div>
+  </div>
+</div>
+<div class="tip"><p>The game doesn’t force one of each tier per team. It is up to you to keep the teams balanced. The Teams page shows every player’s tier, so you can check at a glance.</p></div>
+
+<div class="task">
+  <h3>Choose a team captain</h3>
+  <div class="task__what"><p>Makes one team member the captain. Captains choose their team’s auction bidder from their own portal.</p></div>
+  <div class="before"><p>The player is already a member of that team.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Teams</span> › <strong>Set captain</strong>.</li>
+    <li>Choose the <strong>Team</strong> and the <strong>Player</strong>, then press <strong>Set captain</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>The team card shows “captain &lt;name&gt;”. Any previous captain loses the role.</p></div>
+    <div class="ifnot"><p>“must be a member of … to become captain”: put them on the team first. To leave a team with no captain, use <strong>Clear captain</strong>.</p></div>
+  </div>
+</div>
+<p>You can also do this from a player page: <strong>Make captain</strong> or <strong>Clear captain</strong>.</p>
+
+<h2>Moving and removing players</h2>
+<table>
+  <thead><tr><th style="width:34mm">You want to…</th><th style="width:52mm">Do this</th><th>What happens to their money</th></tr></thead>
+  <tbody>
+    <tr><td>Move a player to another team</td><td><strong>Assign to team</strong> (or <strong>Move to team</strong>) and choose the new team.</td><td>Their whole wallet moves with them to the new team’s wealth. If they were captain, their old team loses its captain.</td></tr>
+    <tr><td>Take a player out of the competition</td><td><strong>Remove from team</strong> › <strong>Confirm: Remove</strong>.</td><td>They stop being a competitor. Their wallet keeps the money, but it leaves the team’s total.</td></tr>
+    <tr><td>Bring a player back</td><td><strong>Assign to team</strong> again.</td><td>Their wallet counts again. No second starting money.</td></tr>
+  </tbody>
+</table>
+<figure class="shot w-50 center" data-shot="confirm-armed" data-marks="1,2"><figcaption><b>Remove from team</b> after the first press: <b>1</b> the confirm button and <b>2</b> what it will do.</figcaption></figure>
+<div class="stop"><p>Moving a player in the middle of the competition moves all of their money between teams. This changes the standings instantly. Do it only for a real reason (for example, someone has to drop out), and write the reason in the form.</p></div>
+
+<h2>Signing players out and locking them out</h2>
+<p>Accounts can’t be deleted. If a player’s account may have been used by someone else, or a player should no longer take part:</p>
+<ol class="steps">
+  <li><strong>Sign them out everywhere</strong>: on their player page use <strong>Sign out everywhere</strong> (or <strong>Sign a player out</strong> on <span class="ui">Accounts</span>). Every website login they have ends at once.</li>
+  <li>If they shouldn’t compete, <strong>Remove from team</strong> or <strong>Clear role</strong>.</li>
+  <li>If they are an administrator, remove that too (Chapter 8).</li>
+  <li>Tell the player to change their password in Minecraft with <strong>Forgot password</strong> › <strong>Change password</strong>.</li>
+</ol>
+<div class="dev"><p>To stop someone joining the Minecraft server at all, ask your developer. There is no ban button on the website.</p></div>
+
+<h2>Creating and changing teams</h2>
+<div class="side">
+  <figure class="shot" data-shot="teams-forms"><figcaption><b>Team forms</b> on the Teams page.</figcaption></figure>
+  <div class="txt">
+    <div class="task">
+      <h3>Create a team</h3>
+      <ol class="steps">
+        <li>Open <span class="ui">Teams</span> › <strong>Create team</strong>.</li>
+        <li>Type a <strong>Name</strong>: letters, numbers, <code>_</code> and <code>-</code> only, up to 32 characters. For example <code>Blue</code>.</li>
+        <li>Choose a <strong>Color</strong>: blue, red, yellow, green, aqua, gold, light purple, white or gray.</li>
+        <li>Press <strong>Create team</strong>.</li>
+      </ol>
+      <div class="outcome">
+        <div class="see"><p>“Created team Blue.” and a new card on the Teams page.</p></div>
+        <div class="ifnot"><p>The reply may remind you how many teams the competition expects (three). That is a reminder, not an error.</p></div>
+      </div>
+    </div>
+    <h4>Rename or recolour a team</h4>
+    <p>Use <strong>Rename team</strong> (<em>New name</em>) or <strong>Change colour</strong>. Players and money don’t change.</p>
+  </div>
+</div>
+
+<div class="task">
+  <h3>Delete a team</h3>
+  <div class="task__what"><p>Removes a team from the competition. Its members become unassigned. The team is archived, not erased, so its history stays in the ledger.</p></div>
+  <div class="before"><p>You have a fresh email code (Chapter 2). You are certain. <strong>There is no undo or restore button.</strong></p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Teams</span> › <strong>Delete team</strong> and choose the <strong>Team</strong>.</li>
+    <li>Press <strong>Delete team</strong>, read the warning, then confirm.</li>
+  </ol>
+  <figure class="shot w-50 center" data-shot="teams-delete"><figcaption>The <b>Delete team</b> form.</figcaption></figure>
+</div>
+<div class="stop"><p>A deleted team can’t be brought back from the website. You would have to create a new team and reassign everyone. Only delete a team that was created by mistake, ideally before anyone is on it.</p></div>
+
+<h2>What players see</h2>
+<p>It helps to know what your players are looking at when they ask you questions.</p>
+<div class="cols">
+  <div class="card">
+    <h4>In Minecraft</h4>
+    <ul>
+      <li>A <strong>sidebar</strong> on the right with their team’s money, their wallet, the top teams and the top players (Chapter 5).</li>
+      <li>Chat messages for money changes and events.</li>
+      <li>Commands: <code>/balance</code>, <code>/pay</code>, <code>/team</code>, <code>/top teams</code>, <code>/top money</code>, <code>/top kills</code> and <code>/help</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>On their portal</h4>
+    <ul>
+      <li>Tabs: <strong>Overview</strong>, <strong>Wallet</strong>, <strong>Kills</strong>, <strong>Team</strong> and <strong>Security</strong>.</li>
+      <li>Their balance, rank and latest money movements.</li>
+      <li>Captains also see <strong>Auction bidder</strong>, where they choose who bids for the team.</li>
+      <li>On Security, they can sign out their other devices.</li>
+    </ul>
+  </div>
+</div>
+<figure class="shot" data-shot="portal-captain"><figcaption><b>A captain’s portal.</b> Balance and latest wallet movements on the left, team and auction bidder on the right.</figcaption></figure>

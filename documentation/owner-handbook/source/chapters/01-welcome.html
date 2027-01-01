@@ -1,0 +1,176 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">1</div>
+  <h1 data-num="1">Welcome to LarpSMP</h1>
+  <p class="opener__lede">What the competition is, how a team wins, and which parts of the job are yours.</p>
+  <ul class="opener__list"><li>What LarpSMP is</li><li>How teams win</li><li>The five days</li><li>Minecraft and the website</li><li>What you are responsible for</li><li>Words you will see often</li></ul>
+</section>
+
+<h2>What LarpSMP is</h2>
+<p class="lede">LarpSMP is a five-day Minecraft competition for twelve players, split into three teams of four. It has one goal: finish with the most money.</p>
+<p>The world is open day and night for the whole five days. Between organised moments, players do what they like: build bases, gather resources, trade, fight and plan. At scheduled times you bring everyone together for an <em>event</em>, such as a battle over capture points, a mystery-box auction or an arena tournament. Events are where most of the money changes hands.</p>
+<p>The money is not an item in the game. It is a number that the server keeps for every player, in whole dollars, and it can never go below zero. Every change to it is recorded, so you can always see where a dollar came from.</p>
+
+<h2>How a team wins</h2>
+<div class="side">
+  <div class="txt">
+    <p>Every competitor has a personal <strong>wallet</strong>. There is no shared team bank. A team’s <strong>team wealth</strong> is simply the four wallets of its players added together.</p>
+    <p>When the competition ends at the <strong>final cutoff</strong>, the money freezes and the team with the highest team wealth wins. If two teams finish level, they are recorded as tied.</p>
+    <p>So the whole game is about moving money towards your team: earning it at events, taking it from opponents in fights, and not losing it to them.</p>
+    <div class="note"><p>A payment between two teammates doesn’t change their team wealth. The money simply moves from one pocket to another in the same team.</p></div>
+  </div>
+  <figure class="diagram">
+    <svg viewBox="0 0 300 250" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <text x="0" y="12" font-size="9" font-weight="700" fill="#5b625c" letter-spacing="1.2">EXAMPLE: THE BLUE TEAM</text>
+      <g font-size="10">
+        <rect x="0" y="24" width="300" height="30" rx="4" fill="#fff" stroke="#e2dfd3"/><circle cx="16" cy="39" r="5" fill="#5b72e6"/><text x="28" y="43">Tier 1 player</text><text x="288" y="43" text-anchor="end" font-family="SplineMono" font-weight="500">$250</text>
+        <rect x="0" y="60" width="300" height="30" rx="4" fill="#fff" stroke="#e2dfd3"/><circle cx="16" cy="75" r="5" fill="#5b72e6"/><text x="28" y="79">Tier 2 player</text><text x="288" y="79" text-anchor="end" font-family="SplineMono" font-weight="500">$180</text>
+        <rect x="0" y="96" width="300" height="30" rx="4" fill="#fff" stroke="#e2dfd3"/><circle cx="16" cy="111" r="5" fill="#5b72e6"/><text x="28" y="115">Tier 3 player</text><text x="288" y="115" text-anchor="end" font-family="SplineMono" font-weight="500">$300</text>
+        <rect x="0" y="132" width="300" height="30" rx="4" fill="#fff" stroke="#e2dfd3"/><circle cx="16" cy="147" r="5" fill="#5b72e6"/><text x="28" y="151">Tier 4 player</text><text x="288" y="151" text-anchor="end" font-family="SplineMono" font-weight="500">$70</text>
+      </g>
+      <line x1="0" y1="176" x2="300" y2="176" stroke="#171b18" stroke-width="1.2"/>
+      <rect x="0" y="186" width="300" height="50" rx="5" fill="#101311"/>
+      <text x="14" y="216" font-size="11" fill="#ecede6" font-weight="700">Blue’s team wealth</text>
+      <text x="286" y="221" text-anchor="end" font-size="22" fill="#c9a04a" font-family="Shoulders" font-weight="800">$800</text>
+    </svg>
+    <figcaption><b>Team wealth is the sum of four wallets.</b> The team with the highest total at the final cutoff wins.</figcaption>
+  </figure>
+</div>
+
+<h2>How players compete</h2>
+<p>Here is where the money comes from and where it goes. Chapter 5 explains each item with examples.</p>
+<table>
+  <thead><tr><th>What happens</th><th>Effect on money</th><th style="width:34mm">Who handles it</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Starting money.</strong> Each competitor receives $200 once, the first time they become a competitor.</td><td>Adds new money</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td><strong>Kills.</strong> Killing a player from another team takes money from the victim’s side and gives it to the killer. The amount depends on the victim’s <em>tier</em>.</td><td>Moves money between teams</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td><strong>Rescue.</strong> If a kill would leave a team with less than $40, every player in the competition first receives $25.</td><td>Adds new money</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td><strong>Capture points.</strong> The team that captures a point shares $50.</td><td>Adds new money</td><td><span class="where where--web">You start it</span></td></tr>
+    <tr><td><strong>Event prizes.</strong> Gladiators prizes, finale rewards, or any prize you choose to award.</td><td>Adds new money</td><td><span class="where where--web">You run it</span></td></tr>
+    <tr><td><strong>Auctions.</strong> Teams bid for mystery boxes. The winning bid is paid to the auction host, who is not on a team.</td><td>Removes money from the teams</td><td><span class="where where--web">You run it</span></td></tr>
+    <tr><td><strong>Payments.</strong> Players can pay each other with <code>/pay</code>.</td><td>Moves money</td><td>Players</td></tr>
+  </tbody>
+</table>
+
+<h2>The five days</h2>
+<p>LarpSMP is designed around a five-day week. You choose the real dates and times; the plan below is the suggested shape.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <g>
+      <rect x="0" y="0" width="112" height="150" rx="5" fill="#fff" stroke="#e2dfd3"/>
+      <rect x="122" y="0" width="112" height="150" rx="5" fill="#fff" stroke="#e2dfd3"/>
+      <rect x="244" y="0" width="112" height="150" rx="5" fill="#fff" stroke="#e2dfd3"/>
+      <rect x="366" y="0" width="112" height="150" rx="5" fill="#fff" stroke="#e2dfd3"/>
+      <rect x="488" y="0" width="112" height="150" rx="5" fill="#101311"/>
+    </g>
+    <g font-family="Shoulders" font-weight="800" font-size="24" fill="#8a6520">
+      <text x="12" y="32">DAY 1</text><text x="134" y="32">DAY 2</text><text x="256" y="32">DAY 3</text><text x="378" y="32">DAY 4</text><text x="500" y="32" fill="#c9a04a">DAY 5</text>
+    </g>
+    <g font-size="10" fill="#171b18">
+      <text x="12" y="56" font-weight="700">Opening</text><text x="12" y="72">Teams announced</text><text x="12" y="88">Daily captures</text>
+      <text x="134" y="56" font-weight="700">Daily captures</text><text x="134" y="72">First mystery</text><text x="134" y="86">shulker auction</text>
+      <text x="256" y="56" font-weight="700">Daily captures</text><text x="256" y="72">Ace Hunt</text>
+      <text x="378" y="56" font-weight="700">Daily captures</text><text x="378" y="72">Gladiators</text>
+      <text x="500" y="56" font-weight="700" fill="#ecede6">The finale</text><text x="500" y="72" fill="#c6cabf">Final cutoff</text><text x="500" y="88" fill="#c6cabf">Results</text>
+    </g>
+    <g font-size="8.5" fill="#5b625c"><text x="12" y="136">The world stays open 24/7</text><text x="500" y="136" fill="#a7ada3">Money freezes</text></g>
+  </svg>
+  <figcaption><b>A suggested week.</b> Captures run every day. Each of the other events has its own day. You set the real dates on the Schedule page (Chapter 7).</figcaption>
+</figure>
+<div class="note"><p>Events don’t wait for everyone to be online. Players are responsible for showing up at the published times, so publish the schedule before the server opens.</p></div>
+
+<h2>Minecraft and the website</h2>
+<div class="side">
+  <figure class="diagram">
+    <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <rect x="60" y="0" width="180" height="92" rx="6" fill="#2f5f33"/>
+      <text x="150" y="26" text-anchor="middle" font-size="9" letter-spacing="1.4" fill="#cfe6c8" font-weight="700">MINECRAFT SERVER</text>
+      <text x="150" y="48" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">The game and the bank</text>
+      <text x="150" y="66" text-anchor="middle" font-size="9" fill="#e8f4e3">holds every wallet, runs events,</text>
+      <text x="150" y="79" text-anchor="middle" font-size="9" fill="#e8f4e3">checks and carries out requests</text>
+      <rect x="60" y="190" width="180" height="92" rx="6" fill="#101311"/>
+      <text x="150" y="216" text-anchor="middle" font-size="9" letter-spacing="1.4" fill="#c9a04a" font-weight="700">WEBSITE</text>
+      <text x="150" y="238" text-anchor="middle" font-size="12" fill="#ecede6" font-weight="700">The window and the controls</text>
+      <text x="150" y="256" text-anchor="middle" font-size="9" fill="#c6cabf">public standings · player portal</text>
+      <text x="150" y="269" text-anchor="middle" font-size="9" fill="#c6cabf">administration centre</text>
+      <path d="M118 184 L118 100" stroke="#8a6520" stroke-width="2" marker-end="url(#a)"/>
+      <path d="M182 100 L182 184" stroke="#5b625c" stroke-width="2" marker-end="url(#a2)"/>
+      <text x="110" y="146" text-anchor="end" font-size="9" fill="#8a6520" font-weight="700">your requests</text>
+      <text x="190" y="146" font-size="9" fill="#5b625c" font-weight="700">live information</text>
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker>
+        <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5b625c"/></marker>
+      </defs>
+    </svg>
+    <figcaption><b>The server is in charge.</b> The website shows what the server reports, and passes your instructions to it.</figcaption>
+  </figure>
+  <div class="txt">
+    <p>Players play in <strong>Minecraft</strong>. The game server is also the bank: it keeps every wallet and runs every event.</p>
+    <p>The <strong>website</strong> has three parts:</p>
+    <ul>
+      <li><strong>Public pages.</strong> Anyone can see the standings, teams, players, the events calendar and a ledger of money movements.</li>
+      <li><strong>The player portal.</strong> Each player can sign in to see their own wallet, kills and team.</li>
+      <li><strong>The administration centre.</strong> This is your control room. It is shown only to administrators.</li>
+    </ul>
+    <p>When you press a button in the administration centre, the website doesn’t change anything by itself. It sends a <em>request</em> to the game server. The server checks it, carries it out in the game, and reports back, usually within a second or two. That is why the website always tells you whether each request has finished. Chapter 2 shows you how to read those messages.</p>
+  </div>
+</div>
+
+<div class="keep">
+<h2>What you are responsible for</h2>
+<p>You run the competition. Your developer looks after the machinery behind it. The game handles a lot by itself.</p>
+<div class="cols">
+  <div class="card">
+    <h4>You</h4>
+    <ul>
+      <li>Decide the teams, captains and tiers, and enter them</li>
+      <li>Set the time zone and publish the schedule</li>
+      <li>Prepare each event’s area in Minecraft</li>
+      <li>Start, watch and finish each event</li>
+      <li>Fix genuine mistakes in balances</li>
+      <li>Appoint and remove administrators</li>
+      <li>Close the bank and publish the results</li>
+      <li>Judge the rules the game can’t (for example, unfair repeat kills)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>The game, automatically</h4>
+    <ul>
+      <li>Starting money for new competitors</li>
+      <li>Kill payments and rescues</li>
+      <li>Capture progress and capture payouts</li>
+      <li>Keeping every balance whole and above zero</li>
+      <li>Recording every money change</li>
+      <li>Keeping spawn a safe zone</li>
+      <li>Freezing money at a scheduled final cutoff</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Your developer</h4>
+    <ul>
+      <li>Keeping the server and website online</li>
+      <li>Backups and the database</li>
+      <li>Email delivery (sign-up and security codes)</li>
+      <li>Appointing the first administrator and every server operator</li>
+      <li>Changing prize amounts and other settings that live in the server’s files</li>
+      <li>Anything the handbook marks <span class="where where--dev">Developer</span></li>
+    </ul>
+  </div>
+</div>
+
+</div>
+
+<h2>Words you will see often</h2>
+<p>A full glossary is at the back of the handbook. These few come up on almost every page:</p>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:36mm"><strong>Competitor</strong></td><td>A player in the competition. Competitors hold money and count towards their team’s wealth.</td></tr>
+    <tr><td><strong>Spectator</strong></td><td>An account that can watch and play, but holds no competition money and doesn’t count for any team.</td></tr>
+    <tr><td><strong>Tier</strong></td><td>A strength rating from 1 (strongest) to 4 that you give each competitor. Each team has one of each. It also sets how much a player is worth when killed.</td></tr>
+    <tr><td><strong>Captain</strong></td><td>One player per team who acts as your contact and chooses the team’s auction bidder.</td></tr>
+    <tr><td><strong>Administrator (admin)</strong></td><td>Someone allowed to run the competition from the administration centre.</td></tr>
+    <tr><td><strong>Server operator</strong></td><td>A senior administrator who can also close the bank, publish results and change the safety rules for admins.</td></tr>
+    <tr><td><strong>Final cutoff</strong></td><td>The moment the competition ends: money freezes and the result is recorded.</td></tr>
+  </tbody>
+</table>

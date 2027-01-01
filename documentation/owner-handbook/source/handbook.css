@@ -1,0 +1,252 @@
+/* LarpSMP Owner's Handbook — print design (WeasyPrint).
+   Brand: the website's ground #101311, foil gold #c9a04a, Big Shoulders display, Hanken Grotesk text,
+   Spline Sans Mono data. Interior is a warm, light, print-friendly page. */
+
+@font-face { font-family: "Hanken"; src: url(assets/fonts/HankenGrotesk-400.ttf); font-weight: 400; }
+@font-face { font-family: "Hanken"; src: url(assets/fonts/HankenGrotesk-500.ttf); font-weight: 500; }
+@font-face { font-family: "Hanken"; src: url(assets/fonts/HankenGrotesk-600.ttf); font-weight: 600; }
+@font-face { font-family: "Hanken"; src: url(assets/fonts/HankenGrotesk-700.ttf); font-weight: 700; }
+@font-face { font-family: "Shoulders"; src: url(assets/fonts/BigShoulders-600.ttf); font-weight: 600; }
+@font-face { font-family: "Shoulders"; src: url(assets/fonts/BigShoulders-800.ttf); font-weight: 800; }
+@font-face { font-family: "SplineMono"; src: url(assets/fonts/SplineSansMono-400.ttf); font-weight: 400; }
+@font-face { font-family: "SplineMono"; src: url(assets/fonts/SplineSansMono-500.ttf); font-weight: 500; }
+
+:root {
+  --ground: #101311;
+  --paper: #fbfaf6;
+  --ink: #171b18;
+  --muted: #5b625c;
+  --faint: #8a908a;
+  --rule: #e2dfd3;
+  --tint: #f3f0e6;
+  --foil: #c9a04a;
+  --foil-ink: #8a6520;
+  --foil-tint: #f6eedb;
+  --ok: #2f7d3e;
+  --ok-tint: #e7f2e6;
+  --warn: #9a6a00;
+  --warn-tint: #fbf1d6;
+  --danger: #b23a27;
+  --danger-tint: #fbe7e2;
+  --info: #35538f;
+  --info-tint: #e8edf7;
+  --red: #d9503a;
+  --blue: #5b72e6;
+  --yellow: #d7a21c;
+  --text: "Hanken", "DejaVu Sans", sans-serif;
+  --display: "Shoulders", "DejaVu Sans Condensed", sans-serif;
+  --mono: "SplineMono", "DejaVu Sans Mono", monospace;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 21mm 24mm 24mm;
+  background: var(--paper);
+  @bottom-left { content: string(chapter); font: 500 7.5pt var(--text); color: var(--faint); letter-spacing: 0.04em; vertical-align: top; padding-top: 6mm; }
+  @bottom-right { content: counter(page); font: 600 8.5pt var(--text); color: var(--foil-ink); vertical-align: top; padding-top: 6mm; }
+}
+@page cover { margin: 0; background: var(--ground); @bottom-left { content: none; } @bottom-right { content: none; } }
+@page front { @bottom-left { content: "LarpSMP Owner’s Handbook"; } }
+@page opener { margin: 0; background: var(--ground); @bottom-left { content: none; } @bottom-right { content: none; } }
+
+html { font-family: var(--text); font-size: 10.4pt; line-height: 1.56; color: var(--ink); }
+body { margin: 0; }
+* { box-sizing: border-box; }
+
+/* ---------- Cover ---------- */
+.cover { page: cover; height: 297mm; position: relative; color: #ecede6; overflow: hidden; }
+.cover__art { position: absolute; inset: 0; }
+.cover__art svg { width: 210mm; height: 297mm; }
+.cover__inner { position: absolute; left: 24mm; right: 24mm; top: 34mm; }
+.cover__kicker { font: 600 9pt var(--text); letter-spacing: 0.32em; text-transform: uppercase; color: var(--foil); }
+.cover__wordmark { font: 800 64pt/0.9 var(--display); letter-spacing: 0.01em; margin: 10mm 0 0; color: #ecede6; }
+.cover__title { font: 600 30pt/1.05 var(--display); color: var(--foil); margin: 4mm 0 0; letter-spacing: 0.02em; }
+.cover__lede { font: 400 12pt/1.55 var(--text); color: #c6cabf; max-width: 118mm; margin-top: 12mm; }
+.cover__foot { position: absolute; left: 24mm; right: 24mm; bottom: 22mm; display: flex; justify-content: space-between; font: 500 8.5pt var(--text); color: #a7ada3; border-top: 0.6pt solid #3a423c; padding-top: 5mm; }
+
+/* ---------- Front matter ---------- */
+.front { page: front; }
+.front h1 { font: 800 30pt/1 var(--display); margin: 0 0 6mm; letter-spacing: 0.01em; }
+.front h1 .foil { color: var(--foil-ink); }
+.pagebreak { break-before: page; }
+
+/* Table of contents */
+.toc { list-style: none; padding: 0; margin: 4mm 0 0; }
+.toc > li { margin: 0 0 3.6mm; break-inside: avoid; }
+.toc a { color: inherit; text-decoration: none; }
+.toc .toc__ch { display: flex; align-items: baseline; gap: 4mm; font: 700 11.5pt var(--text); border-top: 0.6pt solid var(--rule); padding-top: 2.6mm; }
+.toc .toc__ch .num { font: 800 15pt var(--display); color: var(--foil-ink); width: 8mm; }
+.toc .toc__ch a::after, .toc .toc__sub a::after { content: leader(" ") target-counter(attr(href), page); color: var(--foil-ink); font-weight: 600; }
+.toc .toc__ch a { flex: 1; }
+.toc .toc__subs { list-style: none; margin: 1.2mm 0 0 12mm; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; }
+.toc .toc__sub { font: 400 8.6pt/1.5 var(--text); color: var(--muted); break-inside: avoid; }
+.toc .toc__sub a { display: block; }
+.toc .toc__sub a span { }
+
+/* ---------- Chapter opener ---------- */
+.opener { page: opener; height: 297mm; position: relative; color: #ecede6; break-before: page; }
+.opener__num { position: absolute; left: 24mm; top: 30mm; font: 800 120pt/0.8 var(--display); color: var(--foil); opacity: 0.95; }
+.opener__label { position: absolute; left: 24mm; top: 24mm; font: 600 8.5pt var(--text); letter-spacing: 0.3em; text-transform: uppercase; color: #a7ada3; }
+.opener h1 { position: absolute; left: 24mm; right: 24mm; top: 92mm; font: 800 44pt/0.95 var(--display); margin: 0; color: #ecede6; string-set: chapter content(); bookmark-level: 1; }
+.opener__lede { position: absolute; left: 24mm; width: 122mm; top: 136mm; font: 400 12pt/1.6 var(--text); color: #c6cabf; }
+.opener__list { position: absolute; left: 24mm; right: 24mm; bottom: 26mm; border-top: 0.6pt solid #3a423c; padding-top: 5mm; columns: 2; column-gap: 10mm; font: 500 9pt/1.9 var(--text); color: #a7ada3; list-style: none; margin: 0; }
+.opener__list li::before { content: "— "; color: var(--foil); }
+.opener__art { position: absolute; right: 0; top: 0; width: 100mm; height: 120mm; opacity: 0.55; }
+
+/* ---------- Body typography ---------- */
+h2 { font: 800 21pt/1.05 var(--display); letter-spacing: 0.01em; margin: 0 0 3.5mm; color: var(--ink); bookmark-level: 2; break-after: avoid; }
+h2.section { break-before: page; }
+h2 + .lede { margin-top: 0; }
+h3 { font: 700 12.2pt/1.3 var(--text); margin: 7mm 0 2.2mm; bookmark-level: none; break-after: avoid; }
+h4 { font: 700 9pt/1.3 var(--text); letter-spacing: 0.08em; text-transform: uppercase; color: var(--foil-ink); margin: 5mm 0 1.6mm; bookmark-level: none; break-after: avoid; }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+.lede { font-size: 11.6pt; line-height: 1.55; color: #2c322e; margin-bottom: 5mm; max-width: 150mm; }
+a { color: var(--foil-ink); text-decoration: none; }
+strong { font-weight: 700; }
+em { font-style: normal; font-weight: 600; color: #2c322e; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin-bottom: 1.2mm; }
+code, .cmd { font-family: var(--mono); font-size: 0.86em; background: var(--tint); border: 0.5pt solid var(--rule); border-radius: 1.2mm; padding: 0.1mm 1.2mm; white-space: nowrap; }
+.ui { font-weight: 700; color: var(--ink); }            /* a button or label on screen */
+.ui-btn { font-weight: 700; border: 0.6pt solid #b9b4a4; border-radius: 1mm; padding: 0 1.3mm; background: #fff; white-space: nowrap; }
+.kbd { font-family: var(--mono); font-size: 0.86em; border: 0.6pt solid #b9b4a4; border-bottom-width: 1.4pt; border-radius: 1mm; padding: 0 1.2mm; }
+.muted { color: var(--muted); }
+.small { font-size: 8.8pt; }
+.keep { break-inside: avoid; }
+
+/* Where the action happens */
+.where { display: inline-block; font: 700 7pt/1 var(--text); letter-spacing: 0.12em; text-transform: uppercase; padding: 1.2mm 2mm 1mm; border-radius: 1mm; vertical-align: 0.6mm; margin-right: 1.5mm; }
+.where--web { background: var(--ground); color: var(--foil); }
+.where--game { background: #2f5f33; color: #e8f4e3; }
+.where--auto { background: var(--info-tint); color: var(--info); border: 0.5pt solid #c8d3ea; }
+.where--op { background: var(--foil-tint); color: var(--foil-ink); border: 0.5pt solid #e5d3a8; }
+.where--dev { background: #eee; color: #444; border: 0.5pt solid #ccc; }
+
+/* ---------- Task pattern ---------- */
+.task { margin: 6mm 0 5mm; padding-top: 1mm; }
+.task > h3 { margin-top: 0; font-size: 13pt; }
+.task > h3 .where { vertical-align: 1mm; }
+.task__what { color: #2c322e; margin-bottom: 3mm; }
+.before { background: var(--tint); border-radius: 1.6mm; padding: 2.6mm 4mm 1.4mm; margin: 0 0 3.4mm; break-inside: avoid; }
+.before::before { content: "Before you begin"; display: block; font: 700 7.5pt var(--text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.2mm; }
+.before ul { margin: 0; padding-left: 4.5mm; }
+.before li { margin-bottom: 0.8mm; }
+
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 3.5mm; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 0 10mm; margin: 0 0 2.4mm; min-height: 6.4mm; break-inside: avoid; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: -0.3mm; width: 6.4mm; height: 6.4mm; border-radius: 50%; background: var(--ground); color: var(--foil); font: 700 8.6pt/6.4mm var(--text); text-align: center; }
+ol.steps > li ul { margin-top: 1.2mm; }
+
+.outcome { display: flex; gap: 4mm; margin: 0 0 3mm; break-inside: avoid; }
+.outcome > div { flex: 1; border-left: 2pt solid var(--ok); padding: 0.6mm 0 0.6mm 3.2mm; }
+.outcome > div.ifnot { border-left-color: var(--danger); }
+.outcome > div.see { border-left-color: var(--foil); }
+.outcome h5 { font: 700 7.5pt var(--text); letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 1mm; color: var(--muted); }
+.outcome p, .outcome ul { font-size: 9.4pt; margin-bottom: 1mm; }
+
+/* ---------- Callouts ---------- */
+.note, .warn, .stop, .tip, .auto, .dev { border-radius: 1.6mm; padding: 3mm 4mm 2mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; font-size: 9.6pt; }
+.note > :last-child, .warn > :last-child, .stop > :last-child, .tip > :last-child, .auto > :last-child, .dev > :last-child { margin-bottom: 1mm; }
+.note::before, .warn::before, .stop::before, .tip::before, .auto::before, .dev::before { display: block; font: 700 7.5pt var(--text); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 1mm; }
+.note { background: var(--info-tint); } .note::before { content: "Good to know"; color: var(--info); }
+.tip { background: var(--ok-tint); } .tip::before { content: "Tip"; color: var(--ok); }
+.warn { background: var(--warn-tint); } .warn::before { content: "Be careful"; color: var(--warn); }
+.stop { background: var(--danger-tint); border-left: 2.4pt solid var(--danger); } .stop::before { content: "Cannot be undone"; color: var(--danger); }
+.auto { background: #fff; border: 0.6pt solid var(--rule); } .auto::before { content: "Happens automatically"; color: var(--info); }
+.dev { background: #f1f1ee; border: 0.6pt dashed #b8b8b0; } .dev::before { content: "Ask your developer"; color: #444; }
+
+/* ---------- Figures ---------- */
+figure { margin: 4mm 0 5mm; break-inside: avoid; }
+figcaption { font: 400 8.6pt/1.45 var(--text); color: var(--muted); margin-top: 2mm; }
+figcaption b { color: var(--ink); font-weight: 700; }
+.shot .frame { position: relative; border-radius: 1.8mm; overflow: hidden; border: 0.6pt solid #2a302b; background: var(--ground); }
+.shot .frame img { display: block; width: 100%; }
+.shot .mark { position: absolute; border: 1.6pt solid var(--foil); border-radius: 1mm; box-shadow: 0 0 0 1.2pt rgba(16,19,17,0.55); }
+.shot .pin { position: absolute; width: 5.6mm; height: 5.6mm; margin: -2.8mm 0 0 -2.8mm; border-radius: 50%; background: var(--foil); color: var(--ground); font: 700 8pt/5.6mm var(--text); text-align: center; box-shadow: 0 0 0 1pt var(--ground); }
+.shot.w-50 { width: 50%; } .shot.w-60 { width: 60%; } .shot.w-66 { width: 66%; } .shot.w-75 { width: 75%; } .shot.w-85 { width: 85%; } .shot.w-40 { width: 40%; } .shot.w-33 { width: 33%; }
+.shot.center { margin-left: auto; margin-right: auto; }
+.illus .frame { border: 0.6pt solid var(--rule); border-radius: 1.8mm; background: #fff; padding: 3mm; }
+.illus .label { display: inline-block; font: 700 6.8pt var(--text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.5mm; }
+.diagram svg, .illus svg { display: block; width: 100%; height: auto; }
+
+.side { display: flex; gap: 6mm; align-items: flex-start; break-inside: avoid; }
+.side > .txt { flex: 1.15; }
+.side > figure { flex: 1; margin-top: 0; }
+.side.narrow > figure { flex: 0.7; }
+
+/* ---------- Tables ---------- */
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4.5mm; font-size: 9.2pt; break-inside: auto; }
+th { text-align: left; font: 700 7.4pt var(--text); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 0.9pt solid var(--ink); padding: 1.6mm 2.4mm 1.4mm 0; }
+td { border-bottom: 0.5pt solid var(--rule); padding: 1.9mm 2.4mm 1.9mm 0; vertical-align: top; }
+tr { break-inside: avoid; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-size: 8.8pt; }
+table.compact td { padding: 1.3mm 2.4mm 1.3mm 0; }
+
+/* ---------- Checklists ---------- */
+ul.checklist { list-style: none; padding: 0; margin: 1mm 0 4mm; }
+ul.checklist > li { position: relative; padding: 1.5mm 0 1.5mm 8mm; border-bottom: 0.5pt solid var(--rule); margin: 0; break-inside: avoid; }
+ul.checklist > li::before { content: ""; position: absolute; left: 0.4mm; top: 2.1mm; width: 3.8mm; height: 3.8mm; border: 1pt solid var(--ink); border-radius: 0.8mm; background: #fff; }
+ul.checklist > li .where { margin-left: 1mm; }
+.checkgroup { break-inside: avoid; margin-bottom: 3mm; }
+.checkgroup h4 { margin-top: 3mm; }
+
+/* ---------- Panels, grids ---------- */
+.cols { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 5mm; break-inside: avoid; margin: 2mm 0 4mm; }
+.cols > * { min-width: 0; }
+.card { border: 0.6pt solid var(--rule); border-radius: 2mm; padding: 3.4mm 4mm 2.2mm; background: #fff; break-inside: avoid; }
+.card h4 { margin-top: 0; }
+.card p, .card li { font-size: 9.3pt; }
+.card.dark { background: var(--ground); color: #dfe1d9; border-color: var(--ground); }
+.card.dark h4 { color: var(--foil); }
+
+.stat { font: 800 26pt/1 var(--display); color: var(--foil-ink); }
+
+/* Event header strip */
+.event-head { display: flex; gap: 5mm; align-items: stretch; margin: 0 0 5mm; break-inside: avoid; }
+.event-head .facts { flex: 1; background: var(--ground); color: #dfe1d9; border-radius: 2mm; padding: 3.4mm 4.4mm; font-size: 9pt; }
+.event-head .facts dl { margin: 0; display: grid; grid-template-columns: 30mm 1fr; row-gap: 1.2mm; }
+.event-head .facts dt { color: var(--foil); font-weight: 700; font-size: 7.6pt; letter-spacing: 0.1em; text-transform: uppercase; padding-top: 0.5mm; }
+.event-head .facts dd { margin: 0; }
+
+/* Ten-point event guide numbering */
+.evstep { display: flex; gap: 3.4mm; align-items: baseline; margin: 6mm 0 2mm; break-after: avoid; }
+.evstep .n { font: 800 15pt/1 var(--display); color: var(--foil-ink); min-width: 7mm; }
+.evstep h3 { margin: 0; }
+
+/* Troubleshooting Q&A */
+.qa { border-top: 0.6pt solid var(--rule); padding: 3.2mm 0 1mm; break-inside: avoid; }
+.qa > h3 { margin: 0 0 1.6mm; font-size: 11.6pt; }
+.qa > h3::before { content: "“"; color: var(--foil-ink); font: 800 16pt/0 var(--display); margin-right: 1mm; vertical-align: -1.2mm; }
+.qa > h3::after { content: "”"; color: var(--foil-ink); font: 800 16pt/0 var(--display); margin-left: 0.6mm; vertical-align: -1.2mm; }
+.qa ol.steps { margin-bottom: 1.6mm; }
+
+/* Glossary */
+dl.gloss { margin: 0; columns: 2; column-gap: 8mm; }
+dl.gloss > div { break-inside: avoid; margin-bottom: 2.6mm; }
+dl.gloss dt { font-weight: 700; }
+dl.gloss dd { margin: 0; font-size: 9pt; color: #2c322e; }
+
+/* Status chip samples (mirror the website) */
+.chip { display: inline-block; font: 600 7.6pt/1 var(--text); padding: 1mm 1.8mm 0.9mm; border-radius: 0.8mm; border: 0.7pt solid; white-space: nowrap; }
+.chip--ok { color: #237a35; border-color: #58b868; background: #eef8ef; }
+.chip--wait { color: #35538f; border-color: #7e97cc; background: #eef2fa; }
+.chip--warn { color: #8a5f00; border-color: #d9b052; background: #fdf6e3; }
+.chip--error { color: #a8321f; border-color: #e18a79; background: #fdeeea; }
+.chip--neutral { color: #4d534e; border-color: #aeb3ac; background: #f4f4f1; }
+.keep { break-inside: avoid; }
+.pin-ref { display: inline-block; min-width: 4.2mm; height: 4.2mm; line-height: 4.2mm; border-radius: 2.1mm; background: var(--foil); color: var(--ground); font: 700 7pt/4.2mm var(--text); text-align: center; vertical-align: 0.3mm; padding: 0 0.6mm; }
+ul.cols-list { columns: 2; column-gap: 8mm; }
+ul.cols-list li { break-inside: avoid; }
+.card.dark .ui, .card.dark strong { color: #fff; }
+.card.center { text-align: center; } .card p.big { font: 800 20pt/1 var(--display); color: var(--foil-ink); margin: 1mm 0 1.5mm; }
+p.small { font-size: 8pt; color: var(--muted); }
+a.pg { color: var(--foil-ink); font-weight: 700; text-decoration: none; }
+a.pg::after { content: target-counter(attr(href), page); }
+.side > table { flex: none; width: 48%; margin-top: 0; }
+pre { margin: 2mm 0 3.5mm; }
+pre code { display: block; white-space: pre; padding: 2mm 3mm; line-height: 1.55; }
+table { table-layout: fixed; }
+/* WeasyPrint won't break between adjacent nowrap code runs; let long runs wrap. */
+li code, .card code, p code, dd code { display: inline-block; line-height: 1.25; }
+td code { white-space: normal; }
+pre code { white-space: pre; }

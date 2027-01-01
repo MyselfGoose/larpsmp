@@ -1,0 +1,261 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">5</div>
+  <h1 data-num="5">Understanding the economy</h1>
+  <p class="opener__lede">How money enters, moves and leaves the competition, and how to check, change and correct it.</p>
+  <ul class="opener__list"><li>Wallets and team wealth</li><li>Where money comes from</li><li>Kills, with examples</li><li>The rescue</li><li>Payments and auctions</li><li>Giving, taking and setting money</li><li>Kill money switches</li><li>Who can see what</li><li>Checking the history</li><li>Correcting mistakes</li></ul>
+</section>
+
+<h2>Wallets and team wealth</h2>
+<p class="lede">Each competitor has one wallet, counted in whole dollars. A wallet can never go below $0. A team’s wealth is the sum of its members’ wallets, and the richest team at the final cutoff wins.</p>
+<div class="side">
+  <div class="txt">
+    <p>Players see their numbers on the <strong>sidebar</strong> on the right of their Minecraft screen, which updates as money moves:</p>
+    <ul>
+      <li><strong>Team Money</strong>: their team’s wealth.</li>
+      <li><strong>Wallet</strong>: their own balance.</li>
+      <li><strong>TOP TEAMS</strong>: all three teams, richest first.</li>
+      <li><strong>TOP PLAYERS</strong>: the three richest players.</li>
+    </ul>
+    <p>If you hide team totals (see “Who can see what”), the sidebar shows only the wallet and the top players.</p>
+    <p>Players can also type <code>/balance</code>, <code>/team</code> or <code>/top teams</code>, <code>/top money</code> and <code>/top kills</code>.</p>
+  </div>
+  <figure class="illus">
+    <svg viewBox="0 0 240 260" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <rect x="0" y="0" width="240" height="260" fill="#5d7b3b"/>
+      <rect x="0" y="0" width="240" height="260" fill="url(#grass)" opacity=".5"/>
+      <defs><pattern id="grass" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#6c8d45"/><rect width="8" height="8" fill="#5b7a39"/><rect x="8" y="8" width="8" height="8" fill="#789c4c"/></pattern></defs>
+      <rect x="70" y="20" width="160" height="222" fill="#000" opacity=".55"/>
+      <g font-size="10" fill="#fff">
+        <text x="150" y="36" text-anchor="middle" fill="#ffd34d" font-weight="700">Team Money</text>
+        <text x="78" y="54" fill="#e5e5e5">$1,130</text>
+        <text x="78" y="74" fill="#ffd34d" font-weight="700">Wallet</text>
+        <text x="78" y="90" fill="#e5e5e5">$420</text>
+        <text x="78" y="106" fill="#777">··········</text>
+        <text x="78" y="122" fill="#ffd34d" font-weight="700">TOP TEAMS</text>
+        <text x="78" y="138"><tspan fill="#ff6b5b">1. Red</tspan></text><text x="224" y="138" text-anchor="end">$1,240</text>
+        <text x="78" y="152"><tspan fill="#8fa2ff">2. Blue</tspan></text><text x="224" y="152" text-anchor="end">$1,130</text>
+        <text x="78" y="166"><tspan fill="#ffd84a">3. Yellow</tspan></text><text x="224" y="166" text-anchor="end">$980</text>
+        <text x="78" y="182" fill="#777">··········</text>
+        <text x="78" y="198" fill="#ffd34d" font-weight="700">TOP PLAYERS</text>
+        <text x="78" y="214">1. rex</text><text x="224" y="214" text-anchor="end">$510</text>
+        <text x="78" y="228">2. ana</text><text x="224" y="228" text-anchor="end">$420</text>
+      </g>
+    </svg>
+    <figcaption><b>Illustration: the in-game sidebar.</b> Drawn from the game’s real labels, with practice numbers.</figcaption>
+  </figure>
+</div>
+
+<h2>Where money comes from, and where it goes</h2>
+<p>Some things <strong>create</strong> new money, some only <strong>move</strong> money that already exists, and one <strong>removes</strong> it from the teams. Knowing which is which helps you spot a mistake.</p>
+<table>
+  <thead><tr><th style="width:42mm">Source</th><th>Amount (standard)</th><th style="width:22mm">Effect</th><th style="width:26mm">Who</th></tr></thead>
+  <tbody>
+    <tr><td>Starting money</td><td>$200, once per competitor</td><td>Creates</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td>Capture reward</td><td>$50 shared by the capturing team</td><td>Creates</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td>Rescue</td><td>$25 to every competitor</td><td>Creates</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td>Gladiators prizes</td><td>$125 to the winning team, $50 to second</td><td>Creates</td><td><span class="where where--web">You press Pay out</span></td></tr>
+    <tr><td>Finale egg delivery</td><td>$50 to the delivering team</td><td>Creates</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td>Admin gifts and prizes</td><td>Whatever you give</td><td>Creates</td><td><span class="where where--web">You</span></td></tr>
+    <tr><td>Kills</td><td>$15–$40, from the victim’s side to the killer</td><td>Moves</td><td><span class="where where--auto">Automatic</span></td></tr>
+    <tr><td>Player payments (<code>/pay</code>)</td><td>Whatever the player sends</td><td>Moves</td><td>Players</td></tr>
+    <tr><td>Auction winning bids</td><td>The winning bid, paid to the auction host</td><td>Removes</td><td>Players</td></tr>
+    <tr><td>Finale kit (<code>/finale kit</code>)</td><td>$10</td><td>Removes</td><td>Players</td></tr>
+    <tr><td>Admin take</td><td>Whatever you take</td><td>Removes</td><td><span class="where where--web">You</span></td></tr>
+  </tbody>
+</table>
+<p>Shared amounts are split as evenly as possible in whole dollars. When they don’t divide exactly, the extra dollars rotate between members from one payout to the next. For example, a $50 capture reward for four players pays $13, $13, $12 and $12, and the next one starts the extra dollars with someone else. No money is ever lost to rounding.</p>
+
+<h2>Kills</h2>
+<p>When a competitor is killed by a player from <strong>another team</strong>, the server takes a <strong>death price</strong> from the victim and gives it to the killer. The price depends only on the <strong>victim’s</strong> tier:</p>
+<div class="cols">
+  <div class="card center"><h4>Tier 1</h4><p class="big">$40</p></div>
+  <div class="card center"><h4>Tier 2</h4><p class="big">$30</p></div>
+  <div class="card center"><h4>Tier 3</h4><p class="big">$20</p></div>
+  <div class="card center"><h4>Tier 4</h4><p class="big">$15</p></div>
+</div>
+<ul>
+  <li><strong>Who gets the credit:</strong> the last player to hit the victim in the 60 seconds before they died. This includes knocking someone into lava or off a cliff, arrows, tamed pets, TNT they lit and lava they placed.</li>
+  <li><strong>No money moves</strong> for teammate kills (friendly fire), for deaths with no attacker in the last 60 seconds, or when kill money is switched off.</li>
+  <li><strong>If the victim can’t pay it all</strong>, their teammates cover the rest, even if they are offline.</li>
+</ul>
+
+<h3>Example 1: an ordinary kill</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 600 110" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="k1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <rect x="0" y="10" width="200" height="90" rx="6" fill="#eef1fb" stroke="#c9d1ee"/>
+    <text x="14" y="32" font-size="9" font-weight="700" fill="#35538f" letter-spacing="1">VICTIM · BLUE · TIER 1</text>
+    <text x="14" y="58" font-size="12" font-weight="700">ana</text>
+    <text x="14" y="82" font-size="11" font-family="SplineMono">$120 → <tspan font-weight="700">$80</tspan></text>
+    <rect x="400" y="10" width="200" height="90" rx="6" fill="#fbece9" stroke="#efc3bb"/>
+    <text x="414" y="32" font-size="9" font-weight="700" fill="#a8321f" letter-spacing="1">KILLER · RED</text>
+    <text x="414" y="58" font-size="12" font-weight="700">rex</text>
+    <text x="414" y="82" font-size="11" font-family="SplineMono">$300 → <tspan font-weight="700">$340</tspan></text>
+    <path d="M210 55 L390 55" stroke="#8a6520" stroke-width="2" marker-end="url(#k1)"/>
+    <text x="300" y="46" text-anchor="middle" font-size="14" font-weight="800" font-family="Shoulders" fill="#8a6520">$40</text>
+    <text x="300" y="74" text-anchor="middle" font-size="8.5" fill="#5b625c">tier 1 death price</text>
+  </svg>
+  <figcaption><b>Blue loses $40 and Red gains $40.</b> No new money: it only moves.</figcaption>
+</figure>
+
+<h3>Example 2: the victim can’t afford it</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="k2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <rect x="0" y="0" width="230" height="150" rx="6" fill="#eef1fb" stroke="#c9d1ee"/>
+    <text x="14" y="20" font-size="9" font-weight="700" fill="#35538f" letter-spacing="1">BLUE TEAM · VICTIM IS TIER 1</text>
+    <g font-size="10">
+      <text x="14" y="44" font-weight="700">ana (victim)</text><text x="216" y="44" text-anchor="end" font-family="SplineMono">$15 → $0</text><text x="216" y="56" text-anchor="end" font-size="8" fill="#5b625c">pays $15</text>
+      <text x="14" y="76">kai</text><text x="216" y="76" text-anchor="end" font-family="SplineMono">pays a share</text>
+      <text x="14" y="96">mira</text><text x="216" y="96" text-anchor="end" font-family="SplineMono">pays a share</text>
+      <text x="14" y="116">tom (offline)</text><text x="216" y="116" text-anchor="end" font-family="SplineMono">pays a share</text>
+      <text x="14" y="138" font-size="8.5" fill="#5b625c">The three teammates cover the missing $25 between them.</text>
+    </g>
+    <rect x="400" y="30" width="200" height="90" rx="6" fill="#fbece9" stroke="#efc3bb"/>
+    <text x="414" y="52" font-size="9" font-weight="700" fill="#a8321f" letter-spacing="1">KILLER · RED</text>
+    <text x="414" y="76" font-size="12" font-weight="700">juno</text>
+    <text x="414" y="100" font-size="11" font-family="SplineMono">receives the full $40</text>
+    <path d="M240 75 L390 75" stroke="#8a6520" stroke-width="2" marker-end="url(#k2)"/>
+    <text x="315" y="66" text-anchor="middle" font-size="14" font-weight="800" font-family="Shoulders" fill="#8a6520">$40</text>
+  </svg>
+  <figcaption><b>The victim pays what they have; teammates cover the rest.</b> If a teammate runs out too, the others cover their part.</figcaption>
+</figure>
+
+<h2>The rescue</h2>
+<p>A team that runs too low could never recover, so LarpSMP has a safety net. <strong>Before</strong> a death payment is taken, the server checks whether it would leave the victim’s team with <strong>less than $40</strong>. If so, a <strong>rescue</strong> happens first: every competitor on every team receives $25 ($100 per team of four, $300 across the server). Then the kill is paid as normal.</p>
+<h3>Example 3: a kill that triggers a rescue</h3>
+<figure class="diagram">
+  <svg viewBox="0 0 600 140" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="k3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <g font-size="10">
+      <rect x="0" y="0" width="180" height="140" rx="6" fill="#fff" stroke="#e2dfd3"/>
+      <text x="12" y="20" font-size="9" font-weight="700" fill="#5b625c" letter-spacing="1">1 · CHECK</text>
+      <text x="12" y="44">Yellow’s wealth: <tspan font-weight="700">$50</tspan></text>
+      <text x="12" y="62">Victim: tier 2, price <tspan font-weight="700">$30</tspan></text>
+      <text x="12" y="80">$50 − $30 = <tspan font-weight="700" fill="#a8321f">$20</tspan></text>
+      <text x="12" y="98">That is below $40, so…</text>
+      <rect x="210" y="0" width="180" height="140" rx="6" fill="#e6f2e3" stroke="#b9d9b1"/>
+      <text x="222" y="20" font-size="9" font-weight="700" fill="#2f5f33" letter-spacing="1">2 · RESCUE</text>
+      <text x="222" y="44">Every competitor <tspan font-weight="700">+$25</tspan></text>
+      <text x="222" y="62">Red, Blue and Yellow</text>
+      <text x="222" y="80">each <tspan font-weight="700">+$100</tspan></text>
+      <text x="222" y="98">Yellow is now <tspan font-weight="700">$150</tspan></text>
+      <rect x="420" y="0" width="180" height="140" rx="6" fill="#fff" stroke="#e2dfd3"/>
+      <text x="432" y="20" font-size="9" font-weight="700" fill="#5b625c" letter-spacing="1">3 · KILL PAID</text>
+      <text x="432" y="44">Victim’s side pays <tspan font-weight="700">$30</tspan></text>
+      <text x="432" y="62">Killer gains <tspan font-weight="700">$30</tspan></text>
+      <text x="432" y="80">Yellow ends on <tspan font-weight="700">$120</tspan></text>
+      <path d="M184 70 L206 70" stroke="#8a6520" stroke-width="2" marker-end="url(#k3)"/>
+      <path d="M394 70 L416 70" stroke="#8a6520" stroke-width="2" marker-end="url(#k3)"/>
+    </g>
+  </svg>
+  <figcaption><b>One rescue per death, at most.</b> It adds $300 of new money to the competition, and the kill is then paid in full.</figcaption>
+</figure>
+<div class="auto"><p>Rescues are only triggered by deaths. Payments, auctions and admin changes never trigger one.</p></div>
+
+<h2>Payments and auctions</h2>
+<ul>
+  <li><strong>Payments.</strong> Players pay each other with <code>/pay &lt;player&gt; &lt;amount&gt;</code>. Paying a teammate doesn’t change team wealth. The rules forbid paying another team, but the game doesn’t block it, so watch the ledger and act if it happens.</li>
+  <li><strong>Auctions.</strong> The winner of a lot pays with <code>/auction pay</code>, which sends the winning bid to the <strong>auction host</strong> account. Because the host is a spectator, that money leaves the competition. See Chapter 6.</li>
+</ul>
+
+<h2>Giving, taking and setting money</h2>
+<p>You will adjust balances to award prizes you have announced, or to correct genuine mistakes. Every change is recorded with your name and reason.</p>
+<div class="task">
+  <h3>Give or take money</h3>
+  <div class="task__what"><p>Adds money to, or removes money from, one player’s wallet.</p></div>
+  <div class="before"><p>Amounts over $100, or more than $100 moved by you in 10 minutes, need a fresh email code (Chapter 2).</p></div>
+  <div class="side narrow">
+    <div class="txt">
+      <ol class="steps">
+        <li>Open <span class="ui">Economy</span> (or a player page › <strong>Give, take or set balance</strong>).</li>
+        <li>In <strong>Adjust a balance</strong>, choose <strong>Give</strong> or <strong>Take</strong> <span class="pin-ref">1</span>.</li>
+        <li>Choose the <strong>Player</strong> <span class="pin-ref">2</span>. The list shows each player’s balance and team.</li>
+        <li>Type the <strong>Amount ($)</strong> <span class="pin-ref">3</span> in whole dollars.</li>
+        <li>Type a <strong>Reason</strong> <span class="pin-ref">4</span>. It is required, and it is shown in the audit log.</li>
+        <li>Check the preview <span class="pin-ref">5</span>: the balance before and after.</li>
+        <li>Press <strong>Give money</strong> or <strong>Take money</strong> <span class="pin-ref">6</span>.</li>
+      </ol>
+    </div>
+    <figure class="shot" data-shot="money-give-filled" data-marks="1,2,3,4,5,6"><figcaption>Giving juno $10.</figcaption></figure>
+  </div>
+  <div class="outcome">
+    <div class="see"><p><span class="chip chip--ok">Done</span> under the form, and the new balance in the player list.</p></div>
+    <div class="ifnot"><p>“That wallet only has $…”: you tried to take more than they have. “Not sent, needs a fresh email code”: confirm it’s you, then press the button again. “Competition is frozen”: the bank has closed (Chapter 7).</p></div>
+  </div>
+</div>
+
+<div class="task">
+  <h3>Set a balance to an exact amount</h3>
+  <div class="task__what"><p>Replaces a player’s balance with the amount you type. Use it sparingly: Give and Take leave a clearer history.</p></div>
+  <div class="before"><p>Always needs a fresh email code.</p></div>
+  <ol class="steps">
+    <li>In <strong>Adjust a balance</strong>, choose <strong>Set to</strong>.</li>
+    <li>Choose the <strong>Player</strong>, type the <strong>New balance ($)</strong> and a <strong>Reason</strong>.</li>
+    <li>Check the preview, then press <strong>Set balance</strong>.</li>
+  </ol>
+  <figure class="shot w-50 center" data-shot="money-set-stepup" data-marks="1"><figcaption><b>Set to without a fresh code.</b> The website stops it (<b>Not sent</b>) and offers <b>Confirm with an email code</b>.</figcaption></figure>
+</div>
+
+<div class="warn"><p><strong>If you are a competing admin</strong>, the standard safety rules stop you changing your own balance, and ask for an email code before you change a teammate’s. Ask another admin to do it. See Chapter 8.</p></div>
+
+<h2>Kill money and rewards</h2>
+<p>The <strong>Kill money and rewards</strong> panel on <span class="ui">Economy</span> has five forms. Most competitions only ever need the first and third.</p>
+<figure class="shot" data-shot="economy-killmoney"><figcaption><b>Kill money and rewards</b> on the Economy page.</figcaption></figure>
+<table>
+  <thead><tr><th style="width:40mm">Form</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Kill money (global)</strong></td><td>The master switch. <em>Off</em> means no kill anywhere moves money, and no rescues happen. Leave it <em>On</em> unless you have a reason.</td></tr>
+    <tr><td><strong>Per-player override</strong></td><td>Forces kill money on or off for deaths of one player, whatever the global setting says. Useful if a player’s deaths shouldn’t count for a while (for example, while helping you build).</td></tr>
+    <tr><td><strong>Kill reward by victim tier</strong></td><td>Changes the death price for a tier: type the <em>Victim tier (1-4)</em> and the <em>Reward ($)</em>, then press <strong>Set reward</strong>. It applies to deaths from now on; past kills don’t change.</td></tr>
+    <tr><td><strong>Event kill money</strong></td><td>Switches kill money for the players registered in one event. Ace Hunt and Gladiators already handle this by themselves, so you won’t normally need it.</td></tr>
+    <tr><td><strong>Event participant</strong></td><td>Adds or removes a player from an event’s kill-money group. Only needed for events you invent yourself.</td></tr>
+  </tbody>
+</table>
+<p>When more than one setting applies, the <strong>victim’s</strong> per-player override wins, then an event they are registered in, then the global switch.</p>
+<div class="auto"><p>During the <strong>Ace Hunt</strong> and <strong>Gladiators</strong>, kills between participants move no money and don’t count on <code>/top kills</code>. During the <strong>finale</strong>, kills pay as normal.</p></div>
+
+<h2>Who can see what</h2>
+<p>The <strong>Public visibility</strong> panel decides what visitors to the website, and players in Minecraft, can see. Each change takes effect straight away.</p>
+<figure class="shot" data-shot="economy-visibility"><figcaption><b>Public visibility</b> on the Economy page.</figcaption></figure>
+<table>
+  <thead><tr><th style="width:36mm">Form</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Team totals</strong></td><td>Shows or hides team wealth on the public site and the in-game sidebar. While team totals are hidden, player balances and the amounts in the public ledger are hidden too (a rule on the Policy page, on by default), so visitors can’t add them up.</td></tr>
+    <tr><td><strong>All player balances</strong></td><td>Shows or hides every player’s balance publicly.</td></tr>
+    <tr><td><strong>One player</strong></td><td>Hides or shows a single player’s balance. (You can also do this on the Accounts page or the player page with <strong>Balance visibility</strong>.)</td></tr>
+  </tbody>
+</table>
+<div class="note"><p>Hiding one player’s balance isn’t foolproof while team totals are visible: someone could work it out from the team total minus the teammates. Admins always see every balance.</p></div>
+
+<h2>Checking the history</h2>
+<p>Every money change is recorded. Where to look depends on your question:</p>
+<table>
+  <thead><tr><th>Question</th><th style="width:64mm">Where to look</th></tr></thead>
+  <tbody>
+    <tr><td>“Why did my balance change?” from one player</td><td>Their player page › <strong>Recent ledger</strong></td></tr>
+    <tr><td>“What happened in the last hour?”</td><td>The public <strong>Ledger</strong> page on the website</td></tr>
+    <tr><td>“Which admin changed this, and why?”</td><td><span class="ui">Audit log</span>: filter by actor, or <em>Action starts with</em> <code>money</code></td></tr>
+    <tr><td>“Did my request go through?”</td><td><span class="ui">Commands</span></td></tr>
+    <tr><td>“Who is richest right now?”</td><td><span class="ui">Economy</span> › <strong>Balances</strong>, or <span class="ui">Overview</span> › <strong>Team wealth</strong></td></tr>
+  </tbody>
+</table>
+<figure class="shot" data-shot="audit-page" data-marks="1"><figcaption><b>The Audit log</b>, filtered by actor. <b>1</b> Filters: Origin, Actor, Action starts with.</figcaption></figure>
+
+<h2>Correcting a mistake</h2>
+<div class="task">
+  <h3>Undo a wrong money change</h3>
+  <div class="task__what"><p>There is no “undo” button. To reverse a change, make the opposite change with a clear reason.</p></div>
+  <ol class="steps">
+    <li>Find the wrong change in the player’s <strong>Recent ledger</strong> or the <span class="ui">Audit log</span>. Note the amount and the time.</li>
+    <li>Make the opposite change: <strong>Take</strong> what was wrongly given, or <strong>Give</strong> what was wrongly taken.</li>
+    <li>In <strong>Reason</strong>, say what you are correcting, for example “Reverses double capture prize at 19:42”.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>The player’s balance is back to what it should be, and the ledger shows both entries.</p></div>
+    <div class="ifnot"><p>If the wrong change was a kill or a rescue, decide first whether it really was wrong. Kills follow fixed rules, and players may have seen the result. If many players are affected, or the bank has closed, contact your developer.</p></div>
+  </div>
+</div>
+<div class="tip"><p>Post a short note in your players’ chat or announcements when you correct money, so nobody is surprised by a changed balance.</p></div>

@@ -1,0 +1,259 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">2</div>
+  <h1 data-num="2">Getting started</h1>
+  <p class="opener__lede">Get your account, sign in to the administration centre, and learn to read what it tells you.</p>
+  <ul class="opener__list"><li>Creating accounts</li><li>Becoming an administrator</li><li>Signing in</li><li>Finding your way around</li><li>Confirming it’s you</li><li>How requests work</li><li>Admins and operators</li><li>The Overview page</li><li>What needs your developer</li></ul>
+</section>
+
+<h2>How accounts are created</h2>
+<p class="lede">Everybody (players, spectators and administrators) has the same kind of LarpSMP account. Accounts can only be created inside Minecraft, the first time someone joins the server.</p>
+<p>When someone joins, the server shows a <strong>Login</strong> window before they enter the world. New players press <strong>Sign up</strong>, choose a username and password, and confirm their email address with a six-digit code. The same username and password then work on the website.</p>
+
+<div class="side">
+  <figure class="illus">
+    <svg viewBox="0 0 300 250" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <rect x="0" y="0" width="300" height="250" rx="4" fill="#2b2b2b"/>
+      <rect x="0" y="0" width="300" height="250" rx="4" fill="url(#dirt)" opacity=".35"/>
+      <defs><pattern id="dirt" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#3a2d22"/><rect width="6" height="6" fill="#4a3a2c"/><rect x="6" y="6" width="6" height="6" fill="#33281e"/></pattern></defs>
+      <text x="150" y="26" text-anchor="middle" font-size="13" fill="#e8c15a" font-weight="700">Sign up</text>
+      <text x="150" y="44" text-anchor="middle" font-size="8" fill="#c8c8c8">Username must be 3-16 characters: letters, numbers, or underscore.</text>
+      <g font-size="8.5" fill="#e6e6e6">
+        <text x="50" y="66">Username</text><rect x="50" y="70" width="200" height="20" fill="#000" stroke="#a0a0a0"/>
+        <text x="50" y="106">Email</text><rect x="50" y="110" width="200" height="20" fill="#000" stroke="#a0a0a0"/>
+        <text x="50" y="146">Password</text><rect x="50" y="150" width="200" height="20" fill="#000" stroke="#a0a0a0"/>
+      </g>
+      <rect x="50" y="186" width="200" height="20" fill="#6f6f6f" stroke="#1c1c1c"/><text x="150" y="200" text-anchor="middle" font-size="9" fill="#7ee07e">Create account</text>
+      <rect x="50" y="212" width="200" height="20" fill="#6f6f6f" stroke="#1c1c1c"/><text x="150" y="226" text-anchor="middle" font-size="9" fill="#eee">Back to login</text>
+    </svg>
+    <figcaption><b>Illustration: the in-game sign-up window.</b> Drawn from the game’s real wording; your server may look slightly different.</figcaption>
+  </figure>
+  <div class="txt">
+    <h4>The rules for a new account</h4>
+    <ul>
+      <li>Usernames are 3–16 characters: letters, numbers or underscore.</li>
+      <li>Passwords are 8–64 characters.</li>
+      <li>Each email address can have only one account.</li>
+      <li>The email code is entered in the <strong>Verify email</strong> window. <strong>Resend code</strong> sends a new one.</li>
+      <li>Players have 10 minutes to finish before the server disconnects them. They can simply rejoin and carry on.</li>
+    </ul>
+    <h4>Forgotten details</h4>
+    <p>On the Login window, <strong>Forgot password</strong> opens <strong>Account recovery</strong>, where a player can choose <strong>Change password</strong> or <strong>Find username</strong>. Both send a code to the account’s email.</p>
+    <div class="warn"><p>Every account needs a real email address the player can read. Sign-up codes, recovery codes and your own security codes all arrive by email. If codes stop arriving for everyone, contact your developer: email delivery is their job.</p></div>
+  </div>
+</div>
+
+<div class="note"><p>A new account is neither a competitor nor a spectator yet. It has no role until you give it one (Chapter 4). The Overview page reminds you about accounts that still have no role.</p></div>
+
+<h2>Becoming an administrator</h2>
+<p>Administrator powers are attached to an account, and they stay until someone removes them. You never switch them on or off for a session.</p>
+<table>
+  <thead><tr><th style="width:44mm">Situation</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td><strong>The very first administrator</strong> on a new server</td><td>Your developer runs <code>/larp op &lt;username&gt;</code> in the server console. Make your account in Minecraft first, then give them your exact username. <span class="where where--dev">Developer</span></td></tr>
+    <tr><td><strong>Every administrator after that</strong></td><td>Any administrator can appoint more from the website: <span class="ui">Administrators</span> › <strong>Make someone an admin</strong>. See Chapter 8.</td></tr>
+    <tr><td><strong>A server operator</strong> (the most senior level)</td><td>Only your developer can create one, from the server console with <code>/larp serverop &lt;username&gt;</code>. <span class="where where--dev">Developer</span></td></tr>
+  </tbody>
+</table>
+<div class="tip"><p>Ask your developer to make at least one trusted owner a server operator before the competition starts. Closing the bank and publishing the results both need an operator (Chapter 7).</p></div>
+
+<div class="task">
+  <h3>Sign in to the website</h3>
+  <div class="task__what"><p>Open the administration centre with your LarpSMP account.</p></div>
+  <div class="before"><p>You have a LarpSMP account that has administrator powers, and you know the website address.</p></div>
+  <div class="side narrow">
+    <div class="txt">
+      <ol class="steps">
+        <li>Open the LarpSMP website and choose <strong>Sign in</strong> in the top-right corner.</li>
+        <li>Type your username or email in <strong>Username or email</strong> <span class="pin-ref">1</span>.</li>
+        <li>Type your password in <strong>Password</strong> <span class="pin-ref">2</span>.</li>
+        <li>Press <strong>Sign in</strong> <span class="pin-ref">3</span>.</li>
+      </ol>
+    </div>
+    <figure class="shot" data-shot="login" data-marks="1,2,3"><figcaption>The sign-in page.</figcaption></figure>
+  </div>
+  <div class="outcome">
+    <div class="see"><p>Administrators go straight to the administration centre’s <strong>Overview</strong> page. Other players go to their own portal.</p></div>
+    <div class="ifnot"><p>“Invalid” message: check the spelling and try again. Forgotten password: reset it in Minecraft with <strong>Forgot password</strong>. You land on your player portal instead: your account isn’t an administrator. Ask another administrator or your developer.</p></div>
+  </div>
+</div>
+<div class="note"><p>The sign-in page says “run <code>/register</code>” to create an account. That wording is out of date: new players create accounts with the <strong>Sign up</strong> button when they join the server, as described above.</p></div>
+
+<p>If you are also playing, you can reach the administration centre from your player portal: choose the <strong>Operations</strong> tab <span class="pin-ref">2</span>. Your username in the top corner <span class="pin-ref">1</span> takes you back to your portal.</p>
+<figure class="shot" data-shot="portal-admin" data-marks="1,2"><figcaption><b>The player portal of an administrator who also competes.</b> The Operations tab appears only for administrators.</figcaption></figure>
+
+<h2>Finding your way around</h2>
+<div class="side narrow">
+  <figure class="shot w-33" data-shot="ops-rail"><figcaption>The menu on the left of every page.</figcaption></figure>
+  <div class="txt">
+    <p>Every page of the administration centre has the same menu down the left side. It is grouped by job:</p>
+    <table class="compact">
+      <tbody>
+        <tr><td style="width:24mm"><strong>Console</strong></td><td><span class="ui">Overview</span> (the home page), <span class="ui">Audit log</span> (who did what), <span class="ui">Commands</span> (every request you sent) and <span class="ui">Administrators</span>.</td></tr>
+        <tr><td><strong>People</strong></td><td><span class="ui">Accounts</span> (every player) and <span class="ui">Teams</span>.</td></tr>
+        <tr><td><strong>Money</strong></td><td><span class="ui">Economy</span>: balances, kill rewards and what the public can see.</td></tr>
+        <tr><td><strong>Events</strong></td><td>One page per event: <span class="ui">Capture</span>, <span class="ui">Auction</span>, <span class="ui">Ace Hunt</span>, <span class="ui">Gladiators</span>, <span class="ui">Finale</span>.</td></tr>
+        <tr><td><strong>Competition</strong></td><td><span class="ui">Schedule &amp; cutoff</span>. Server operators also see <span class="ui">Policy</span>.</td></tr>
+      </tbody>
+    </table>
+    <p>Across the top is the <strong>status bar</strong>. Check it first whenever something seems odd.</p>
+  </div>
+</div>
+
+<figure class="shot w-75 center" data-shot="ops-statusbar-split" data-marks="1,2"><figcaption><b>The status bar</b>, shown in two halves: the left end (top) and the right end (bottom). <b>1</b> The server’s health. <b>2</b> Your name, your level, and whether you have confirmed it’s you.</figcaption></figure>
+<table class="compact">
+  <thead><tr><th style="width:38mm">You see</th><th>It means</th></tr></thead>
+  <tbody>
+    <tr><td><span class="chip chip--ok">Server online</span></td><td>The game server is running and talking to the website. If it says the server is offline, nothing you press will happen until it is back.</td></tr>
+    <tr><td><strong>Processor</strong></td><td>The part of the server that carries out your requests. It should read <em>running</em>.</td></tr>
+    <tr><td><strong>Players</strong></td><td>How many people are online in Minecraft right now.</td></tr>
+    <tr><td><strong>TPS</strong></td><td>How smoothly the game is running. 20 is perfect; below about 15 players will notice lag.</td></tr>
+    <tr><td><strong>Queue</strong></td><td>Requests waiting to be carried out. It is normally 0 or 1.</td></tr>
+    <tr><td><strong>Money frozen</strong></td><td>Appears once the bank has closed (Chapter 7). No money can change after this.</td></tr>
+    <tr><td><strong>Signed in as …</strong></td><td>Your username and level (Admin or Operator), followed by <strong>Verify for sensitive actions</strong> or the time left on your confirmation.</td></tr>
+  </tbody>
+</table>
+
+<div class="task">
+  <h3>Confirm it’s you (email code)</h3>
+  <div class="task__what"><p>Some actions are big enough that the website asks you to prove you are really you, even though you are signed in. You do this once, and it lasts 30 minutes in that browser.</p></div>
+  <div class="before"><p>You can open the email inbox for your LarpSMP account. The game server must be online, because it sends the email.</p></div>
+  <div class="side narrow">
+    <div class="txt">
+      <ol class="steps">
+        <li>Choose <strong>Verify for sensitive actions</strong> in the status bar. Or, when a form says <em>“This action needs a fresh email code”</em>, choose <strong>Confirm with an email code</strong>.</li>
+        <li>Press <strong>Email me a code</strong> <span class="pin-ref">1</span>.</li>
+        <li>Open the email from LarpSMP and copy the six-digit code.</li>
+        <li>Type it in <strong>Enter the code</strong> <span class="pin-ref">2</span> and press <strong>Verify</strong>.</li>
+      </ol>
+    </div>
+    <figure class="shot" data-shot="verify-before" data-marks="1,2"><figcaption>The “Confirm it’s you” page.</figcaption></figure>
+  </div>
+  <div class="outcome">
+    <div class="see"><p>The status bar says <strong>Verified for sensitive actions</strong> with the minutes left.</p></div>
+    <div class="ifnot"><p>No email after a few minutes: check spam, then press the button again. You can ask for up to 6 codes an hour. If no codes arrive for anyone, contact your developer.</p></div>
+  </div>
+</div>
+
+<p>Actions that <strong>always</strong> need a fresh code:</p>
+<ul class="cols-list">
+  <li>Making or removing an administrator</li>
+  <li>Setting a balance to an exact amount</li>
+  <li>Deleting a team</li>
+  <li>Preparing, beginning or stopping the Ace Hunt</li>
+  <li>Opening Gladiators and paying out its prizes</li>
+  <li>Starting, stopping or skipping a stage of the finale</li>
+  <li>Scheduling the cutoff, closing the bank, publishing results</li>
+  <li>Changing the Policy page</li>
+</ul>
+<p>Giving or taking money needs a code when the amount is over $100, or once you have moved more than $100 in 10 minutes. Forms that need one say <em>“Needs a fresh email code (30 min)”</em> beside the button, so you know before you press it.</p>
+
+<h2>How your requests work</h2>
+<p>Every button in the administration centre sends a <strong>request</strong> to the game server. The server checks the request against the rules, carries it out and reports back. A small status box appears under the form you used:</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 120" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <g font-size="10">
+      <rect x="0" y="30" width="100" height="44" rx="5" fill="#fff" stroke="#e2dfd3"/><text x="50" y="50" text-anchor="middle" font-weight="700">You press</text><text x="50" y="64" text-anchor="middle" fill="#5b625c" font-size="9">a button</text>
+      <rect x="140" y="30" width="100" height="44" rx="5" fill="#eef1fb" stroke="#c9d1ee"/><text x="190" y="50" text-anchor="middle" font-weight="700">Queued</text><text x="190" y="64" text-anchor="middle" fill="#5b625c" font-size="9">waiting its turn</text>
+      <rect x="280" y="30" width="100" height="44" rx="5" fill="#eef1fb" stroke="#c9d1ee"/><text x="330" y="50" text-anchor="middle" font-weight="700">Running</text><text x="330" y="64" text-anchor="middle" fill="#5b625c" font-size="9">server working</text>
+      <rect x="420" y="4" width="180" height="32" rx="5" fill="#e6f2e3" stroke="#b9d9b1"/><text x="432" y="24" font-weight="700" fill="#2f5f33">Done</text><text x="470" y="24" font-size="9" fill="#2f5f33">it happened</text>
+      <rect x="420" y="44" width="180" height="32" rx="5" fill="#fbeee0" stroke="#efcfa6"/><text x="432" y="64" font-weight="700" fill="#8a4a12">Rejected</text><text x="486" y="64" font-size="9" fill="#8a4a12">refused, nothing changed</text>
+      <rect x="420" y="84" width="180" height="32" rx="5" fill="#f8e3e1" stroke="#e7b7b2"/><text x="432" y="104" font-weight="700" fill="#8e2a22">Failed</text><text x="474" y="104" font-size="9" fill="#8e2a22">went wrong, see message</text>
+      <path d="M102 52 L136 52" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M242 52 L276 52" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M382 52 L398 52 L398 20 L416 20" fill="none" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M398 52 L398 60 L416 60" fill="none" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M398 60 L398 100 L416 100" fill="none" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ar)"/>
+    </g>
+  </svg>
+  <figcaption><b>The life of a request.</b> Most requests go from Queued to Done in a second or two.</figcaption>
+</figure>
+
+<div class="side narrow">
+  <figure class="shot" data-shot="money-give-done" data-marks="1"><figcaption>A finished request: <b>Done</b>.</figcaption></figure>
+  <div class="txt">
+    <table class="compact">
+      <thead><tr><th style="width:30mm">Status</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip chip--ok">Done</span></td><td>Nothing. It worked. Some requests add a short message, such as “Capture stopped (quarry).”</td></tr>
+        <tr><td><span class="chip chip--wait">Queued</span> <span class="chip chip--wait">Running</span></td><td>Wait a moment. A queued request can still be cancelled on the <span class="ui">Commands</span> page.</td></tr>
+        <tr><td><span class="chip chip--warn">Rejected</span></td><td>The server refused it and <strong>nothing changed</strong>. The message says why, for example “Competition is frozen”.</td></tr>
+        <tr><td><span class="chip chip--error">Failed</span></td><td>Something went wrong. Read the message, then check the thing you were changing before you try again.</td></tr>
+        <tr><td><span class="chip chip--neutral">Expired</span></td><td>The server didn’t pick it up within a few minutes (for example, it stopped just after you sent it). Nothing happened. Send it again once the server is online.</td></tr>
+        <tr><td><span class="chip chip--neutral">Cancelled</span></td><td>You or another admin cancelled it before it ran.</td></tr>
+        <tr><td><span class="chip chip--warn">Unknown outcome</span></td><td>The server stopped part-way. <strong>Don’t send it again yet.</strong> Check the result first (Chapter 9).</td></tr>
+        <tr><td><span class="chip chip--warn">Not sent</span></td><td>The website stopped it before it reached the server: usually it needs an email code, or the server is offline. Nothing happened. The message under it says why.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h3>Buttons that ask twice</h3>
+<div class="side narrow">
+  <div class="txt">
+    <p>Buttons with serious effects (removing someone from a team, stopping an event, closing the bank) don’t act on the first press. The first press changes the button to <strong>Confirm: …</strong> <span class="pin-ref">1</span> and shows what will happen <span class="pin-ref">2</span>. Press it again to go ahead, or <strong>Cancel</strong> to back out.</p>
+    <p>Most forms also have a <strong>Reason</strong> box. It is usually optional, but whatever you write is saved in the audit log with your name. A few words (“fixing double prize”) will help anyone checking later, including you.</p>
+  </div>
+  <figure class="shot" data-shot="confirm-armed" data-marks="1,2"><figcaption>A button waiting for confirmation.</figcaption></figure>
+</div>
+
+<h2>Admins and operators</h2>
+<p>There are two levels of administrator. Both are chosen per account and kept until removed.</p>
+<div class="cols">
+  <div class="card">
+    <h4>Administrator (Admin)</h4>
+    <p>Runs the competition day to day.</p>
+    <ul>
+      <li>Accounts, teams, captains and tiers</li>
+      <li>Balances and kill rewards</li>
+      <li>Every event</li>
+      <li>The schedule and time zone</li>
+      <li>Making and removing other admins</li>
+    </ul>
+  </div>
+  <div class="card dark">
+    <h4>Server operator (Operator)</h4>
+    <p>Everything an admin can do, plus the final and safety-critical jobs:</p>
+    <ul>
+      <li>Scheduling the final cutoff</li>
+      <li>Closing the bank now</li>
+      <li>Publishing the results</li>
+      <li>The <span class="ui">Policy</span> page (limits on admins)</li>
+      <li>Can’t be removed from the website</li>
+    </ul>
+  </div>
+</div>
+<p>Admins who are also competing face extra safety rules, described in Chapter 8. For example, by default they can’t change their own balance.</p>
+
+<h2>The Overview page</h2>
+<p>The Overview is the first page you see. It is a summary of the whole competition, and the place to start every session.</p>
+<figure class="shot" data-shot="ops-overview" data-marks="1,2,3,4"><figcaption><b>The Overview page.</b> <b>1</b> Status bar. <b>2</b> Menu. <b>3</b> Needs attention. <b>4</b> One tile per event, plus the competition itself.</figcaption></figure>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:36mm"><strong>Needs attention</strong></td><td>Things to sort out, such as accounts with no role yet, teams without a captain, or a closed bank whose results aren’t published. When the list is empty, nothing needs you.</td></tr>
+    <tr><td><strong>Coming up</strong></td><td>The next entries from your schedule, with shortcuts to common pages.</td></tr>
+    <tr><td><strong>Event tiles</strong></td><td>Each event shows <span class="chip chip--neutral">Idle</span> or <span class="chip chip--ok">Live</span>. The Competition tile shows <em>Running</em>, <em>Bank closed</em> or <em>Results out</em>.</td></tr>
+    <tr><td><strong>Team wealth</strong></td><td>Every team’s total right now, with its captain.</td></tr>
+    <tr><td><strong>Server</strong></td><td>When the server last checked in (<em>Heartbeat</em>), the plugin version, the request processor and any warnings.</td></tr>
+    <tr><td><strong>Recent commands</strong></td><td>The latest requests from any admin and how they ended.</td></tr>
+  </tbody>
+</table>
+<figure class="shot w-75 center" data-shot="ops-wealth"><figcaption><b>Team wealth and Server panels</b> on the Overview page.</figcaption></figure>
+
+<h2>What needs your developer</h2>
+<p>Almost everything in this handbook is yours to do. These jobs aren’t, because they need access to the server’s machine or its files. Ask your developer in good time, ideally before the competition week.</p>
+<table>
+  <thead><tr><th>Job</th><th style="width:60mm">Why it needs the developer</th></tr></thead>
+  <tbody>
+    <tr><td>Making the first administrator</td><td>Only possible from the server console.</td></tr>
+    <tr><td>Making or removing a server operator</td><td>Only possible from the server console.</td></tr>
+    <tr><td>Changing prize amounts: capture reward, Gladiators prizes, finale egg reward, finale kit price, starting money</td><td>These live in the server’s settings file.</td></tr>
+    <tr><td>Changing event timings: capture speeds, Ace Hunt length, finale stage and egg times</td><td>These live in the server’s settings file. Some only change after a restart.</td></tr>
+    <tr><td>Restarting the server or the website</td><td>Needs access to the machine.</td></tr>
+    <tr><td>Email problems: no one receives codes</td><td>Email delivery is set up by the developer.</td></tr>
+    <tr><td>Backups, and restoring data after a serious mistake</td><td>Needs direct access to the database.</td></tr>
+    <tr><td>Correcting money after the bank has closed</td><td>The website has no way to do this.</td></tr>
+  </tbody>
+</table>

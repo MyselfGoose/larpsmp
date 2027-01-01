@@ -1,0 +1,110 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">9</div>
+  <h1 data-num="9">Monitoring and troubleshooting</h1>
+  <p class="opener__lede">How to spot trouble early, what to do about the common problems, and when to call your developer.</p>
+  <ul class="opener__list"><li>Three places to look</li><li>The Needs attention list</li><li>Website problems</li><li>Money questions</li><li>Player and account problems</li><li>When to contact your developer</li></ul>
+</section>
+
+<h2>Three places to look</h2>
+<p class="lede">Almost every problem shows up in one of these three places. Check them in this order.</p>
+<div class="cols">
+  <div class="card"><h4>1 · The status bar</h4><p>Is the server online? Is the processor running? Is TPS near 20? Is the queue near 0?</p></div>
+  <div class="card"><h4>2 · Needs attention</h4><p>On the Overview. The server’s own list of things that look wrong.</p></div>
+  <div class="card"><h4>3 · Commands</h4><p>Did your request finish? Look for <em>Failed</em>, <em>Expired</em> and <em>Needs a check</em>.</p></div>
+</div>
+
+<h2>The Needs attention list</h2>
+<p>Each message on the Overview has a meaning and a fix:</p>
+<table>
+  <thead><tr><th style="width:68mm">Message</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>“The game server has never reported in” / “stopped responding …s ago”</td><td>The Minecraft server is off or has lost contact. Nothing you send will run. Contact your developer if it lasts more than a couple of minutes.</td></tr>
+    <tr><td>“The command processor is … not running”</td><td>Requests will queue but not run. Contact your developer.</td></tr>
+    <tr><td>“The server is lagging (… TPS)”</td><td>Consider pausing the current event. If it continues, contact your developer.</td></tr>
+    <tr><td>“Server warning: …”</td><td>Read the warning. If you don’t understand it, pass it to your developer.</td></tr>
+    <tr><td>“… with an unknown outcome”</td><td>See “A request says Unknown outcome” below.</td></tr>
+    <tr><td>“A command has been queued for …s”</td><td>The server isn’t picking up requests. Check the status bar.</td></tr>
+    <tr><td>“… failed in the last 24 hours” / “expired unrun”</td><td>Open <span class="ui">Commands</span>, read what failed, check the thing it was meant to change, and send it again if needed.</td></tr>
+    <tr><td>“No server operator exists”</td><td>Ask your developer to appoint one (<code>/larp serverop</code>). Needed for the end of the competition.</td></tr>
+    <tr><td>“… with no role yet”, “without a team”, “without a tier”, “team(s) without a captain”</td><td>Finish the roster (Chapter 4).</td></tr>
+    <tr><td>“… competitor(s) with an unverified email”</td><td>Ask those players to finish verifying their email in Minecraft. They need it to recover their account.</td></tr>
+    <tr><td>“The final cutoff is in …”</td><td>A reminder. Pay remaining prizes now (Chapter 7).</td></tr>
+    <tr><td>“The final cutoff has passed but the bank has not closed.”</td><td>Contact your developer: the server should have closed the bank by itself.</td></tr>
+    <tr><td>“Money is frozen on the server but the competition is not closed.”</td><td>Contact your developer.</td></tr>
+    <tr><td>“The bank is closed but the results are not published yet.”</td><td>An operator should publish the results (Chapter 7).</td></tr>
+  </tbody>
+</table>
+
+<h2>Website problems</h2>
+<div class="qa"><h3>I pressed a button and nothing happened</h3>
+  <ol class="steps">
+    <li>Look under the form for the status box. <em>Queued</em> or <em>Running</em>: wait a few seconds.</li>
+    <li>Check the status bar. If the server is offline, the website refuses the request with “The game server isn’t responding, so nothing was sent.” Wait until it shows <em>Server online</em>, then try again.</li>
+    <li>Open <span class="ui">Commands</span> and find your request to see how it ended.</li>
+  </ol>
+</div>
+<div class="qa"><h3>A request says “Rejected”</h3><p>The server refused it and <strong>nothing changed</strong>. The message says why, for example “A capture is already active”, “Competition is frozen” or “That wallet only has $40”. Fix the cause and try again.</p></div>
+<div class="qa"><h3>A request says “Not sent”</h3><p>The website stopped it before it reached the server, so nothing changed. Read the message under it. Most often it is “This action needs a fresh email code”: choose <strong>Confirm with an email code</strong>, verify, then press the button again. It also happens when the server is offline, when your account isn’t allowed to do that action, or when a box in the form is filled in wrongly.</p></div>
+<div class="qa"><h3>A request says “Unknown outcome”</h3>
+  <p>The server stopped part-way, for example during a restart, so the website can’t tell whether it happened.</p>
+  <ol class="steps">
+    <li><strong>Don’t press the button again yet.</strong></li>
+    <li>Check the thing it was meant to change: the player’s balance and ledger, the team, or the event’s Live state.</li>
+    <li>Only if it clearly didn’t happen, send it again.</li>
+  </ol>
+</div>
+<div class="qa"><h3>A request says “Applied, not saved”</h3><p>The change happened in the game, but the server couldn’t store the result in its records. On the Commands page this shows as “Done, not saved”. Check the result, and tell your developer so they can look at the server’s storage.</p></div>
+<div class="qa"><h3>I don’t get the email code</h3><p>Check spam and wait a minute, then press <strong>Email me a code</strong> again. You can ask for 6 codes an hour. The server must be online to send one. If nobody receives codes, email delivery is down: contact your developer.</p></div>
+<div class="qa"><h3>I can’t see the Policy page or the cutoff controls</h3><p>Those are for server operators only. Ask your developer to make you an operator, or ask an existing operator to do that action for you.</p></div>
+<div class="qa"><h3>I was signed out</h3><p>Sign in again. If your admin role was removed, you will land on your player portal instead; ask another admin.</p></div>
+
+<h2>Money questions</h2>
+<div class="qa"><h3>“I killed someone but didn’t get paid”</h3>
+  <ul>
+    <li>Was the victim on the killer’s own team? Teammate kills pay nothing.</li>
+    <li>Was it during the Ace Hunt or Gladiators? Those kills pay nothing.</li>
+    <li>Did the victim die more than 60 seconds after the last hit, or from something with no attacker? Nothing is paid.</li>
+    <li>Is kill money switched off globally, or for that victim? Check <span class="ui">Economy</span> › <strong>Current settings</strong>.</li>
+    <li>Is the victim or the killer a spectator, or is the victim without a team? Those kills move no money.</li>
+  </ul>
+  <p>Check the killer’s and victim’s <strong>Recent ledger</strong> on their player pages.</p>
+</div>
+<div class="qa"><h3>“My balance went down and I don’t know why”</h3><p>Open their player page › <strong>Recent ledger</strong>. Common causes: a teammate was killed and the victim couldn’t cover the death price, they paid for an auction lot, or they bought a finale kit.</p></div>
+<div class="qa"><h3>“Everyone got $25 out of nowhere”</h3><p>That was a <strong>rescue</strong>: a death would have left a team below $40 (Chapter 5). It is automatic and correct.</p></div>
+<div class="qa"><h3>A team paid another team</h3><p>The game doesn’t block it, but it is against the rules. Decide on a fair response, and reverse it with Take and Give if needed, writing the reason.</p></div>
+<div class="qa"><h3>I gave money to the wrong person</h3><p>Take it back from them and give it to the right person, with a reason on both (Chapter 5).</p></div>
+
+<h2>Player and account problems</h2>
+<div class="qa"><h3>A player can’t log in to Minecraft</h3><p>They can use <strong>Forgot password</strong> on the Login window to reset it, or <strong>Find username</strong> if they forgot their username. Both send a code to their email. They have 10 minutes to finish before the server disconnects them; they can just rejoin.</p></div>
+<div class="qa"><h3>A player never received the sign-up code</h3><p>Ask them to check spam and press <strong>Resend code</strong>. If several players have the same problem, contact your developer.</p></div>
+<div class="qa"><h3>A player doesn’t appear on the team or standings</h3><p>Check the Accounts list: they need to be a <strong>competitor on a team</strong>. Spectators and accounts with no role don’t appear.</p></div>
+<div class="qa"><h3>A player thinks someone else used their account</h3><p>On their player page, use <strong>Sign out everywhere</strong>, then ask them to change their password in Minecraft. Check their <strong>Recent ledger</strong> for payments they didn’t make.</p></div>
+<div class="qa"><h3>A player is stuck (in a wall, out of bounds, lost items)</h3><p>During an event, the event usually puts things right when it ends (Ace Hunt, Gladiators and the finale all return players). Outside events, help them in Minecraft. You can’t move players from the website.</p></div>
+
+<div class="keep">
+<h2>When to contact your developer</h2>
+<p>Handle everything in this handbook yourself. Contact your developer when:</p>
+<ul class="checklist">
+  <li>The server shows offline for more than a couple of minutes, or the processor isn’t running.</li>
+  <li>The server lags badly (TPS well below 15) for a long time.</li>
+  <li>Nobody is receiving email codes.</li>
+  <li>A request shows <em>Applied, not saved</em>, or you have several <em>Unknown outcome</em> requests.</li>
+  <li>You need a new server operator or the first admin.</li>
+  <li>You want to change prize amounts, event timings or other settings in the server’s file.</li>
+  <li>The finale world isn’t loaded, or player gear wasn’t restored after an event.</li>
+  <li>The cutoff passed but the bank didn’t close.</li>
+  <li>A serious mistake is found after the bank has closed.</li>
+  <li>Something looks wrong and none of the steps in this chapter explain it.</li>
+</ul>
+<div class="tip">
+  <p><strong>Tell your developer:</strong></p>
+  <ul>
+    <li>What you were doing, and the exact time.</li>
+    <li>The exact message you saw, or a screenshot of it.</li>
+    <li>The request’s short ID from the status box or the Commands page (for example <code>2eb4ff0b</code>).</li>
+    <li>What you have already tried.</li>
+  </ul>
+</div>
+</div>

@@ -1,0 +1,259 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">6</div>
+  <h1 data-num="6">Running the events</h1>
+  <p class="opener__lede">Each of the five events, from preparing the area to handing out the prizes, and what to do when something goes wrong.</p>
+  <ul class="opener__list"><li>Before any event</li><li>Capture Points</li><li>Mystery Shulker Auctions</li><li>Ace Hunt</li><li>Gladiators</li><li>The Day 5 finale</li></ul>
+</section>
+
+<h2>Before any event</h2>
+<p class="lede">Every event in this chapter is described in the same ten steps, so you can find the same kind of answer in the same place each time.</p>
+<div class="cols">
+  <div class="card">
+    <h4>The ten steps</h4>
+    <ol>
+      <li>What it is</li><li>What players experience</li><li>Preparing</li><li>Settings</li><li>Starting</li>
+      <li>Watching</li><li>Pausing and stepping in</li><li>Scores and prizes</li><li>How it ends</li><li>When things go wrong</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Rules for every event</h4>
+    <ul>
+      <li><strong>Only one big event at a time.</strong> Ace Hunt, Gladiators and the finale refuse to start while another is live (“Another event is live”). The finale also refuses during a capture.</li>
+      <li><strong>The schedule doesn’t start anything.</strong> You press Start.</li>
+      <li><strong>Check the status bar first.</strong> The server must be online.</li>
+      <li><strong>Most event pages have a Live state panel</strong> on the left and the controls on the right.</li>
+    </ul>
+  </div>
+</div>
+<p>Some event buttons need a fresh email code. Confirm it’s you (Chapter 2) a few minutes before you start, so the code is ready when you need it. It lasts 30 minutes.</p>
+<div class="tip"><p>Join Minecraft yourself during an event, as a spectator if possible. Many problems (a player stuck in a wall, a blocked doorway) are easiest to see from inside the game. You can run an event from the website alone, but you will miss what players see.</p></div>
+
+<!-- ───────────── CAPTURE ───────────── -->
+<h2 class="section">Capture Points</h2>
+<div class="event-head">
+  <div class="facts"><dl>
+    <dt>When</dt><dd>Every day. Two captures of each point per day.</dd>
+    <dt>Where</dt><dd>Three points in the main world: Quarry, Tower and Ruins as standard.</dd>
+    <dt>Prize</dt><dd>$50 to the capturing team, shared by its players.</dd>
+    <dt>Website page</dt><dd><span class="ui">Capture</span></dd>
+    <dt>Email code</dt><dd>Not needed.</dd>
+  </dl></div>
+</div>
+
+<div class="evstep"><span class="n">1</span><h3>What it is</h3></div>
+<p>One capture point is <strong>open</strong> at a time. Teams fight to stand on it. The team with more players on the point slowly fills a progress bar; at 100% that team captures the point and shares $50. The next point then opens straight away, in the order Quarry, Tower, Ruins, Quarry, Tower, Ruins, until every point has been captured twice that day.</p>
+
+<div class="evstep"><span class="n">2</span><h3>What players experience</h3></div>
+<div class="side">
+  <div class="txt">
+    <ul>
+      <li>A chat message when a point opens: <em>“[LarpSMP] Quarry is now open! Capture reward: $50 for your team.”</em></li>
+      <li>A <strong>boss bar</strong> at the top of the screen, shown only to players standing on the point, with the progress, the current owner and the team in the lead.</li>
+      <li>Chat updates at 25%, 50%, 75% and 100%, then <em>“Red captured Quarry! $50 split among the roster.”</em></li>
+      <li>Blocks placed on the point disappear after 30 seconds (they crack for the last 15), so nobody can wall it off.</li>
+      <li>Only players within 3 blocks above the platform count, so towering up doesn’t work.</li>
+    </ul>
+  </div>
+  <figure class="illus">
+    <svg viewBox="0 0 280 120" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <rect x="0" y="0" width="280" height="120" fill="#7aa7d9"/>
+      <rect x="0" y="80" width="280" height="40" fill="#6c8d45"/>
+      <text x="140" y="20" text-anchor="middle" font-size="10" fill="#fff" stroke="#000" stroke-width="0.3">Quarry  45%  owner=Blue  lead=Blue</text>
+      <rect x="40" y="27" width="200" height="6" fill="#2b2b2b"/>
+      <rect x="40" y="27" width="90" height="6" fill="#5b72e6"/>
+      <g opacity=".85"><rect x="110" y="56" width="10" height="24" fill="#3b5bdb"/><rect x="126" y="56" width="10" height="24" fill="#3b5bdb"/><rect x="152" y="56" width="10" height="24" fill="#e03131"/></g>
+    </svg>
+    <figcaption><b>Illustration: the capture boss bar.</b> Here two Blue players outnumber one Red player.</figcaption>
+  </figure>
+</div>
+
+<div class="evstep"><span class="n">3</span><h3>Preparing</h3></div>
+<p>Build each point as a clear platform, then mark it in Minecraft. Stand on one corner of the platform and type the first command, then stand on the opposite corner (a few blocks up) and type the second:</p>
+<pre><code>/larp capture define quarry pos1
+/larp capture define quarry pos2</code></pre>
+<p>Repeat for <code>tower</code> and <code>ruins</code>. To move a point, just define it again. A new name (for example <code>/larp capture define bridge pos1</code>) creates an extra point. <strong>Delete point</strong> on the <span class="ui">Capture</span> page (or <code>/larp capture delete &lt;id&gt;</code>) removes one; captures already completed stay in the history.</p>
+<div class="warn"><p>Points without a defined area are skipped in the rotation. Starting a capture on one directly gives “Point ‘…’ has no region”.</p></div>
+
+<div class="evstep"><span class="n">4</span><h3>Settings</h3></div>
+<p>How fast a point fills depends on the <strong>advantage</strong>: players from the leading team on the point, minus players from the runner-up.</p>
+<div class="side">
+  <table class="compact">
+    <thead><tr><th>Advantage</th><th>Time to capture from 0%</th></tr></thead>
+    <tbody>
+      <tr><td>1 player</td><td>10 minutes</td></tr>
+      <tr><td>2 players</td><td>7 minutes</td></tr>
+      <tr><td>3 players</td><td>5 minutes</td></tr>
+      <tr><td>4 players</td><td>3½ minutes</td></tr>
+    </tbody>
+  </table>
+  <div class="txt">
+    <ul>
+      <li><strong>Tie</strong> (equal players): progress freezes.</li>
+      <li><strong>Empty point</strong>: progress drains back, twice as fast as it fills.</li>
+      <li><strong>Taking over</strong>: a new team must first drain the current owner’s progress to 0% before building its own.</li>
+    </ul>
+  </div>
+</div>
+<div class="dev"><p>These speeds, the $50 reward and the two captures per day live in the server’s settings file. Ask your developer to change them, then press <strong>Reload config</strong>.</p></div>
+
+<div class="evstep"><span class="n">5</span><h3>Starting</h3></div>
+<div class="task">
+  <h3>Start the day’s captures</h3>
+  <div class="task__what"><p>Opens the first eligible point. After each capture, the next point opens by itself.</p></div>
+  <div class="before"><p>No capture is running (Live state says “No capture is running.”), and no finale is live.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Capture</span>.</li>
+    <li>Leave <strong>Point</strong> on <em>Choose…</em> to follow the rotation, or pick a point to start with.</li>
+    <li>Press <strong>Start capture</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p><span class="chip chip--ok">Done</span> with “Capture started at Quarry”. Players see the opening message in chat.</p></div>
+    <div class="ifnot"><p>“A capture is already active on …”: one is running already. “No eligible capture points left for day …”: today’s six captures are done. “already had its 2 captures today”: choose another point.</p></div>
+  </div>
+</div>
+<figure class="shot w-50 center" data-shot="capture-rejected" data-marks="1"><figcaption><b>Start capture</b> and its <b>Done</b> message.</figcaption></figure>
+
+<div class="evstep"><span class="n">6</span><h3>Watching</h3></div>
+<p>The <strong>Live state</strong> panel shows the point, its status, which team is holding it and the progress, and updates by itself. The Overview tile for Capture shows <span class="chip chip--ok">Live</span>. Below the controls, a history lists each completed capture with the time and the winning team. Visitors can follow it on the public Events page.</p>
+<figure class="shot" data-shot="ev-capture-live"><figcaption><b>A running capture.</b> Live state on the left; the controls on the right.</figcaption></figure>
+
+<div class="evstep"><span class="n">7</span><h3>Pausing and stepping in</h3></div>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:30mm"><strong>Pause</strong></td><td>Freezes progress where it is. Players see “Capture paused.” Use it for a lag spike, a rules dispute or a break.</td></tr>
+    <tr><td><strong>Resume</strong></td><td>Carries on from the same progress.</td></tr>
+    <tr><td><strong>Stop</strong></td><td>Ends the current capture <strong>without paying anyone</strong>, after a <strong>Confirm: Stop</strong>. The rotation stops too; press Start capture again later to carry on. A stopped capture doesn’t count towards the day’s two.</td></tr>
+    <tr><td><strong>Reload config</strong></td><td>Reads new capture settings after your developer changes them.</td></tr>
+    <tr><td><strong>Reload spawn config</strong></td><td>Reads the spawn safe zone again, if your developer edited it in the file.</td></tr>
+  </tbody>
+</table>
+<figure class="shot w-50 center" data-shot="capture-stopped"><figcaption><b>After Stop:</b> “Capture stopped (quarry).”</figcaption></figure>
+
+<div class="evstep"><span class="n">8</span><h3>Scores and prizes</h3></div>
+<p>The capturing team’s $50 is split between its players, $13 / $13 / $12 / $12 for a team of four, automatically. Offline team members get their share too. It shows in each player’s ledger as a capture reward.</p>
+
+<div class="evstep"><span class="n">9</span><h3>How it ends</h3></div>
+<p>Each capture ends when a team reaches 100%. The day’s captures end when every point has been captured twice. The count starts again at midnight in the competition’s time zone, and then you press <strong>Start capture</strong> again.</p>
+
+<div class="evstep"><span class="n">10</span><h3>When things go wrong</h3></div>
+<div class="qa"><h3>The bar isn’t moving</h3><p>Check for a tie (equal players from two teams), or for players standing too high or outside the platform edge. Check that the capture isn’t paused.</p></div>
+<div class="qa"><h3>A team walled off the point</h3><p>Placed blocks vanish by themselves after 30 seconds. If something else is blocking it (for example blocks that were part of your build), pause, fix it in Minecraft, then resume.</p></div>
+<div class="qa"><h3>The wrong team got the prize</h3><p>Captures follow fixed rules, so first check the history. If you decide it was genuinely wrong, correct the balances by hand (Chapter 5) and write the reason.</p></div>
+<div class="qa"><h3>The server restarted in the middle</h3><p>The capture is saved and resumes after the restart. Check the Live state panel to make sure.</p></div>
+
+<!-- ───────────── AUCTION ───────────── -->
+<h2 class="section">Mystery Shulker Auctions</h2>
+<div class="event-head">
+  <div class="facts"><dl>
+    <dt>When</dt><dd>Usually Day 2 (you can hold more than one auction).</dd>
+    <dt>Where</dt><dd>Spawn, or an auction hall you build.</dd>
+    <dt>Money</dt><dd>Winning bids leave the competition: they go to the auction host.</dd>
+    <dt>Website page</dt><dd><span class="ui">Auction</span></dd>
+    <dt>Email code</dt><dd>Not needed.</dd>
+  </dl></div>
+</div>
+
+<div class="evstep"><span class="n">1</span><h3>What it is</h3></div>
+<p>You auction <strong>mystery shulker boxes</strong> one at a time. Each box (a <em>lot</em>) has a short public <strong>theme</strong> as a hint, such as “Something Explosive”, but its contents stay secret. Each team has one registered <strong>bidder</strong>. The highest bid wins; the winner pays and you hand over the box.</p>
+
+<div class="evstep"><span class="n">2</span><h3>What players experience</h3></div>
+<div class="side">
+  <div class="txt">
+    <ul>
+      <li>Bidders type <code>/bid &lt;amount&gt;</code> in Minecraft. Each bid must be higher than the last (or at least the starting bid), in whole dollars, and no more than the bidder’s own wallet.</li>
+      <li>Everyone sees the bids in chat.</li>
+      <li>Teammates can fund their bidder with <code>/pay</code>.</li>
+      <li>The winner gets a private message with the amount due, and types <code>/auction pay</code>.</li>
+      <li>Captains choose their bidder on their portal, until the first lot opens.</li>
+    </ul>
+  </div>
+  <figure class="illus">
+    <svg viewBox="0 0 280 110" xmlns="http://www.w3.org/2000/svg" font-family="SplineMono">
+      <rect x="0" y="0" width="280" height="110" rx="3" fill="#1d1f1e"/>
+      <g font-size="8.6">
+        <text x="10" y="22" fill="#55e0e0">[Auction] <tspan fill="#ffcf4a">Lot 2 — "Something Explosive" · start $20</tspan></text>
+        <text x="10" y="40" fill="#55e0e0">[Auction] <tspan fill="#8fa2ff">Blue</tspan><tspan fill="#ffcf4a"> bids $35</tspan></text>
+        <text x="10" y="58" fill="#55e0e0">[Auction] <tspan fill="#ff6b5b">Red</tspan><tspan fill="#ffcf4a"> bids $60</tspan></text>
+        <text x="10" y="76" fill="#55e0e0">[Auction] <tspan fill="#ffcf4a">Final countdown — bidding locked</tspan></text>
+        <text x="10" y="94" fill="#55e0e0">[Auction] <tspan fill="#ffcf4a">Sold to </tspan><tspan fill="#ff6b5b">Red</tspan><tspan fill="#ffcf4a"> for $60 — winner: /auction pay</tspan></text>
+      </g>
+    </svg>
+    <figcaption><b>Illustration: auction messages in chat.</b> The wording follows the game; the exact layout may differ.</figcaption>
+  </figure>
+</div>
+
+<div class="evstep"><span class="n">3</span><h3>Preparing</h3></div>
+<ul class="checklist">
+  <li>Fill the shulker boxes and keep them somewhere only admins can reach. Decide a theme and a starting bid for each.</li>
+  <li>Make sure the <strong>auction host</strong> account exists and is a <strong>spectator</strong>. The standard username is <code>auctionhost</code>.</li>
+  <li>Set the host on <span class="ui">Auction</span> › <strong>Payee</strong>: choose the <strong>Player</strong> and press <strong>Set payee</strong>.</li>
+  <li>Ask each captain to choose their bidder on their portal, or register bidders yourself (step 5).</li>
+  <li>Bring the bidders to spawn, where they can’t hurt each other.</li>
+</ul>
+<div class="stop"><p>Never set a competitor as the payee. Winning bids would then count towards that player’s team.</p></div>
+
+<div class="evstep"><span class="n">4</span><h3>Settings</h3></div>
+<p>Apart from the payee, there are none. You choose each lot’s theme and starting bid as you open it.</p>
+
+<div class="evstep"><span class="n">5</span><h3>Starting</h3></div>
+<div class="task">
+  <h3>Open the auction and register bidders</h3>
+  <ol class="steps">
+    <li>Open <span class="ui">Auction</span> and press <strong>Open session</strong>. The Live state shows the session in <em>setup</em>.</li>
+    <li>For any team without a bidder, use <strong>Register a bidder</strong>: choose the <strong>Player</strong> and press <strong>Register</strong>. One bidder per team.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>The Session panel lists a bidder for every team.</p></div>
+    <div class="ifnot"><p>“Bidders are locked after the first lot opens”: you can’t change bidders once lots have started.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="ev-auction-live" data-marks="1,2"><figcaption><b>An open auction session.</b> <b>1</b> Live state. <b>2</b> Register a bidder.</figcaption></figure>
+
+<div class="task">
+  <h3>Run one lot</h3>
+  <div class="side narrow">
+    <div class="txt">
+      <ol class="steps">
+        <li>In <strong>Current lot</strong>, type the <strong>Theme</strong> and the <strong>Starting bid ($)</strong>, then press <strong>Open lot</strong>. Bidding starts.</li>
+        <li>When bids slow down, press <strong>Start countdown</strong>. No new bids are accepted from now on. Count down out loud in chat or voice.</li>
+        <li>Press <strong>Close lot</strong>. The highest bidder wins and is asked to pay.</li>
+        <li>Wait for the winner to type <code>/auction pay</code>. The lot shows as paid.</li>
+        <li>Hand the shulker box to the winner in Minecraft.</li>
+        <li>Press <strong>Mark delivered</strong>. The lot is finished and the next can open.</li>
+      </ol>
+    </div>
+    <figure class="shot" data-shot="ev-auction-lot"><figcaption>The <b>Current lot</b> and <b>Payee</b> controls.</figcaption></figure>
+  </div>
+  <div class="outcome">
+    <div class="see"><p>The ledger shows the winning bid paid to the auction host.</p></div>
+    <div class="ifnot"><p>“Missing bidders for: …” when opening a lot: register a bidder for those teams first. Nobody bid: closing the lot leaves it unsold.</p></div>
+  </div>
+</div>
+
+<div class="evstep"><span class="n">6</span><h3>Watching</h3></div>
+<p>Live state shows the session status and the current lot, with its high bid. Watch chat in Minecraft for the bids themselves.</p>
+
+<div class="evstep"><span class="n">7</span><h3>Pausing and stepping in</h3></div>
+<div class="task">
+  <h3>The winner can’t or won’t pay</h3>
+  <ol class="steps">
+    <li>Give them a reasonable moment: their teammates may <code>/pay</code> them the difference.</li>
+    <li>Press <strong>Forfeit</strong>, then <strong>Confirm</strong>. The lot is offered to the next-highest earlier bidder who can still afford their own bid, at that bid. Chat announces it.</li>
+    <li>If that bidder doesn’t pay either, press <strong>Forfeit</strong> again. When no earlier bidder can pay, the lot ends unsold.</li>
+  </ol>
+</div>
+<p>There is no pause button. To stop for a while, simply don’t open the next lot.</p>
+
+<div class="evstep"><span class="n">8</span><h3>Scores and prizes</h3></div>
+<p>There is no score: the prize is the box itself. The money paid leaves the competition, which lowers the winning team’s wealth.</p>
+
+<div class="evstep"><span class="n">9</span><h3>How it ends</h3></div>
+<p>When the last lot has been delivered, press <strong>End session</strong> and confirm. The session must not have a lot still waiting (“Finish or resolve the active lot before ending the session”).</p>
+<figure class="shot w-50 center" data-shot="auction-end-armed"><figcaption><b>End session</b> waiting for confirmation.</figcaption></figure>
+
+<div class="evstep"><span class="n">10</span><h3>When things go wrong</h3></div>
+<div class="qa"><h3>A player says “/bid doesn’t work”</h3><p>Only registered bidders can bid (“Only registered auction bidders can use /bid”). Bids above the player’s wallet are refused, and no bids are taken during the countdown.</p></div>
+<div class="qa"><h3>The winner paid with /pay instead</h3><p>A normal <code>/pay</code> never settles an auction win. Ask them to use <code>/auction pay</code>. If they sent money to the host by mistake, correct it by hand (Chapter 5).</p></div>
+<div class="qa"><h3>I gave the wrong box</h3><p>The game only records that you delivered something, not what. Sort it out with the players in Minecraft.</p></div>

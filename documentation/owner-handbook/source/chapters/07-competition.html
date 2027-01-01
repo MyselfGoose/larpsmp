@@ -1,0 +1,160 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">7</div>
+  <h1 data-num="7">Managing the competition</h1>
+  <p class="opener__lede">The public schedule, the week’s progress, and the three final steps: the cutoff, closing the bank and publishing the results.</p>
+  <ul class="opener__list"><li>The public schedule</li><li>Keeping track of the week</li><li>How the competition ends</li><li>Scheduling the final cutoff</li><li>Closing the bank now</li><li>Publishing the results</li><li>Corrections at the end</li></ul>
+</section>
+
+<h2>The public schedule</h2>
+<p class="lede">The schedule is a list of dates and times that you publish for players. It appears on the public Events page and in <strong>Coming up</strong> on your Overview.</p>
+<div class="warn"><p>The schedule is information only. It doesn’t start events and it doesn’t end the competition. An entry of the kind <em>cutoff</em> is just a reminder on the calendar. The real cutoff is set separately (see “Scheduling the final cutoff” below).</p></div>
+
+<div class="task">
+  <h3>Add an entry to the schedule</h3>
+  <div class="task__what"><p>Publishes one day or event on the public calendar.</p></div>
+  <div class="before"><p>The competition time zone is set (Chapter 3).</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Schedule &amp; cutoff</span> and find <strong>Add to schedule</strong>.</li>
+    <li>Choose the <strong>Kind</strong> <span class="pin-ref">1</span>: <em>day</em>, <em>capture</em>, <em>auction</em>, <em>acehunt</em>, <em>gladiators</em>, <em>finale</em>, <em>cutoff</em> or <em>other</em>.</li>
+    <li>Type a <strong>Label</strong> <span class="pin-ref">2</span> that players will read, such as “Gladiators”.</li>
+    <li>Set <strong>Starts</strong> <span class="pin-ref">3</span> and, if you like, <strong>Ends</strong>. Add <strong>Notes</strong> if useful (“Aces sent out at 17:00 for prep”).</li>
+    <li>Press <strong>Add</strong> <span class="pin-ref">4</span>.</li>
+  </ol>
+  <figure class="shot" data-shot="schedule-add-filled" data-marks="1,2,3,4"><figcaption><b>Add to schedule</b>, filled in for Gladiators.</figcaption></figure>
+  <div class="outcome">
+    <div class="see"><p><span class="chip chip--ok">Done</span> and the new row in the Schedule table. The public Events page shows it straight away.</p></div>
+    <div class="ifnot"><p>“End time is before start time.”: fix the Ends time, or leave it empty.</p></div>
+  </div>
+</div>
+<div class="stop"><p><strong>Times are typed in your own computer’s time zone</strong>, and the date box follows your computer’s date format (for example month/day/year on some computers). If you are in a different zone from the competition, convert the times first. Then check the table: it shows every entry in the <em>competition</em> time zone.</p></div>
+
+<h3>Change or remove an entry</h3>
+<p>In the <strong>Schedule</strong> table, press <strong>Edit</strong> on a row, change what you need and press <strong>Save changes</strong>. To remove an entry, press <strong>Delete</strong> and confirm.</p>
+<figure class="shot" data-shot="schedule-table"><figcaption><b>The Schedule table</b> on the practice server: a full week of entries, each with Edit and Delete.</figcaption></figure>
+<figure class="shot" data-shot="public-events"><figcaption><b>The public Events page</b>, showing a live capture above and the schedule on the right.</figcaption></figure>
+
+<h2>Keeping track of the week</h2>
+<p>A simple routine keeps the week under control:</p>
+<div class="cols">
+  <div class="card">
+    <h4>Every session</h4>
+    <ul class="checklist">
+      <li>Status bar: <span class="chip chip--ok">Server online</span>, TPS near 20, Queue near 0.</li>
+      <li><span class="ui">Overview</span> › <strong>Needs attention</strong>.</li>
+      <li><strong>Coming up</strong>: what is next today.</li>
+      <li><span class="ui">Commands</span>: anything <em>Failed</em> or <em>Needs a check</em>?</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Every day</h4>
+    <ul class="checklist">
+      <li>Start the day’s captures.</li>
+      <li>Run the day’s main event (Chapter 6).</li>
+      <li>Skim the public Ledger for anything odd, such as payments between teams.</li>
+      <li>Pay any prizes you announced.</li>
+      <li>Confirm tomorrow’s times with the players.</li>
+    </ul>
+  </div>
+</div>
+<p>The <strong>Competition</strong> tile on the Overview shows where the whole competition stands:</p>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:36mm"><span class="chip chip--neutral">Running</span></td><td>Normal play. Money moves.</td></tr>
+    <tr><td><span class="chip chip--warn">Bank closed</span></td><td>Money is frozen and the result has been recorded, but it isn’t public yet.</td></tr>
+    <tr><td><span class="chip chip--ok">Results out</span></td><td>The final result is public.</td></tr>
+  </tbody>
+</table>
+
+<h2>How the competition ends</h2>
+<p>The competition ends when the <strong>bank closes</strong>. At that moment every balance freezes and the server records the final ranking of the teams. There are two ways to close the bank, and both need a server operator:</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="ce" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <g font-size="10">
+      <rect x="0" y="0" width="180" height="60" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="14" y="24" font-weight="700">A · Schedule the cutoff</text><text x="14" y="42" font-size="8.5" fill="#5b625c">The bank closes by itself at</text><text x="14" y="54" font-size="8.5" fill="#5b625c">the time you set in advance.</text>
+      <rect x="0" y="86" width="180" height="60" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="14" y="110" font-weight="700">B · Close the bank now</text><text x="14" y="128" font-size="8.5" fill="#5b625c">The bank closes the moment</text><text x="14" y="140" font-size="8.5" fill="#5b625c">you confirm.</text>
+      <rect x="230" y="36" width="170" height="74" rx="6" fill="#101311"/><text x="315" y="62" text-anchor="middle" font-weight="700" fill="#c9a04a">The bank closes</text><text x="315" y="80" text-anchor="middle" font-size="8.5" fill="#c6cabf">money frozen for good,</text><text x="315" y="92" text-anchor="middle" font-size="8.5" fill="#c6cabf">ranking recorded</text>
+      <rect x="450" y="36" width="150" height="74" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="525" y="62" text-anchor="middle" font-weight="700">Publish results</text><text x="525" y="80" text-anchor="middle" font-size="8.5" fill="#5b625c">the Final result appears</text><text x="525" y="92" text-anchor="middle" font-size="8.5" fill="#5b625c">on the Standings page</text>
+      <path d="M182 30 L226 64" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ce)"/>
+      <path d="M182 116 L226 84" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ce)"/>
+      <path d="M402 73 L446 73" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ce)"/>
+    </g>
+  </svg>
+  <figcaption><b>Two ways to end, one result.</b> Either way, publishing is a separate last step.</figcaption>
+</figure>
+<div class="stop">
+  <p><strong>Closing the bank can’t be undone.</strong> Once it has closed:</p>
+  <ul>
+    <li>Every money change is refused with “Competition is frozen”: kills, prizes, payments, and your own Give, Take and Set.</li>
+    <li>The cutoff time can’t be changed any more.</li>
+    <li>There is no “reopen” button and no way to correct a balance on the website.</li>
+  </ul>
+  <p>Pay every prize and fix every mistake <strong>before</strong> the bank closes.</p>
+</div>
+<figure class="shot" data-shot="schedule-cutoff" data-marks="1,2,3"><figcaption><b>The final cutoff controls</b>, shown only to server operators: <b>1</b> Schedule the cutoff, <b>2</b> Close the bank now, <b>3</b> Publish results.</figcaption></figure>
+
+<div class="task">
+  <h3>Schedule the final cutoff</h3>
+  <div class="task__what"><p>Sets the exact moment the bank will close by itself. Until then you can change or clear it as often as you like.</p></div>
+  <div class="before"><p>You are a <span class="where where--op">Operator only</span> and have a fresh email code. You have agreed the end time with players, and it leaves room after the finale.</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Schedule &amp; cutoff</span>, find <strong>Schedule the cutoff</strong>.</li>
+    <li>Set <strong>Cutoff at</strong> (in your computer’s time zone, as with the schedule).</li>
+    <li>Press <strong>Save cutoff</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p><strong>Competition state</strong> shows the final cutoff in the competition time zone. The Overview warns you as the time approaches.</p></div>
+    <div class="ifnot"><p>To remove a scheduled cutoff, leave <strong>Cutoff at</strong> empty and press <strong>Save cutoff</strong>. “the cutoff can no longer change”: the bank has already closed.</p></div>
+  </div>
+</div>
+<div class="note"><p>Also add an entry of the kind <em>cutoff</em> to the public schedule, so players can see when it ends. Keep the two times the same.</p></div>
+
+<div class="task">
+  <h3>Close the bank now</h3>
+  <div class="task__what"><p>Ends the competition immediately, for example right after the finale.</p></div>
+  <div class="before"><p>You are a <span class="where where--op">Operator only</span> with a fresh email code. Every prize has been paid, no event is still running, and everyone agrees it is time.</p></div>
+  <div class="side narrow">
+    <div class="txt">
+      <ol class="steps">
+        <li>On <span class="ui">Schedule &amp; cutoff</span>, find <strong>Close the bank now</strong>.</li>
+        <li>Write a <strong>Reason</strong> (“End of Day 5 finale”).</li>
+        <li>Press <strong>Close the bank</strong>.</li>
+        <li>Read “Money freezes for everyone right now. This ends the competition.” and press <strong>Confirm: Close the bank</strong>.</li>
+      </ol>
+    </div>
+    <figure class="shot w-50" data-shot="close-bank-armed"><figcaption>The last step before closing the bank.</figcaption></figure>
+  </div>
+  <div class="outcome">
+    <div class="see"><p>The status bar shows <strong>Money frozen</strong>. The Competition tile says <em>Bank closed</em>, and <strong>Needs attention</strong> reminds you that the results aren’t published yet.</p></div>
+    <div class="ifnot"><p>“Not sent”: get a fresh email code. You don’t see the section at all: your account isn’t a server operator.</p></div>
+  </div>
+</div>
+
+<div class="task">
+  <h3>Publish the results</h3>
+  <div class="task__what"><p>Makes the recorded final ranking public on the Standings page, under <strong>Final result</strong>.</p></div>
+  <div class="before"><p>The bank has closed. You are a <span class="where where--op">Operator only</span> with a fresh email code. Decide whether hidden balances should now be revealed.</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Schedule &amp; cutoff</span>, find <strong>Publish results</strong>.</li>
+    <li>Choose <strong>Reveal hidden balances</strong>: <em>No, keep them hidden</em> or <em>Yes, reveal everything</em>.</li>
+    <li>Press <strong>Publish</strong> and confirm “The result goes public.”</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>The Competition tile says <em>Results out</em>, and the public Standings page shows the final ranking.</p></div>
+    <div class="ifnot"><p>“Results are recorded at the final cutoff. Declare the cutoff first.”: close the bank first. You can publish again to change the reveal choice. There is no way to un-publish.</p></div>
+  </div>
+</div>
+<div class="note"><p>Teams with exactly the same wealth at the close are recorded as tied.</p></div>
+
+<h2>Corrections at the end</h2>
+<p>Because the bank can’t reopen, your last hour matters most. Before the cutoff:</p>
+<ul class="checklist">
+  <li>Pay every announced prize (Ace Hunt, any extras). Check each winner’s ledger.</li>
+  <li>Make sure Gladiators has been paid out.</li>
+  <li>Check <span class="ui">Commands</span> for anything <em>Queued</em>, <em>Failed</em> or <em>Needs a check</em>.</li>
+  <li>Settle any open disputes about kills, payments or auction lots.</li>
+  <li>Make sure no event is still running.</li>
+</ul>
+<div class="dev"><p>If a serious mistake is discovered after the bank has closed, the website can’t fix it. Don’t publish the results. Contact your developer, who can restore a backup or correct the records directly.</p></div>

@@ -1,0 +1,323 @@
+<!-- ───────────── ACE HUNT ───────────── -->
+<h2 class="section">Ace Hunt</h2>
+<div class="event-head">
+  <div class="facts"><dl>
+    <dt>When</dt><dd>Usually Day 3.</dd>
+    <dt>Where</dt><dd>One territory per team, often islands away from the main base area.</dd>
+    <dt>Prize</dt><dd>Points for pride. No money is paid automatically.</dd>
+    <dt>Website page</dt><dd><span class="ui">Ace Hunt</span></dd>
+    <dt>Email code</dt><dd>Needed for Prep, Begin and Stop.</dd>
+  </dl></div>
+</div>
+
+<div class="evstep"><span class="n">1</span><h3>What it is</h3></div>
+<p>Each team picks one player as its <strong>ace</strong>. The aces are sent to their team’s territory and get a few hours to prepare defences. Then the hunt begins: every team sends its other players to hunt <strong>another team’s</strong> ace, while its own ace tries to survive. Teams score points for the order in which they kill their target, and for how long their own ace survives.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 120" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a6520"/></marker></defs>
+    <g font-size="10">
+      <rect x="0" y="20" width="120" height="80" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="60" y="44" text-anchor="middle" font-weight="700">Choose aces</text><text x="60" y="60" text-anchor="middle" font-size="8.5" fill="#5b625c">and who hunts whom</text><text x="60" y="84" text-anchor="middle" font-size="8" fill="#8a6520">Set ace · Cycle pairings</text>
+      <rect x="160" y="20" width="120" height="80" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="220" y="44" text-anchor="middle" font-weight="700">Prep</text><text x="220" y="60" text-anchor="middle" font-size="8.5" fill="#5b625c">aces go to their territory,</text><text x="220" y="72" text-anchor="middle" font-size="8.5" fill="#5b625c">2–3 hours (your choice)</text>
+      <rect x="320" y="20" width="120" height="80" rx="6" fill="#101311"/><text x="380" y="44" text-anchor="middle" font-weight="700" fill="#ecede6">Hunt</text><text x="380" y="60" text-anchor="middle" font-size="8.5" fill="#c6cabf">18 minutes, then a</text><text x="380" y="72" text-anchor="middle" font-size="8.5" fill="#c6cabf">1-minute surface warning</text>
+      <rect x="480" y="20" width="120" height="80" rx="6" fill="#fff" stroke="#e2dfd3"/><text x="540" y="44" text-anchor="middle" font-weight="700">Underground ban</text><text x="540" y="60" text-anchor="middle" font-size="8.5" fill="#5b625c">until every ace</text><text x="540" y="72" text-anchor="middle" font-size="8.5" fill="#5b625c">is dead, or you stop it</text>
+      <path d="M122 60 L156 60" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ah)"/>
+      <path d="M282 60 L316 60" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ah)"/>
+      <path d="M442 60 L476 60" stroke="#8a6520" stroke-width="1.6" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+  <figcaption><b>The shape of the Ace Hunt.</b> You press Prep, then Begin. Everything after that runs by itself.</figcaption>
+</figure>
+
+<div class="evstep"><span class="n">2</span><h3>What players experience</h3></div>
+<ul>
+  <li><strong>At Prep</strong>, aces are teleported to their territory and kept inside it by an invisible border. Everyone else carries on as normal.</li>
+  <li><strong>At Begin</strong>, hunters are teleported into the territory they are hunting. A boss bar shows the timer and points.</li>
+  <li>Participants keep their inventory when they die. A hunter who dies waits 3 minutes in a lock-up box (“You are locked for 180s.”), then returns to the hunt.</li>
+  <li>After 18 minutes: <em>“Surface now — underground will be banned in 60s.”</em> After that minute, anyone below the surface level takes damage and can’t break or place blocks.</li>
+  <li>Nobody can build above a territory’s ceiling, so sky bases don’t work.</li>
+  <li>An ace who dies becomes a spectator. So do the hunters whose target has died; their own ace keeps playing.</li>
+  <li>Kills during the hunt don’t move money and don’t count on <code>/top kills</code>.</li>
+  <li>Players keep the blocks and resources they collect on the map.</li>
+</ul>
+
+<div class="evstep"><span class="n">3</span><h3>Preparing</h3></div>
+<p>Build one territory per team, and a small sealed <strong>lock-up box</strong> (for example bedrock) where dead hunters wait. Then mark them in Minecraft. <code>&lt;team&gt;</code> is the team’s name, such as <code>Blue</code>:</p>
+<table class="compact">
+  <thead><tr><th style="width:74mm">Command</th><th>What it marks</th></tr></thead>
+  <tbody>
+    <tr><td><code>/larp acehunt define &lt;team&gt; pos1</code> and <code>pos2</code></td><td>The team’s territory (a box, two corners).</td></tr>
+    <tr><td><code>/larp acehunt spawn &lt;team&gt; ace</code></td><td>Where that team’s ace arrives at Prep. Stand on the spot.</td></tr>
+    <tr><td><code>/larp acehunt spawn &lt;team&gt; hunter</code></td><td>Where hunters of that territory arrive at Begin and after lock-up.</td></tr>
+    <tr><td><code>/larp acehunt y &lt;team&gt; surface</code></td><td>The surface level: below it is “underground”. Uses your current height, or add a number.</td></tr>
+    <tr><td><code>/larp acehunt y &lt;team&gt; ceiling</code></td><td>The highest level where blocks may be placed.</td></tr>
+    <tr><td><code>/larp acehunt lockup pos1</code>, <code>pos2</code> and <code>spawn</code></td><td>The lock-up box, and the spot inside it where dead hunters appear.</td></tr>
+  </tbody>
+</table>
+<figure class="shot" data-shot="ev-acehunt-setup"><figcaption><b>Set a team’s ace</b>, <b>Clear a team’s ace</b> and <b>Set a pairing</b>, further down the Ace Hunt page.</figcaption></figure>
+
+<div class="evstep"><span class="n">4</span><h3>Settings</h3></div>
+<p>Choose the aces and the pairings on the <span class="ui">Ace Hunt</span> page. You can change them at any time until the hunt is live.</p>
+<ol class="steps">
+  <li><strong>Set a team’s ace</strong>: choose the <strong>Team</strong> and the <strong>Player</strong>, then press <strong>Set ace</strong>. Repeat for every team.</li>
+  <li>Either press <strong>Cycle pairings</strong> to have each team hunt the next team’s ace automatically, or use <strong>Set a pairing</strong> (<em>Hunter team</em> and <em>Target team</em>) for each team.</li>
+</ol>
+<div class="dev"><p>The hunt length (18 minutes), surface warning, lock-up time, underground damage and the point table live in the server’s settings file.</p></div>
+
+<div class="evstep"><span class="n">5</span><h3>Starting</h3></div>
+<div class="task">
+  <h3>Prep, then begin the hunt</h3>
+  <div class="before"><p>Aces are set for at least two teams, pairings are complete, every territory is fully marked, and no other big event is live. Have a fresh email code.</p></div>
+  <ol class="steps">
+    <li>At the start of the preparation time, press <strong>Prep</strong>. Aces are teleported to their territories.</li>
+    <li>When preparation time is over (you decide when, typically 2–3 hours later), press <strong>Begin</strong> and confirm. Hunters are teleported and the timer starts.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>“Ace Hunt prep started.”, then “Ace Hunt begun.” Players see <em>“Ace Hunt has begun! Hunt your assigned ace.”</em></p></div>
+    <div class="ifnot"><p>“Territory for … is incomplete (region, ace spawn, surface-y, max-legal-y)”: finish marking that territory. “needs a hunter spawn before begin”: add it. “Hunt assignments incomplete”: press Cycle pairings. “Another event is live”: stop it first.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="ev-acehunt"><figcaption><b>The Ace Hunt page before Prep.</b> The buttons that need a fresh code say so.</figcaption></figure>
+
+<div class="evstep"><span class="n">6</span><h3>Watching</h3></div>
+<p>The Live state panel shows the phase (prep, hunt, surface, ban) and the session. In Minecraft, chat announces every ace death (<em>“ana (Blue) has fallen!”</em>) and every scored hunt.</p>
+
+<div class="evstep"><span class="n">7</span><h3>Pausing and stepping in</h3></div>
+<p>There is no pause. If something goes badly wrong, press <strong>Stop</strong> (code, confirm). Everyone is returned to where they were before the event, back in normal survival mode.</p>
+
+<div class="evstep"><span class="n">8</span><h3>Scores and prizes</h3></div>
+<div class="side">
+  <table class="compact">
+    <thead><tr><th>Placement</th><th>Hunt</th><th>Survival</th></tr></thead>
+    <tbody>
+      <tr><td>First</td><td>2</td><td>2 (ace lasted longest)</td></tr>
+      <tr><td>Second</td><td>1</td><td>1</td></tr>
+      <tr><td>Third</td><td>0</td><td>0 (ace died first)</td></tr>
+    </tbody>
+  </table>
+  <div class="txt">
+    <p>A team earns <strong>hunt</strong> points for how early it killed its target ace, and <strong>survival</strong> points for how long its own ace lasted. For example, the first team to kill its target whose ace also survives longest scores 2 + 2 = 4. Ties get the lower placement. If an ace is killed by someone other than their assigned hunters, no hunt points are scored for it.</p>
+  </div>
+</div>
+<div class="note"><p>The Ace Hunt pays no money by itself. If you announced a money prize, pay it by hand with <strong>Give</strong> on the Economy page (Chapter 5), and say “Ace Hunt prize” in the reason.</p></div>
+
+<div class="evstep"><span class="n">9</span><h3>How it ends</h3></div>
+<p>The hunt ends by itself when every ace has died, or when you press <strong>Stop</strong>. The final points appear in chat and on the boss bar, and everyone is returned to their earlier position.</p>
+
+<div class="evstep"><span class="n">10</span><h3>When things go wrong</h3></div>
+<div class="qa"><h3>An ace has left the server</h3><p>Their body stays where it is. Ask them to come back. If they can’t, decide with the teams whether to stop the event.</p></div>
+<div class="qa"><h3>A player is stuck in the lock-up box</h3><p>They are released after 3 minutes. If they are still stuck, check the lock-up and hunter spawn spots in Minecraft.</p></div>
+<div class="qa"><h3>Gladiators won’t open</h3><p>Ace Hunt and Gladiators can’t run together. Make sure the Ace Hunt has ended (Live state is idle).</p></div>
+
+<!-- ───────────── GLADIATORS ───────────── -->
+<h2 class="section">Gladiators</h2>
+<div class="event-head">
+  <div class="facts"><dl>
+    <dt>When</dt><dd>Usually Day 4.</dd>
+    <dt>Where</dt><dd>An arena with seats for those waiting, in the main world.</dd>
+    <dt>Prize</dt><dd>$125 to the first team, $50 to the second, $0 to the third.</dd>
+    <dt>Website page</dt><dd><span class="ui">Gladiators</span></dd>
+    <dt>Email code</dt><dd>Needed for Open and Pay out.</dd>
+  </dl></div>
+</div>
+
+<div class="evstep"><span class="n">1</span><h3>What it is</h3></div>
+<p>A tournament in an arena, in two parts. First, <strong>3-versus-3 team bouts</strong>: every team fights every other team twice (six bouts for three teams). Then <strong>1-versus-1 duels</strong> between players you choose, fought with one of five kits after the duellists take turns banning kits. Every win earns the team 1 point. Each player can fight at most <strong>4 times</strong> in total, so teams must plan who fights when.</p>
+
+<div class="evstep"><span class="n">2</span><h3>What players experience</h3></div>
+<ul>
+  <li>Their own gear and position are saved when Gladiators opens, and given back at the end.</li>
+  <li>Fighters are teleported into the arena with a kit, at full health and hunger. Everyone else waits in the seats behind barriers.</li>
+  <li>A fighter who dies goes back to the seats. The last team with fighters standing wins the bout.</li>
+  <li>Players type <code>/gladiator</code> to see how many fights they have left and the team points. In a duel’s ban phase, the duellists type <code>/gladiator ban &lt;1-5&gt;</code>.</li>
+  <li>Kills in the arena don’t move money and don’t count on <code>/top kills</code>.</li>
+</ul>
+
+<div class="evstep"><span class="n">3</span><h3>Preparing</h3></div>
+<p>Build the arena, the seating area and a barrier wall between them. Then mark them in Minecraft:</p>
+<table class="compact">
+  <thead><tr><th style="width:84mm">Command</th><th>What it marks</th></tr></thead>
+  <tbody>
+    <tr><td><code>/larp gladiators arena define arena pos1</code> / <code>pos2</code></td><td>The fighting area.</td></tr>
+    <tr><td><code>/larp gladiators arena define seats pos1</code> / <code>pos2</code></td><td>The seating area.</td></tr>
+    <tr><td><code>/larp gladiators arena define barriers pos1</code> / <code>pos2</code></td><td>The wall that the Barriers buttons fill and clear (up to 16,384 blocks).</td></tr>
+    <tr><td><code>/larp gladiators spawn &lt;team&gt; 1</code>, <code>2</code>, <code>3</code></td><td>Three starting pads for each team. Stand on each spot.</td></tr>
+    <tr><td><code>/larp gladiators spawn duel a</code> and <code>b</code></td><td>The two duel starting pads.</td></tr>
+    <tr><td><code>/larp gladiators spawn seats</code></td><td>Where waiting players and fallen fighters appear.</td></tr>
+    <tr><td><code>/larp gladiators kit save team</code></td><td>Saves the items in your inventory as the 3v3 kit.</td></tr>
+    <tr><td><code>/larp gladiators kit save 1</code> … <code>5</code></td><td>Saves your inventory as duel kit 1 to 5.</td></tr>
+  </tbody>
+</table>
+<div class="tip"><p>To save a kit, put exactly the kit’s items (and armour) in your own inventory, type the command, then empty your inventory again. <code>/larp gladiators kit list</code> shows which kits are saved.</p></div>
+
+<div class="evstep"><span class="n">4</span><h3>Settings</h3></div>
+<figure class="shot w-75 center" data-shot="ev-gladiators-setup"><figcaption><b>Set lineup</b>, <b>Clear lineup</b>, <b>Fight quota</b>, <b>Challenge duel</b> and <b>Cancel pending duel</b>.</figcaption></figure>
+<ul>
+  <li><strong>Set lineup</strong>: choose the <strong>Team</strong> and its three fighters (<em>Fighter 1–3</em>), then press <strong>Save lineup</strong>. Only between bouts. Players with no fights left can’t be chosen.</li>
+  <li><strong>Fight quota</strong>: sets how many fights a player has <strong>already used</strong>, from 0 to 4 (4 means they can’t fight again). Use it to correct a mistake, such as a bout you cancelled. The box is labelled <em>Fights</em>.</li>
+</ul>
+
+<div class="evstep"><span class="n">5</span><h3>Starting</h3></div>
+<div class="task">
+  <h3>Open Gladiators and run the team bouts</h3>
+  <div class="before"><p>The arena and seats spawn are marked, the team kit is saved, and no other big event is live. Any previous Gladiators has been paid out. Have a fresh email code.</p></div>
+  <ol class="steps">
+    <li>On <span class="ui">Gladiators</span>, press <strong>Open</strong>. Everyone’s gear is saved and the bout schedule is created (“Gladiators opened with 6 scheduled 3v3 bouts.”).</li>
+    <li>Choose <strong>Raise</strong> under <strong>Barriers</strong> to put up the wall between seats and arena.</li>
+    <li>For the next bout, set both teams’ lineups (<strong>Set lineup</strong>). The Live state shows which teams fight next.</li>
+    <li>Under <strong>Bout</strong>, choose <em>Start bout</em> and press <strong>Bout</strong>.</li>
+    <li>Watch the fight. When one team is eliminated, the point is awarded automatically.</li>
+    <li>Repeat steps 3–5 for each bout.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>“Fight started: …” and the fighters in the arena.</p></div>
+    <div class="ifnot"><p>“Set a full lineup for team A first”, “All fighters must be online”, “A fighter has no fights remaining”, “Save the team mini-kit first” and “Define all three spawn pads for both teams” each say what to fix.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="ev-gladiators"><figcaption><b>Run the event</b> controls and <b>Declare bout winner</b>.</figcaption></figure>
+
+<div class="task">
+  <h3>Run a 1v1 duel</h3>
+  <div class="before"><p>All 3v3 bouts are finished or skipped. All five duel kits and both duel pads are set.</p></div>
+  <ol class="steps">
+    <li>In <strong>Challenge duel</strong>, choose <strong>Player A</strong> and <strong>Player B</strong> (different teams, both online, both with fights left) and press <strong>Set duel</strong>.</li>
+    <li>The two players take turns banning kits with <code>/gladiator ban &lt;1-5&gt;</code> until one remains.</li>
+    <li>The duel starts by itself with the remaining kit. The winner’s team gets 1 point.</li>
+  </ol>
+  <div class="outcome"><div class="ifnot"><p>To call off a duel before it starts, press <strong>Cancel duel</strong>.</p></div></div>
+</div>
+
+<div class="evstep"><span class="n">6</span><h3>Watching</h3></div>
+<p>Live state shows the phase, the next bout and the points. In Minecraft, watch from the seats.</p>
+
+<div class="evstep"><span class="n">7</span><h3>Pausing and stepping in</h3></div>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:36mm"><em>Skip bout</em></td><td>Skips the next scheduled bout without playing it.</td></tr>
+    <tr><td><em>Cancel bout</em></td><td>Stops the bout that is being fought. No points are awarded.</td></tr>
+    <tr><td><strong>Declare bout winner</strong></td><td>Awards the current bout to a team you choose, for example if a fighter is stuck and can’t be reached.</td></tr>
+    <tr><td><em>Lower</em> barriers</td><td>Clears the barrier wall, for example to let people out at the end.</td></tr>
+  </tbody>
+</table>
+
+<div class="evstep"><span class="n">8</span><h3>Scores and prizes</h3></div>
+<p>Teams are placed by points. Prizes are paid to the <strong>team</strong> and shared between its players: $125 for first place, $50 for second, $0 for third. Teams with equal points get the lower placement.</p>
+
+<div class="evstep"><span class="n">9</span><h3>How it ends</h3></div>
+<div class="task">
+  <h3>Stop Gladiators and pay the prizes</h3>
+  <ol class="steps">
+    <li>Make sure no bout or duel is in progress.</li>
+    <li>Press <strong>Stop</strong> and confirm. Everyone gets their own gear back and returns to where they were.</li>
+    <li>Press <strong>Pay out</strong> (needs a fresh code) and confirm.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>“Paid prizes for …”, and the prize in each winning player’s ledger.</p></div>
+    <div class="ifnot"><p>“Stop Gladiators before paying out”: press Stop first. “Payout already completed for this session”: it has already been paid; pressing again never pays twice.</p></div>
+  </div>
+</div>
+<div class="stop"><p>Pay out runs once per Gladiators session. Check the points before you press it.</p></div>
+
+<div class="evstep"><span class="n">10</span><h3>When things go wrong</h3></div>
+<div class="qa"><h3>“End or cancel the active fight before stopping”</h3><p>Cancel the current bout (or cancel the pending duel) first, then press Stop.</p></div>
+<div class="qa"><h3>A fighter disconnected in the middle of a bout</h3><p>Decide with the teams: declare the winner, or cancel the bout and lower the fighters’ used fights with <strong>Fight quota</strong>.</p></div>
+<div class="qa"><h3>A player lost their own items</h3><p>Their gear is given back when Gladiators stops. Don’t hand out replacements while the event is still open.</p></div>
+
+<!-- ───────────── FINALE ───────────── -->
+<h2 class="section">The Day 5 finale</h2>
+<div class="event-head">
+  <div class="facts"><dl>
+    <dt>When</dt><dd>Day 5, before the final cutoff.</dd>
+    <dt>Where</dt><dd>A separate finale world.</dd>
+    <dt>Money</dt><dd>$50 per capture, $50 per delivered egg, normal kill money, $10 kits.</dd>
+    <dt>Website page</dt><dd><span class="ui">Finale</span></dd>
+    <dt>Email code</dt><dd>Needed for Start finale, Skip stage and Stop finale.</dd>
+  </dl></div>
+</div>
+<div class="warn"><p>The finale works on the practice server but <strong>hasn’t yet been played through in a real game</strong>. Hold a full rehearsal with your admins on the finale map before Day 5, and make sure your developer can be reached during it.</p></div>
+
+<div class="evstep"><span class="n">1</span><h3>What it is</h3></div>
+<p>The last big battle, in its own world. Every competitor is brought in and fights through three stages: captures, captures again, then an egg escape. The finale doesn’t change how the competition is won. It is simply the last big chance to move money before the bank closes.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 96" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <g font-size="9.5">
+      <rect x="0" y="10" width="118" height="70" rx="6" fill="#101311"/><text x="59" y="34" text-anchor="middle" fill="#c9a04a" font-weight="700">Stage 1</text><text x="59" y="50" text-anchor="middle" fill="#c6cabf" font-size="8.5">3 points, one at a time</text><text x="59" y="62" text-anchor="middle" fill="#c6cabf" font-size="8.5">3× faster · $50 each</text>
+      <rect x="124" y="10" width="84" height="70" rx="6" fill="#f1efe6"/><text x="166" y="38" text-anchor="middle" font-weight="700">Break</text><text x="166" y="54" text-anchor="middle" fill="#5b625c" font-size="8.5">3 min, fighting</text>
+      <rect x="214" y="10" width="118" height="70" rx="6" fill="#101311"/><text x="273" y="34" text-anchor="middle" fill="#c9a04a" font-weight="700">Stage 2</text><text x="273" y="50" text-anchor="middle" fill="#c6cabf" font-size="8.5">the same 3 points</text><text x="273" y="62" text-anchor="middle" fill="#c6cabf" font-size="8.5">again · $50 each</text>
+      <rect x="338" y="10" width="84" height="70" rx="6" fill="#f1efe6"/><text x="380" y="38" text-anchor="middle" font-weight="700">Break</text><text x="380" y="54" text-anchor="middle" fill="#5b625c" font-size="8.5">3 min, fighting</text>
+      <rect x="428" y="10" width="172" height="70" rx="6" fill="#101311"/><text x="514" y="34" text-anchor="middle" fill="#c9a04a" font-weight="700">Egg escape</text><text x="514" y="50" text-anchor="middle" fill="#c6cabf" font-size="8.5">5 eggs, one at a time, to the portal</text><text x="514" y="62" text-anchor="middle" fill="#c6cabf" font-size="8.5">$50 per delivery</text>
+    </g>
+  </svg>
+  <figcaption><b>The finale’s stages.</b> It ends when the fifth egg is delivered, and everyone is sent home with their own gear.</figcaption>
+</figure>
+
+<div class="evstep"><span class="n">2</span><h3>What players experience</h3></div>
+<ul>
+  <li>At the start, their survival inventory and position are saved, their inventory is emptied, and they are teleported to the finale world. Anyone who joins later is pulled in when they log in.</li>
+  <li>They can buy the finale kit for $10 with <code>/finale kit</code>, once per life.</li>
+  <li>Items drop on death. They respawn at the finale spawn with about 10 seconds of protection, which ends as soon as they attack.</li>
+  <li>Kills pay normal kill money and count on <code>/top kills</code>.</li>
+  <li>In the egg escape, a player picks up an egg by using it. They glow and everyone is told who has it. They have 2 minutes to carry it through the portal, or it returns to its pad. If they die or disconnect, it also returns.</li>
+  <li>A player who delivers an egg earns $50 for their team and becomes a spectator for the rest of the finale.</li>
+  <li>At the end, everyone gets back exactly what they had before. Nothing from the finale world comes home.</li>
+</ul>
+
+<div class="evstep"><span class="n">3</span><h3>Preparing</h3></div>
+<div class="dev"><p>The finale world must exist and be loaded on the server. Ask your developer to set it up and to keep it loaded.</p></div>
+<p>In the finale world, mark everything with these commands. <strong>Start finale</strong> refuses until all of it is defined (“Finale config incomplete: …”).</p>
+<table class="compact">
+  <thead><tr><th style="width:74mm">Command</th><th>What it marks</th></tr></thead>
+  <tbody>
+    <tr><td><code>/larp finale define world &lt;name&gt;</code></td><td>Which world is the finale world.</td></tr>
+    <tr><td><code>/larp finale define spawn</code></td><td>Where everyone arrives and respawns. Stand on it.</td></tr>
+    <tr><td><code>/larp finale define point 1 pos1</code> / <code>pos2</code> (and 2, 3)</td><td>The three capture points, in the order they open.</td></tr>
+    <tr><td><code>/larp finale define egg 1</code> … <code>5</code></td><td>The five egg pads, in order. Stand on each.</td></tr>
+    <tr><td><code>/larp finale define portal pos1</code> / <code>pos2</code></td><td>The delivery portal (a box).</td></tr>
+    <tr><td><code>/larp finale kit save</code></td><td>Saves your inventory as the $10 kit.</td></tr>
+  </tbody>
+</table>
+
+<div class="evstep"><span class="n">4</span><h3>Settings</h3></div>
+<p>None on the website. The break length, kit price, spawn protection, capture speed, egg carry time and egg reward live in the server’s settings file.</p>
+<div class="dev"><p>Changes to the egg carry time and the egg reward only take effect after a server restart. <strong>Reload config</strong> isn’t enough for those two.</p></div>
+
+<div class="evstep"><span class="n">5</span><h3>Starting</h3></div>
+<div class="task">
+  <h3>Start the finale</h3>
+  <div class="before"><p>No capture, Ace Hunt or Gladiators is live. The map is fully defined. Competitors have been told to be online. Have a fresh email code.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Finale</span> and press <strong>Start finale</strong>.</li>
+    <li>Read “Teleports and kits every competitor.” and confirm.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>“Finale started (STAGE_ONE).” with how many competitors were pulled in. Players see <em>“The Day 5 finale has begun! Fight for the objectives.”</em></p></div>
+    <div class="ifnot"><p>“Finale config incomplete: …” lists what to mark. “Finale world ‘…’ is not loaded”: contact your developer. “Another event is live”: stop it first.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="ev-finale"><figcaption><b>The Finale page before the start.</b></figcaption></figure>
+
+<div class="evstep"><span class="n">6</span><h3>Watching</h3></div>
+<p>The Live state panel shows the stage, timers, capture progress, the egg carrier and how many eggs have been delivered. The public Events page shows a live view too, which makes a good screen for spectators.</p>
+
+<div class="evstep"><span class="n">7</span><h3>Pausing and stepping in</h3></div>
+<table class="compact">
+  <tbody>
+    <tr><td style="width:34mm"><strong>Pause</strong> / <strong>Resume</strong></td><td>Stops and restarts every finale timer. Players see “The finale is paused.”</td></tr>
+    <tr><td><strong>Skip stage</strong></td><td>Moves straight to the next stage. Needs a code. Skipping pays nothing.</td></tr>
+    <tr><td><strong>Egg action</strong> › <em>Return egg</em></td><td>Sends the current egg back to its pad, for example if it is stuck.</td></tr>
+    <tr><td><strong>Egg action</strong> › <em>Skip egg</em></td><td>Moves on to the next egg without paying anyone.</td></tr>
+    <tr><td><strong>Stop finale</strong></td><td>Ends the finale for everyone and gives back their own gear and position. Needs a code.</td></tr>
+  </tbody>
+</table>
+
+<div class="evstep"><span class="n">8</span><h3>Scores and prizes</h3></div>
+<p>There is no separate finale score. Everything is money: $50 per capture, shared by the team (finale captures don’t count towards the daily captures), $50 per delivered egg to the carrier’s team, normal kill money, and $10 per kit bought.</p>
+
+<div class="evstep"><span class="n">9</span><h3>How it ends</h3></div>
+<p>When the fifth egg is delivered, the finale ends by itself: <em>“The finale has ended. Restoring survival bodies.”</em> Then close the bank (Chapter 7).</p>
+<div class="stop"><p>Money freezes at the final cutoff, even in the middle of the finale. Anything earned after that moment isn’t paid. Schedule the cutoff comfortably after the finale is expected to end, or close the bank by hand once it has finished.</p></div>
+
+<div class="evstep"><span class="n">10</span><h3>When things go wrong</h3></div>
+<div class="qa"><h3>The egg is stuck or unreachable</h3><p>Use <strong>Egg action</strong> › <em>Return egg</em>. If the pad itself is the problem, use <em>Skip egg</em>.</p></div>
+<div class="qa"><h3>A player says their gear didn’t come back</h3><p>Check the Live state panel. If some bodies couldn’t be restored, the server retries, and the Stop message says so. If the problem remains, contact your developer before the player logs in again.</p></div>
+<div class="qa"><h3>The server restarted during the finale</h3><p>The finale is saved and picks up where it was. Check the Live state panel; pause while players reconnect if needed.</p></div>
+<div class="qa"><h3>A player can’t buy the kit</h3><p>The message tells them why: they already bought one this life, they are carrying the egg, they aren’t a finale fighter, or they can’t afford it.</p></div>

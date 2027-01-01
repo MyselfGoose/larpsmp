@@ -1,0 +1,126 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">8</div>
+  <h1 data-num="8">Managing administrators</h1>
+  <p class="opener__lede">Who can do what, how to appoint and remove helpers, the safety rules for admins who also play, and how to see who did what.</p>
+  <ul class="opener__list"><li>Admins and operators</li><li>Appointing an administrator</li><li>Removing an administrator</li><li>Admins who also compete</li><li>The Policy page</li><li>Activity history</li></ul>
+</section>
+
+<h2>Admins and operators</h2>
+<p class="lede">The <span class="ui">Administrators</span> page lists everyone with powers, explains the two levels, and lets you appoint and remove admins.</p>
+<figure class="shot" data-shot="admins-roles"><figcaption><b>Admin or operator?</b> The explanation at the top of the Administrators page.</figcaption></figure>
+<table>
+  <thead><tr><th style="width:52mm">Can they…</th><th style="width:24mm">Admin</th><th style="width:24mm">Operator</th></tr></thead>
+  <tbody>
+    <tr><td>Manage accounts, teams, tiers, captains</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Give, take and set money; kill rewards; visibility</td><td>Yes*</td><td>Yes</td></tr>
+    <tr><td>Run every event; edit the schedule</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Appoint and remove admins</td><td>Yes*</td><td>Yes</td></tr>
+    <tr><td>Use <code>/larp</code> admin commands in Minecraft</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Schedule the cutoff, close the bank, publish results</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Change the Policy page</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Be removed from the website</td><td>Yes</td><td>No, console only</td></tr>
+  </tbody>
+</table>
+<p class="small">* Limited for admins who also compete. See “Admins who also compete” below.</p>
+<figure class="shot" data-shot="admins-table"><figcaption><b>Current administrators</b>: role, whether they also compete (and for which team), when they were appointed and by whom. The operator’s name is blurred in this picture.</figcaption></figure>
+
+<div class="task">
+  <h3>Appoint an administrator</h3>
+  <div class="task__what"><p>Gives an existing account admin powers, on the website and in Minecraft, straight away.</p></div>
+  <div class="before"><p>The person has created their account in Minecraft. You have a fresh email code. If you are competing, you must be an operator, or ask a non-competing admin to do it.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Administrators</span> › <strong>Make someone an admin</strong>.</li>
+    <li>Choose the <strong>Player</strong> and write a <strong>Reason</strong> (“Helping run Gladiators”).</li>
+    <li>Press <strong>Make admin</strong>, read the warning, and confirm.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>They appear in <strong>Current administrators</strong> with you in the <em>By</em> column. They see the administration centre the next time they load a page.</p></div>
+    <div class="ifnot"><p><span class="chip chip--warn">Rejected</span> “An admin who is competing cannot appoint or remove administrators from the website”: ask an operator or a non-competing admin.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="admins-forms"><figcaption><b>Make someone an admin</b> and <b>Remove an admin</b>. Both need a fresh email code.</figcaption></figure>
+
+<div class="task">
+  <h3>Remove an administrator</h3>
+  <div class="task__what"><p>Takes away every admin power. It applies on their very next click, in every browser.</p></div>
+  <div class="before"><p>You have a fresh email code. Operators and yourself aren’t in the list; those need the server console.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Administrators</span> › <strong>Remove an admin</strong>.</li>
+    <li>Choose the <strong>Player</strong> and write a <strong>Reason</strong>.</li>
+    <li>Press <strong>Remove admin</strong> and confirm.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>They disappear from Current administrators, and the change is listed under <strong>Permission changes</strong>.</p></div>
+    <div class="ifnot"><p>If you think their account has been misused, also sign them out everywhere from their player page (Chapter 4), and ask them to change their password.</p></div>
+  </div>
+</div>
+<div class="dev"><p>Only your developer can add or remove a <strong>server operator</strong> (<code>/larp serverop</code> and <code>/larp serverdeop</code> in the server console). The console is also the way back in if every administrator is ever locked out.</p></div>
+
+<h2>Admins who also compete</h2>
+<p>In a small competition, some admins will also be players. To keep things fair, the server applies extra <strong>safeguards</strong> to any admin who is a competitor. The Administrators page lists them under <strong>Safeguards on competing admins</strong>.</p>
+<figure class="shot" data-shot="admins-safeguards"><figcaption><b>Safeguards on competing admins</b>, showing the standard settings.</figcaption></figure>
+<table>
+  <thead><tr><th>A competing admin tries to…</th><th style="width:40mm">Standard rule</th></tr></thead>
+  <tbody>
+    <tr><td>Give, take or set money on their <strong>own</strong> account</td><td><strong>Deny</strong>: refused</td></tr>
+    <tr><td>Change money for a <strong>teammate</strong></td><td><strong>Needs email code</strong></td></tr>
+    <tr><td>Change their own role, tier, team or balance visibility</td><td><strong>Needs email code</strong></td></tr>
+    <tr><td>Do the same for a teammate, or move someone onto their team</td><td><strong>Needs email code</strong></td></tr>
+    <tr><td>Appoint or remove an admin</td><td>Refused (unless they are an operator)</td></tr>
+  </tbody>
+</table>
+<p>There are also money limits for <strong>every</strong> admin:</p>
+<ul>
+  <li>A single give or take over <strong>$100</strong> needs a fresh email code.</li>
+  <li>Once one admin has moved more than <strong>$100 in 10 minutes</strong>, each further change needs a fresh code. This stops a big change being split into small ones.</li>
+  <li>Each admin can send at most <strong>60</strong> website requests every 10 minutes.</li>
+</ul>
+<div class="tip"><p>The simplest fair arrangement: let a non-competing admin handle any money or roster change that touches a competing admin’s own team.</p></div>
+
+<h2>The Policy page</h2>
+<p><span class="where where--op">Operator only</span> Server operators can change the safeguards on the <span class="ui">Policy</span> page. Only operators can do this, so no admin can loosen the rules that apply to admins.</p>
+<figure class="shot" data-shot="policy-page"><figcaption><b>The Policy page.</b> Each setting shows its current value, a <b>New value</b> box and a <b>Save</b> button.</figcaption></figure>
+<div class="task">
+  <h3>Change a safeguard</h3>
+  <div class="before"><p>You are an operator with a fresh email code.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Policy</span> and find the setting.</li>
+    <li>Choose or type the <strong>New value</strong>. Choices are <em>Deny</em>, <em>Needs email code</em> and <em>Allow</em>. Amounts are whole dollars or minutes.</li>
+    <li>Write a <strong>Reason</strong> and press <strong>Save</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>Under the setting, <em>Now:</em> shows the new value, who set it and when. The server applies it within about ten seconds.</p></div>
+    <div class="ifnot"><p><strong>Reset to default</strong> puts a setting back to its standard value.</p></div>
+  </div>
+</div>
+<table class="compact">
+  <thead><tr><th>Setting</th><th style="width:28mm">Standard</th></tr></thead>
+  <tbody>
+    <tr><td>Money aimed at yourself</td><td>Deny</td></tr>
+    <tr><td>Money aimed at your own team</td><td>Needs email code</td></tr>
+    <tr><td>Role, tier, team or visibility aimed at yourself</td><td>Needs email code</td></tr>
+    <tr><td>Role, tier, team or visibility on your own team</td><td>Needs email code</td></tr>
+    <tr><td>Fresh code above (per command, $)</td><td>100</td></tr>
+    <tr><td>Rolling window (minutes)</td><td>10</td></tr>
+    <tr><td>Fresh code above (running total, $)</td><td>100</td></tr>
+    <tr><td>Hard cap per window ($, 0 = none)</td><td>0 (no cap)</td></tr>
+    <tr><td>Commands per admin per 10 minutes</td><td>60</td></tr>
+    <tr><td>Hiding team totals also hides player balances</td><td>On</td></tr>
+  </tbody>
+</table>
+<div class="warn"><p>Loosen a safeguard only for a clear reason, and tell your other admins. Every change is recorded in the audit log with your name.</p></div>
+
+<h2>Activity history</h2>
+<p>Everything administrators do is recorded, whether it was done on the website, in Minecraft or from the server console.</p>
+<table>
+  <thead><tr><th style="width:44mm">Where</th><th>What it shows</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Administrators</span> › <strong>Permission changes</strong></td><td>Every admin appointment and removal, including refused attempts, with who tried and why.</td></tr>
+    <tr><td><span class="ui">Audit log</span></td><td>Every admin action. Filter by <strong>Origin</strong> (web, game or console), <strong>Actor</strong> (who did it) and <strong>Action starts with</strong> (for example <code>money</code>, <code>admin</code> or <code>capture</code>), then press <strong>Filter</strong>.</td></tr>
+    <tr><td><span class="ui">Commands</span></td><td>Every website request with its status: Queued, Running, Failed, Expired or Needs a check. You can filter by state, command and sender, and cancel a request that is still queued.</td></tr>
+    <tr><td>A player page › <strong>Recent admin actions</strong></td><td>Admin changes to that one player.</td></tr>
+  </tbody>
+</table>
+<figure class="shot" data-shot="commands-page" data-marks="1,2"><figcaption><b>The Commands page.</b> <b>1</b> Counts of queued, running, failed, expired and unchecked requests. <b>2</b> Filters.</figcaption></figure>

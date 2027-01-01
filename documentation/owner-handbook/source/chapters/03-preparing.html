@@ -1,0 +1,176 @@
+<section class="opener">
+  <img class="opener__art" src="assets/art/opener.svg" alt=""/>
+  <div class="opener__label">Chapter</div>
+  <div class="opener__num">3</div>
+  <h1 data-num="3">Preparing your competition</h1>
+  <p class="opener__lede">Everything to set up before the server opens, in the order that works best.</p>
+  <ul class="opener__list"><li>The setup route</li><li>Ask your developer first</li><li>Time zone</li><li>Accounts, teams and tiers</li><li>Event areas in Minecraft</li><li>Money settings</li><li>The public schedule</li><li>The pre-competition checklist</li></ul>
+</section>
+
+<h2>The setup route</h2>
+<p class="lede">Work through these stages in order. Each one depends on the one before. Allow a few evenings: stage 5 (building the event areas in Minecraft) takes the longest.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 600 196" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+    <g font-size="9.5">
+      <g><rect x="0" y="0" width="190" height="56" rx="6" fill="#f1efe6"/><circle cx="20" cy="28" r="12" fill="#5b625c"/><text x="20" y="32" text-anchor="middle" fill="#fff" font-weight="700" font-size="11">1</text><text x="40" y="24" font-weight="700">Your developer</text><text x="40" y="38" fill="#5b625c" font-size="8.5">server, email, first admin, operator</text></g>
+      <g><rect x="205" y="0" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="225" cy="28" r="12" fill="#101311"/><text x="225" y="32" text-anchor="middle" fill="#c9a04a" font-weight="700" font-size="11">2</text><text x="245" y="24" font-weight="700">Time zone</text><text x="245" y="38" fill="#5b625c" font-size="8.5">on the website</text></g>
+      <g><rect x="410" y="0" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="430" cy="28" r="12" fill="#2f5f33"/><text x="430" y="32" text-anchor="middle" fill="#fff" font-weight="700" font-size="11">3</text><text x="450" y="24" font-weight="700">Players sign up</text><text x="450" y="38" fill="#5b625c" font-size="8.5">in Minecraft</text></g>
+      <g><rect x="0" y="70" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="20" cy="98" r="12" fill="#101311"/><text x="20" y="102" text-anchor="middle" fill="#c9a04a" font-weight="700" font-size="11">4</text><text x="40" y="94" font-weight="700">Teams and roles</text><text x="40" y="108" fill="#5b625c" font-size="8.5">teams, members, tiers, captains</text></g>
+      <g><rect x="205" y="70" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="225" cy="98" r="12" fill="#2f5f33"/><text x="225" y="102" text-anchor="middle" fill="#fff" font-weight="700" font-size="11">5</text><text x="245" y="94" font-weight="700">Event areas</text><text x="245" y="108" fill="#5b625c" font-size="8.5">spawn, points, arenas, finale map</text></g>
+      <g><rect x="410" y="70" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="430" cy="98" r="12" fill="#101311"/><text x="430" y="102" text-anchor="middle" fill="#c9a04a" font-weight="700" font-size="11">6</text><text x="450" y="94" font-weight="700">Money settings</text><text x="450" y="108" fill="#5b625c" font-size="8.5">kill rewards, visibility</text></g>
+      <g><rect x="0" y="140" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="20" cy="168" r="12" fill="#101311"/><text x="20" y="172" text-anchor="middle" fill="#c9a04a" font-weight="700" font-size="11">7</text><text x="40" y="164" font-weight="700">Publish the schedule</text><text x="40" y="178" fill="#5b625c" font-size="8.5">on the website</text></g>
+      <g><rect x="205" y="140" width="190" height="56" rx="6" fill="#fff" stroke="#e2dfd3"/><circle cx="225" cy="168" r="12" fill="#101311"/><text x="225" y="172" text-anchor="middle" fill="#c9a04a" font-weight="700" font-size="11">8</text><text x="245" y="164" font-weight="700">Admin team</text><text x="245" y="178" fill="#5b625c" font-size="8.5">appoint helpers</text></g>
+      <g><rect x="410" y="140" width="190" height="56" rx="6" fill="#101311"/><circle cx="430" cy="168" r="12" fill="#c9a04a"/><text x="430" y="172" text-anchor="middle" fill="#101311" font-weight="700" font-size="11">9</text><text x="450" y="164" font-weight="700" fill="#ecede6">Final check</text><text x="450" y="178" fill="#a7ada3" font-size="8.5">the checklist on the last page</text></g>
+    </g>
+  </svg>
+  <figcaption><b>Nine stages.</b> Dark number: on the website. Green number: in Minecraft. Grey number: your developer.</figcaption>
+</figure>
+
+<h2>Stage 1: ask your developer</h2>
+<p>Before you can do anything else, your developer needs to have:</p>
+<ul class="checklist">
+  <li>The Minecraft server and the website running at their public addresses.</li>
+  <li>Email delivery working, so sign-up and security codes arrive.</li>
+  <li>Made your account the first administrator (<code>/larp op</code>), after you have created it in Minecraft.</li>
+  <li>Made at least one trusted owner a server operator (<code>/larp serverop</code>).</li>
+  <li>Turned off “remember me” auto-login for the real event. (It is a setting in the server’s file; ask them to confirm it is off.)</li>
+  <li>Set up regular backups of the database.</li>
+</ul>
+<p>Also tell your developer now if you want any of these changed from the standard amounts, because they live in the server’s settings file:</p>
+<table class="compact">
+  <thead><tr><th>Setting</th><th style="width:36mm">Standard amount</th></tr></thead>
+  <tbody>
+    <tr><td>Starting money for each competitor</td><td>$200</td></tr>
+    <tr><td>Capture reward for the capturing team</td><td>$50</td></tr>
+    <tr><td>Captures per point per day</td><td>2</td></tr>
+    <tr><td>Gladiators team prizes (1st / 2nd / 3rd)</td><td>$125 / $50 / $0</td></tr>
+    <tr><td>Ace Hunt length, before the surface warning</td><td>18 minutes</td></tr>
+    <tr><td>Finale egg reward for the delivering team</td><td>$50</td></tr>
+    <tr><td>Finale kit price (<code>/finale kit</code>)</td><td>$10</td></tr>
+  </tbody>
+</table>
+<div class="note"><p>Kill rewards are different: you can change those yourself on the website (Chapter 5).</p></div>
+
+<div class="task">
+  <h3>Stage 2: set the time zone</h3>
+  <div class="task__what"><p>Choose the time zone the competition runs in. Players see the public schedule in this zone, and the daily capture count resets at midnight in it.</p></div>
+  <div class="before"><p>Decide which zone most of your players are in. The standard setting is <code>Europe/London</code>.</p></div>
+  <ol class="steps">
+    <li>Open <span class="ui">Schedule &amp; cutoff</span> in the menu.</li>
+    <li>In the <strong>Time zone</strong> panel, type the zone’s full name, for example <code>Europe/London</code>, <code>America/New_York</code> or <code>Australia/Sydney</code>.</li>
+    <li>Press <strong>Set time zone</strong>.</li>
+  </ol>
+  <div class="outcome">
+    <div class="see"><p>A <span class="chip chip--ok">Done</span> status under the form.</p></div>
+    <div class="ifnot"><p>“Rejected”: the name isn’t recognised. Use the <em>Region/City</em> form exactly, with a capital letter on each word and underscores instead of spaces.</p></div>
+  </div>
+</div>
+<figure class="shot" data-shot="schedule-top"><figcaption><b>The top of the Schedule &amp; cutoff page.</b> <b>Competition state</b> (left) shows the current zone; the <b>Time zone</b> form is on the right.</figcaption></figure>
+<div class="warn"><p>Set the time zone <strong>before</strong> the competition starts and don’t change it during the week. Changing it part-way changes which day captures are counted on.</p></div>
+
+<h2>Stage 3: players create their accounts</h2>
+<p>Send every player and helper the server address and ask them to join and press <strong>Sign up</strong> (Chapter 2). Ask them to use an email address they check, and to tell you their exact username.</p>
+<p>Each new account appears on the <span class="ui">Accounts</span> page, with no role yet. The Overview page counts them under <strong>Needs attention</strong> until you give them a role.</p>
+
+<h2>Stage 4: teams, roles, tiers and captains</h2>
+<p>LarpSMP expects <strong>three teams of four</strong>. In each team, the four players have tiers 1, 2, 3 and 4, with 1 the strongest. One player in each team is captain. Chapter 4 explains each form in detail; this is the order to do them in:</p>
+<ol class="steps">
+  <li><strong>Create the three teams</strong> on <span class="ui">Teams</span> › <strong>Create team</strong>: a name (letters, numbers, <code>_</code> and <code>-</code> only) and a colour.</li>
+  <li><strong>Put each player on a team</strong> on <span class="ui">Accounts</span> › <strong>Assign to team</strong>. This also makes them a competitor and gives them their $200 starting money.</li>
+  <li><strong>Make everyone else a spectator</strong> on <span class="ui">Accounts</span> › <strong>Set role</strong> › <em>Spectator</em>: helpers, admins who aren’t playing, and the auction host account.</li>
+  <li><strong>Give every competitor a tier</strong> on <span class="ui">Accounts</span> › <strong>Set tier</strong> (1–4). Kill rewards depend on it.</li>
+  <li><strong>Choose a captain</strong> for each team on <span class="ui">Teams</span> › <strong>Set captain</strong>.</li>
+</ol>
+<div class="stop"><p>Starting money is paid the first time an account becomes a competitor, and it is never taken back automatically. Don’t put test or helper accounts on a team “just to try it”. If you do, take the $200 back (Chapter 5) and make the account a spectator.</p></div>
+<figure class="shot" data-shot="teams-cards"><figcaption><b>A finished roster</b> on the Teams page: three teams of four, each with a captain and one player of each tier.</figcaption></figure>
+
+<h2>Stage 5: build the event areas</h2>
+<p>Each event needs places in the Minecraft world: a safe spawn, capture points, arenas and the finale map. You build them as you like, then tell the server where they are by standing in the right spot and typing a command. This is the only part of the setup done in Minecraft.</p>
+<div class="side">
+  <div class="txt">
+    <h4>How marking an area works</h4>
+    <p>Most areas are boxes. You mark a box by its two opposite corners:</p>
+    <ol class="steps">
+      <li>Stand on one corner and type the command ending <code>pos1</code>.</li>
+      <li>Walk to the opposite corner, diagonally across and at the other height, and type the same command ending <code>pos2</code>.</li>
+    </ol>
+    <p>The server replies in chat with the box it saved. Instead of standing there, you can add the exact coordinates after <code>pos1</code> or <code>pos2</code>, for example <code>pos1 120 64 -40</code>.</p>
+    <p>You must be signed in to Minecraft with your administrator account to use these commands.</p>
+  </div>
+  <figure class="diagram">
+    <svg viewBox="0 0 260 200" xmlns="http://www.w3.org/2000/svg" font-family="Hanken">
+      <g transform="translate(30 30)">
+        <path d="M0 60 L100 10 L200 60 L100 110 Z" fill="#e9eee3" stroke="#2f5f33" stroke-width="1.2"/>
+        <path d="M0 60 L0 110 L100 160 L100 110 Z" fill="#d6e1cf" stroke="#2f5f33" stroke-width="1.2"/>
+        <path d="M200 60 L200 110 L100 160 L100 110 Z" fill="#c4d4ba" stroke="#2f5f33" stroke-width="1.2"/>
+        <circle cx="100" cy="160" r="6" fill="#c9a04a" stroke="#101311"/><text x="112" y="170" font-size="10" font-weight="700">pos1</text>
+        <circle cx="100" cy="10" r="6" fill="#c9a04a" stroke="#101311"/><text x="112" y="8" font-size="10" font-weight="700">pos2</text>
+        <path d="M100 154 L100 16" stroke="#8a6520" stroke-dasharray="3 3" stroke-width="1"/>
+      </g>
+    </svg>
+    <figcaption><b>Two corners make a box.</b> Pick corners diagonally opposite, one low and one high.</figcaption>
+  </figure>
+</div>
+<table>
+  <thead><tr><th style="width:36mm">Area</th><th>What to mark</th><th style="width:20mm">Details</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Spawn (safe zone)</strong></td><td>A box around spawn. Players inside it can’t be hurt by other players. <code>/larp spawn define pos1</code> and <code>pos2</code>; check with <code>/larp spawn status</code>.</td><td>Below</td></tr>
+    <tr><td><strong>Capture points</strong></td><td>One box per point, for the standard points <code>quarry</code>, <code>tower</code> and <code>ruins</code>.</td><td>Chapter 6</td></tr>
+    <tr><td><strong>Ace Hunt</strong></td><td>One zone per team, spawn spots, height limits and a lock-up area.</td><td>Chapter 6</td></tr>
+    <tr><td><strong>Gladiators</strong></td><td>The arena, seating, barriers, fighter spawns and the saved kits.</td><td>Chapter 6</td></tr>
+    <tr><td><strong>Finale</strong></td><td>A separate world with a spawn, three points, five egg spots, a portal and a kit.</td><td>Chapter 6</td></tr>
+  </tbody>
+</table>
+<div class="tip"><p>After changing spawn in-game, nothing else is needed. If your developer edits spawn in the server’s file instead, press <strong>Reload spawn config</strong> on the <span class="ui">Capture</span> page to load it without a restart.</p></div>
+
+<h2>Stage 6: money settings</h2>
+<p>Open <span class="ui">Economy</span> and check <strong>Current settings</strong>. The standard setup is ready to play: kill money on, team totals and player balances shown publicly. Change these only if you have a reason (Chapter 5):</p>
+<ul>
+  <li><strong>Kill reward by victim tier</strong>: standard $40 / $30 / $20 / $15 for tiers 1 / 2 / 3 / 4.</li>
+  <li><strong>Public visibility</strong>: whether visitors can see team totals and individual balances.</li>
+</ul>
+<figure class="shot w-50 center" data-shot="economy-settings"><figcaption><b>Current settings</b> on the Economy page. This practice server has one player hidden.</figcaption></figure>
+
+<h2>Stage 7: publish the schedule</h2>
+<p>Add one entry for every day and every event on <span class="ui">Schedule &amp; cutoff</span> › <strong>Add to schedule</strong>. The entries appear on the public Events page straight away, so players know when to be online. Chapter 7 has the step-by-step.</p>
+<div class="warn"><p>The schedule is information for people. It doesn’t start anything. You (or another admin) must start each event yourselves at the published time.</p></div>
+
+<h2>Stage 8: your admin team</h2>
+<p>Decide who will help you run the week and appoint them on <span class="ui">Administrators</span> (Chapter 8). Agree who is running each event, and make sure at least one server operator will be online for the final cutoff.</p>
+
+<h2>Stage 9: the pre-competition checklist</h2>
+<p>Go through this list the day before the server opens. Each item tells you where to look.</p>
+<div class="keep">
+<h4>On the website</h4>
+<ul class="checklist">
+  <li><span class="ui">Overview</span> › <strong>Needs attention</strong> is empty, or lists only things you have decided to accept.</li>
+  <li>The status bar shows <span class="chip chip--ok">Server online</span>, processor running and TPS close to 20.</li>
+  <li><span class="ui">Teams</span>: three teams, four members each, one of each tier, one captain each.</li>
+  <li><span class="ui">Accounts</span>: every other account is a spectator.</li>
+  <li>Each competitor shows $200 (unless you have made deliberate changes).</li>
+  <li><span class="ui">Schedule &amp; cutoff</span>: correct time zone, and every event on the schedule at the right local time.</li>
+  <li>The public Events page shows the same schedule.</li>
+  <li><span class="ui">Economy</span>: kill money on, kill rewards and visibility as you want them.</li>
+  <li>You can get an email code on <span class="ui">Verify</span> (this proves email is working).</li>
+  <li>At least one server operator is ready for the last day.</li>
+</ul>
+</div>
+<div class="keep">
+<h4>In Minecraft</h4>
+<ul class="checklist">
+  <li>Spawn is safe: <code>/larp spawn status</code> shows the right box.</li>
+  <li>Every capture point is defined (check <span class="ui">Capture</span> on the website, or try a short test capture and stop it).</li>
+  <li>Ace Hunt, Gladiators and finale areas are all defined (Chapter 6 lists the checks for each).</li>
+  <li>The auction host account exists, is a spectator, and is set as the <strong>Payee</strong> on <span class="ui">Auction</span>.</li>
+  <li>The mystery shulker boxes for the auction are built and stored somewhere safe.</li>
+</ul>
+</div>
+<div class="keep">
+<h4>With your developer</h4>
+<ul class="checklist">
+  <li>A fresh backup has been taken.</li>
+  <li>Prize amounts and timings are what you agreed.</li>
+  <li>“Remember me” auto-login is off.</li>
+  <li>You know how to reach them during the week, especially on Day 5.</li>
+</ul>
+</div>
