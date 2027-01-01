@@ -3,6 +3,7 @@ package com.larpsmp.moneyevent.wallet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -378,6 +379,29 @@ class EconomySettlementTest {
             assertFalse(fixture.money().grantCompetitorStartingBalanceIfNeeded(fixture.accountId(late)));
             fixture.money().setFrozen(false);
             assertTrue(fixture.money().grantCompetitorStartingBalanceIfNeeded(fixture.accountId(late)));
+        }
+    }
+
+    @Test
+    void theStartingBalanceFlagCanOnlyBeClaimedOnce() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team team = fixture.createTeam("GrantTeam", TeamColor.RED);
+            var player = fixture.registerAndAssign(team, "GrantOnce");
+            UUID account = fixture.accountId(player);
+            long balance = fixture.money().balance(player.minecraftUuid()).balance();
+            assertTrue(balance > 0, "assignment already granted the starting balance once");
+
+            // A second, racing grant commit (as from another process) must change nothing.
+            TransactionRecord duplicate = new TransactionRecord(
+                    UUID.randomUUID(), java.time.Instant.now(), TransactionType.STARTING_BALANCE,
+                    TransactionStatus.SUCCESS, 100L, "duplicate", null, account, null,
+                    balance, balance + 100L, null, null, "");
+            assertThrows(java.sql.SQLException.class, () -> fixture.moneyRepository().commitSettlement(
+                    JdbcMoneyRepository.SettlementCommit.withStartingBalanceGrant(
+                            java.util.Map.of(account, balance + 100L), List.of(duplicate), account)));
+            assertEquals(balance, fixture.money().balance(player.minecraftUuid()).balance(),
+                    "the losing grant was rolled back");
+            assertFalse(fixture.money().grantCompetitorStartingBalanceIfNeeded(account));
         }
     }
 

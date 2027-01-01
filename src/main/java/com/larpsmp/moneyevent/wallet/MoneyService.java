@@ -430,6 +430,15 @@ public final class MoneyService implements AutoCloseable {
             notifyBalanceChanged(wallet.minecraftUuid(), after);
             return true;
         } catch (SQLException exception) {
+            try {
+                // Lost a race with another grant: the flag is already set, which is the desired end state.
+                Optional<JdbcMoneyRepository.WalletRow> again = money.findWalletByAccountId(accountId);
+                if (again.isPresent() && again.get().startingBalanceGranted()) {
+                    return false;
+                }
+            } catch (SQLException ignored) {
+                // Fall through to the original failure.
+            }
             throw storageException("grant starting balance for " + accountId, exception);
         }
     }

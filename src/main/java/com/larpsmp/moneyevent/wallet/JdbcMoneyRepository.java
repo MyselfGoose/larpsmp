@@ -307,8 +307,24 @@ public final class JdbcMoneyRepository {
                 for (UUID accountId : ordered) {
                     lockWallet(connection, accountId);
                 }
+                UUID startingAccount = commit.markStartingBalanceGranted();
+                if (startingAccount != null) {
+                    // First statement after the locks: the flag flips exactly once, so two racing grants
+                    // cannot both pay. The loser changes nothing and rolls back its whole commit.
+                    claimStartingBalance(connection, startingAccount);
+                }
                 for (Map.Entry<UUID, Long> entry : commit.balanceUpdates().entrySet()) {
-                    updateBalance(connection, entry.getKey(), entry.getValue());
+                    if (entry.getKey().equals(startingAccount)) {
+                        // Relative, not absolute: the grant adds to whatever the wallet holds right now.
+                        long grant = commit.transactions().stream()
+                                .filter(record -> record.type() == TransactionType.STARTING_BALANCE
+                                        && startingAccount.equals(record.sourceWalletId()))
+                                .mapToLong(TransactionRecord::amount)
+                                .sum();
+                        addToBalance(connection, startingAccount, grant);
+                    } else {
+                        updateBalance(connection, entry.getKey(), entry.getValue());
+                    }
                 }
                 for (TransactionRecord record : commit.transactions()) {
                     insertTransaction(connection, record);
@@ -318,9 +334,6 @@ public final class JdbcMoneyRepository {
                 }
                 if (commit.newRotationIndex() != null) {
                     updateRotationIndex(connection, commit.newRotationIndex());
-                }
-                if (commit.markStartingBalanceGranted() != null) {
-                    markStartingBalanceGranted(connection, commit.markStartingBalanceGranted());
                 }
                 connection.commit();
             } catch (SQLException exception) {
@@ -755,17 +768,31 @@ public final class JdbcMoneyRepository {
         }
     }
 
-    private static void markStartingBalanceGranted(Connection connection, UUID accountId)
-            throws SQLException {
+    /** Flips the one-time flag; throws when it was already set so the surrounding commit rolls back. */
+    private static void claimStartingBalance(Connection connection, UUID accountId) throws SQLException {
         String sql = """
                 UPDATE wallets
                 SET starting_balance_granted = TRUE, updated_at = ?
-                WHERE account_id = ?
+                WHERE account_id = ? AND starting_balance_granted = FALSE
                 """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setTimestamp(1, Timestamp.from(Instant.now()));
             statement.setObject(2, accountId);
-            statement.executeUpdate();
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Starting balance already granted for " + accountId);
+            }
+        }
+    }
+
+    private static void addToBalance(Connection connection, UUID accountId, long delta) throws SQLException {
+        String sql = "UPDATE wallets SET balance = balance + ?, updated_at = ? WHERE account_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, delta);
+            statement.setTimestamp(2, Timestamp.from(Instant.now()));
+            statement.setObject(3, accountId);
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Expected to update 1 wallet for " + accountId);
+            }
         }
     }
 
