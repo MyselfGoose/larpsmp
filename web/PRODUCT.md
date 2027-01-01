@@ -7,6 +7,7 @@ A five-day Minecraft money competition: 12 competitors in 3 teams (Red, Blue, Ye
 | Area | Who | Scene | Mode |
 |---|---|---|---|
 | Public site (`/`, standings, teams, players, events, activity) | Competitors between sessions, friends and viewers following along | Phones in the evening, sometimes a shared screen during the finale; dark rooms | Read / Experience |
+| Public updates (`/updates`) | Anyone curious how the event was built; returning competitors checking what changed | Phone or desktop, unhurried | Read |
 | Player portal (`/me`) | The 12 competitors, spectators | Mid-session checks: "what's my balance, who killed me, who's our auction rep" | Operate (light) |
 | Ops centre (`/ops`) | 1–3 admins/operators running the event | Desktop next to the Minecraft client, under time pressure during live events | Operate (dense) |
 

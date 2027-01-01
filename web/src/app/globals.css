@@ -423,3 +423,6 @@ label { font-size: 0.875rem; font-weight: 600; }
 .th-sort--desc::after { border-top-color: currentColor; border-bottom-width: 0; }
 .cell-link { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
 .cell-link:hover { text-decoration-color: var(--foil); }
+
+/* ---------- Updates link in the masthead (page styles live in app/updates/updates.css) ---------- */
+@media (max-width: 1000px) { .nav a.nav__wide { display: none; } }

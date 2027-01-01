@@ -64,6 +64,7 @@ Do not treat **Confirmed** as **Implemented**. Game rules and code can diverge u
 - [Project layout](04-development/project-layout.md)
 - [Configuration and secrets](04-development/configuration-and-secrets.md)
 - [Testing](04-development/testing.md)
+- [Public updates and patch notes](04-development/changelog.md)
 
 ### User guide (testing handbook)
 

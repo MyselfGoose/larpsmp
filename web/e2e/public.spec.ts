@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const PUBLIC = [
   "/", "/leaderboards/teams", "/leaderboards/players", "/leaderboards/kills", "/players", "/players/rex",
   "/teams", "/teams/red", "/activity", "/events", "/events/captures", "/events/ace-hunt",
-  "/events/gladiators", "/events/auctions", "/events/finale", "/login",
+  "/events/gladiators", "/events/auctions", "/events/finale", "/updates", "/login",
 ];
 
 test.describe("public site", () => {

@@ -1,0 +1,382 @@
+{
+  "eras": [
+    {
+      "major": 2,
+      "title": "2.x: the web platform and the run to launch",
+      "summary": "The website becomes the way the event is run: player accounts, a personal portal, an ops centre for admins and an audited command queue between the site and the plugin."
+    },
+    {
+      "major": 1,
+      "title": "1.x: the full competition and the public site",
+      "summary": "The four in-game days are hardened for production, the Day 5 finale arrives and the public standings site goes up."
+    },
+    {
+      "major": 0,
+      "title": "0.x: building the bank",
+      "summary": "From an empty Paper server to accounts, wallets, teams, kill money, captures, auctions and the first two event days."
+    }
+  ],
+  "entries": [
+    {
+      "version": "2.3.0",
+      "date": "2027-01-01",
+      "title": "Reliability and abuse protection",
+      "summary": "A second pass over money, events and sign-in that works through most of the issues the pre-release audit ranked. Most of it is meant to go unnoticed: nothing pays twice, nothing half-saves, and a closed bank stays closed.",
+      "status": "milestone",
+      "throughCommit": "9d7804a",
+      "changes": {
+        "economy": [
+          "Once the bank is closed, by a freeze or by the final cutoff, deaths, rewards, finale kits and starting balances no longer move any money.",
+          "A death payout that fails to save is retried safely instead of being lost, and a database error can no longer leave a half-recorded payout.",
+          "The starting balance can only be claimed once, even if two logins race for it, and a Gladiators payout can no longer be discarded by opening a new session."
+        ],
+        "events": [
+          "Gladiators and Ace Hunt: opening the event seats and clears every online player, and hunters who join late get the same start and a proper release.",
+          "Finale: reconnecting starts a fresh life, relogging spectators stay spectators, it cannot start without a complete map, and pausing stops the egg carry timer.",
+          "Capture days now follow the event time zone instead of UTC."
+        ],
+        "website": [
+          "Public auction lots name the team that owes the payment and no longer reveal the winner of a lot that went unsold.",
+          "Your wallet history in the portal shows one line per kill instead of one per ledger row."
+        ],
+        "fixes": [
+          "An auction bid that cannot be saved no longer stays on screen as the high bid.",
+          "Cutting the bank off immediately now reports it when the freeze could not be saved, and keeps retrying."
+        ],
+        "stability": [
+          "Database calls have timeouts, so a stalled database fails fast instead of hanging the server.",
+          "Sidebar repaints and Gladiators movement checks are lighter, and capture-block saves now run off the main thread.",
+          "On shutdown, event services stay available until every player's saved state has been written."
+        ],
+        "security": [
+          "Wrong-password and recovery attempts are limited per account, identifier and address, and verification and recovery codes are rate-limited per account.",
+          "Sign-ups are capped, unverified accounts expire, and hosts can restrict sign-up to an email allowlist.",
+          "Signing up can no longer take a Minecraft profile away from an account that is already verified, and stored client addresses are hashed with a server secret."
+        ]
+      }
+    },
+    {
+      "version": "2.2.0",
+      "date": "2027-01-01",
+      "title": "Operator-editable platform policy",
+      "summary": "The rules that decide what an admin may do from the website are now settings that operators edit on a page, instead of fixed values in code.",
+      "status": "milestone",
+      "throughCommit": "77b822b",
+      "changes": {
+        "administration": [
+          "A new Policy page lets operators decide what an admin may change on their own account or their own team: deny it, allow it or ask for a fresh email code.",
+          "Money safeguards: a large give or take, or a large running total within a time window, can require a fresh email code or be refused outright, and website commands per admin are throttled.",
+          "Every policy change is itself an audited command. The plugin picks it up within seconds, with no restart, and a missing or invalid value falls back to a safe default."
+        ],
+        "website": [
+          "While team totals are hidden, player balances and money amounts in the public feed are hidden too, so the totals cannot be rebuilt by adding up players. Operators can turn this off."
+        ]
+      }
+    },
+    {
+      "version": "2.1.0",
+      "date": "2027-01-01",
+      "title": "Pre-release audit",
+      "summary": "A close audit of the 2.0 platform before launch. It tightened sign-in, made the ops centre clearer and fixed the rough edges that only show up on a phone.",
+      "status": "milestone",
+      "throughCommit": "0da97f9",
+      "changes": {
+        "gameplay": [
+          "Capture platforms and the spawn region are protected from explosions."
+        ],
+        "website": [
+          "The live strip names the capture point by its display name, and teams level on money read \"Tied for the lead\".",
+          "Every time in the ledger, wallet, kills, audit log and command logs uses the competition time zone.",
+          "When a session ends mid-action, the page offers a sign-in link instead of failing quietly.",
+          "Charts and tables no longer overflow on narrow screens."
+        ],
+        "administration": [
+          "The accounts console can be filtered and sorted, and choosing a player preselects them in every form.",
+          "Website commands are refused while the game server is offline instead of waiting in a queue for nothing.",
+          "The money form warns up front when changing your own balance needs a fresh code, capture points are chosen from a list, and labels and confirmations are clearer."
+        ],
+        "improvements": [
+          "Remember-me sign-in is now off by default. Admins and operators are never signed in automatically, and remembered sign-ins expire after a maximum age. Version 1.1.0 had switched it on by default."
+        ],
+        "stability": [
+          "The live pulse that keeps open pages current shares one result for a few seconds across visitors, taking load off the database.",
+          "Session refresh failures are now logged rather than silent."
+        ],
+        "security": [
+          "Idle session expiry now slides with activity, and the login limiter counts attempts that are still in flight.",
+          "Giving or taking money on your own account always needs a fresh email code.",
+          "Production responses carry HSTS."
+        ]
+      }
+    },
+    {
+      "version": "2.0.0",
+      "date": "2026-12-31",
+      "title": "LarpSMP 2.0: the web platform",
+      "summary": "The website stops being only a scoreboard. Players get a portal, admins get an ops centre, and every action taken on the site reaches the game as an audited request that the plugin, the owner of all game state, checks before it runs.",
+      "status": "milestone",
+      "throughCommit": "58de6cc",
+      "changes": {
+        "features": [
+          "Sign in on the website with the same account and password you use in game.",
+          "Player portal: your balance, wallet history, kills, team roster and a security page.",
+          "Competition lifecycle: a schedule, standings snapshots, a freeze and a final cutoff, when the bank closes."
+        ],
+        "website": [
+          "A new visual identity, MINT, replaces the earlier looks of the site: a security-printing feel with team series marks, wealth plates and a flat live strip that only appears when an event is live or the server is offline or frozen.",
+          "Public pages follow in-game balance visibility: hidden players leave the player standings and amounts that would give away a hidden balance are masked.",
+          "The activity feed shows one row per money event, the board shows each team's gap to the leader, and finale progress is exact."
+        ],
+        "administration": [
+          "Ops centre: accounts, teams, economy controls, the schedule, live panels and command forms for all five events, and a full audit log.",
+          "Website actions are requests. The plugin checks each against an allow-list, re-checks the admin's permission at the moment it runs, enforces expiry and rate limits, and reports queued, running, done, rejected or expired honestly.",
+          "Admin actions need an email code, with a shorter step-up window for sensitive ones.",
+          "Captains can name their team's auction representative from the website."
+        ],
+        "improvements": [
+          "Automated browser tests cover routes, roles, forged requests, the email-code flow and a real command round trip.",
+          "Scripted database backups, a restore drill and labelled fixtures for development."
+        ],
+        "security": [
+          "The public site, the sign-in service and the command service each use their own database role with narrow grants, and the public site only reads purpose-built views that contain no secrets.",
+          "Password checks are constant-time, login attempts are rate limited, and cross-site request checks and a tighter content security policy are in place."
+        ]
+      }
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-29",
+      "title": "Day 5: the finale",
+      "summary": "All five days of the competition now exist. The finale is a staged, team-wide event of fighting, timed captures and a five-egg escape, and a live page lets everyone follow it.",
+      "status": "milestone",
+      "throughCommit": "1c07299",
+      "changes": {
+        "events": [
+          "A finale session can be started, paused, resumed, stopped and moved on by an admin. Every fighter's inventory and location are saved first and restored afterwards, timers survive a restart, and the finale cannot overlap another event.",
+          "Fighting: deaths drop items, and fighters respawn at the finale spawn with a short protection window. A once-per-life kit is bought with /finale kit for $10 by default.",
+          "Two capture stages of three points each open one at a time in a fixed order, faster than the daily captures. Each completed point pays $50 once, and the boss bar shows the active point and its progress.",
+          "The egg escape: five eggs go out one at a time. An egg is picked up by interacting with it and carried against a timer, and a death, disconnect or timeout returns it to its spawn. Delivering it through the portal pays the carrier's team, and the fifth delivery ends the finale."
+        ],
+        "website": [
+          "Finale live page: phase, countdowns, the active capture point and its owner, the egg tracker with the current carrier, and the spectators. It refreshes every few seconds while the tab is visible and has a calm idle state when no finale is running.",
+          "The events index shows a Live badge only while a finale is active."
+        ],
+        "improvements": [
+          "Polish across the public site: motion, focus rings and a clearer highlight for the leader."
+        ]
+      }
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-29",
+      "title": "The public website",
+      "summary": "A public site goes up, so anyone can follow the competition without joining the server: team wealth, player balances, kills, the record of every event and the money ledger.",
+      "status": "milestone",
+      "throughCommit": "e6efe00",
+      "changes": {
+        "website": [
+          "Standings: a team wealth board led by the team in front, player balances and kill leaders, with a page for every team and every player.",
+          "Event history: captures, Ace Hunt sessions, Gladiator bouts and auction lots, with winners and amounts.",
+          "An activity feed of the money ledger, paged, that keeps itself current every few seconds while the tab is visible and keeps the last good view if a refresh fails.",
+          "Readable on phones, usable from the keyboard, and rank is never shown by colour alone."
+        ],
+        "security": [
+          "The site only reads a purpose-built set of views through a read-only database role. Email addresses, password data and session data are never part of it, and the activity feed is filtered a second time before anything is sent to the browser."
+        ]
+      }
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-29",
+      "title": "Rule changes, fixes and persistent login",
+      "summary": "A round of fixes from testing that changed some rules for the better, and a way to stay signed in between sessions.",
+      "status": "milestone",
+      "throughCommit": "077ad33",
+      "changes": {
+        "features": [
+          "Remember-me: sign in once and reconnect without the password dialog until you run /logout or the session is revoked. Resetting a password revokes every remembered session."
+        ],
+        "gameplay": [
+          "Spawn is now safe from other players for as long as you stand in it, and nobody inside can hurt anyone else. This replaces a ten-second protection that only applied after respawning.",
+          "Capture points can be added, moved or removed by admins. They open in a fixed order and the whole list repeats twice a day by default, where the next point used to be chosen at random.",
+          "Temporary blocks placed on a capture point last 30 seconds and visibly crack for the last 15, and the progress bar is shown only to players standing on the point."
+        ],
+        "economy": [
+          "Admins can hide a single player's balance, or every player's, from other players. Team totals could already be hidden."
+        ],
+        "fixes": [
+          "Fixes across Ace Hunt, Gladiators, captures and respawns for lost gear, wrong respawn points, missing scores and capture pads that could be broken."
+        ]
+      }
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-30",
+      "title": "The core competition",
+      "summary": "With roles in place and money and sign-in hardened for production, the four in-game days run end to end. A written handbook for players and hosts ships alongside.",
+      "status": "milestone",
+      "throughCommit": "35f0ebc",
+      "changes": {
+        "features": [
+          "Competitors and spectators are distinct roles. Spectators are left out of standings, captures and settlements."
+        ],
+        "administration": [
+          "Plugin admin and server operator rights now belong to LarpSMP accounts and are separate from each other."
+        ],
+        "improvements": [
+          "A player and host handbook covering the competition, commands, teams and events."
+        ],
+        "stability": [
+          "Death, rescue and auction settlements complete as one unit or not at all, and failed capture payouts are retried safely."
+        ],
+        "security": [
+          "Stricter handling of email secrets and login timing, and Gladiator admin checks that follow accounts."
+        ]
+      }
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-11-26",
+      "title": "Ace Hunt and Gladiators",
+      "summary": "The Day 3 and Day 4 events arrive, each run by admins from commands rather than command blocks.",
+      "status": "milestone",
+      "throughCommit": "01bf045",
+      "changes": {
+        "events": [
+          "Ace Hunt (Day 3): a preparation phase and a hunt phase, points of 2, 1 and 0 for placement, a territory border for each player, a respawn lockup, spectator exits and separate surface and underground rules.",
+          "Gladiators (Day 4): arena setup, kits, a fight quota, a 3v3 schedule, 1v1 bouts with kit bans, points on a boss bar and placement payouts that are paid once."
+        ],
+        "stability": [
+          "Gladiators callbacks stay safe while the plugin is shutting down."
+        ]
+      }
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-11-24",
+      "title": "Mystery shulker auctions",
+      "summary": "Auctions run in game from the first bid to payment, with item delivery left to the host.",
+      "status": "milestone",
+      "throughCommit": "28c2b5f",
+      "changes": {
+        "events": [
+          "Teams bid through fixed representatives with /bid. Payment is recorded as proof, and winners settle with /auction pay, which transfers exactly what is owed and tells them the amount and how to pay.",
+          "Lot status distinguishes paid, closed and delivered, and hosts can set the payee in game.",
+          "Auction chat is titled and laid out like the standings."
+        ]
+      }
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-11-23",
+      "title": "Leaderboards and the live sidebar",
+      "summary": "The scoreboard on the right of the screen becomes the competition at a glance.",
+      "status": "milestone",
+      "throughCommit": "566ae3a",
+      "changes": {
+        "features": [
+          "Kill leaderboards with /top kills, plus /team and /help for player information.",
+          "Team-coloured nametags and a tab list grouped by team and tier."
+        ],
+        "improvements": [
+          "The sidebar shows your balances on top with team and player rankings below, aligned and consistently coloured. Team rankings hide when team totals are hidden."
+        ]
+      }
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-11-22",
+      "title": "Capture points and spawn protection",
+      "summary": "Teams can now earn money by holding ground, and spawn becomes a place to recover.",
+      "status": "milestone",
+      "throughCommit": "f6a215f",
+      "changes": {
+        "events": [
+          "Capture points: contested progress, $50 payouts that are paid exactly once even across a restart, admin controls, and a reward card showing the team's share and your wallet change."
+        ],
+        "gameplay": [
+          "Players who respawn inside spawn get brief protection, and spawn blocks cannot be broken. Walking into spawn does not protect you, and environmental damage still applies."
+        ],
+        "improvements": [
+          "Your LarpSMP username is your identity everywhere on the server, including vanilla commands, instead of your launcher nickname."
+        ]
+      }
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-11-15",
+      "title": "Settlement, standings and kill money",
+      "summary": "Money starts to move the way the competition needs it to: kills pay, standings exist and every payout settles once.",
+      "status": "milestone",
+      "throughCommit": "15cf54e",
+      "changes": {
+        "economy": [
+          "Death, rescue and split payouts are restart-safe and cannot pay twice.",
+          "Kill attribution: the last attacker within 60 seconds gets the credit, and trap kills count for the trap's owner. A kill settles once, or not at all.",
+          "Competitors receive their starting balance once, and /top shows the standings."
+        ],
+        "features": [
+          "A kill-credit card tells the killer who they killed, what the victim's tier was worth, the amount earned and their wallet before and after."
+        ],
+        "administration": [
+          "Plugin admin rights follow LarpSMP usernames through /larp op, so launcher nicknames and stale operator entries no longer block team administration."
+        ],
+        "fixes": [
+          "The team money display refreshes for players removed from a team instead of showing a stale total until they reconnect."
+        ]
+      }
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-10-12",
+      "title": "Teams",
+      "summary": "The twelve players are split into teams, with captains, tiers and a live team total.",
+      "status": "milestone",
+      "throughCommit": "1f4ec66",
+      "changes": {
+        "features": [
+          "Teams with rosters and captains, created, edited and assigned by admins through in-game dialogs and /larp team and /larp captain, with a player picker.",
+          "Competitor tiers 1 to 4, set with /larp tier.",
+          "Team wealth sits above your personal wallet on the sidebar, and amounts use thousands separators in the display and in chat."
+        ]
+      }
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-10-09",
+      "title": "Wallets and identity",
+      "summary": "Every account gets money, and the server starts to treat an account as a person rather than a Minecraft profile.",
+      "status": "milestone",
+      "throughCommit": "852e50e",
+      "changes": {
+        "economy": [
+          "Every signup gets a wallet with a starting balance, shown in a wallet display on the sidebar.",
+          "Players can pay each other with /pay, and admins can give, take and set balances with a recorded reason."
+        ],
+        "features": [
+          "Your character follows your account: inventory, location and vitals are stored per account, so two logins on one computer get two separate characters.",
+          "Accounts are portable: log in from any Minecraft profile or machine and the account takes it over.",
+          "Your LarpSMP username appears in the tab list, in join and quit messages and on your nametag."
+        ]
+      }
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-10-08",
+      "title": "Sign-in and verified accounts",
+      "summary": "The project begins on 2 October 2026 as a Paper server for Minecraft 1.21.11. Within a week nobody can enter the world without a verified LarpSMP account.",
+      "status": "milestone",
+      "throughCommit": "a91243a",
+      "changes": {
+        "features": [
+          "Login and signup dialogs appear before you join the world, with a way back to the main menu.",
+          "Accounts live in a PostgreSQL database and are bound to your Minecraft profile.",
+          "Signup stays unverified until you enter a one-time code sent by email, and the same codes power forgotten-password and forgotten-username recovery."
+        ],
+        "security": [
+          "Passwords are stored only as salted hashes, and one-time codes are stored hashed too."
+        ]
+      }
+    }
+  ]
+}

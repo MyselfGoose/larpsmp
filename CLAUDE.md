@@ -25,3 +25,4 @@ auth, wallet, team, playerstate, combat, capture, spawn, auction, acehunt, gladi
 - Frontend (`web/`): Impeccable skills (local fork, no hooks) enabled for app-UI work via `goose-ui`. Playwright MCP is configured for `web/` only (needs `npm run dev`); never for the plugin.
 - Gameplay can't be fully unit-tested (sidebar UI, live damage/occupancy, boss bars): say plainly what was not verified in-world.
 <!-- goose:end -->
+- Public changelog: `/updates` is fed by the hand-written, validated `web/src/content/updates.json` (guide: `documentation/04-development/changelog.md`). When work a player, spectator or admin would notice is committed, add or extend an entry in the same change (omit `throughCommit` until the commit exists; `npm run changelog:check` audits the ones that have it). Never generate entries from commit messages, invent dates, mark a milestone as a release, or bump versions or create tags without the user's OK.

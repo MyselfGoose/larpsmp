@@ -25,6 +25,8 @@ export function SiteNav() {
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} aria-current={isActive(pathname, l.match) ? "page" : undefined}>{l.label}</Link>
         ))}
+        {/* Not a tab on phones (the tab bar stays at five); the footer links it there. */}
+        <Link className="nav__wide" href="/updates" aria-current={isActive(pathname, ["/updates"]) ? "page" : undefined}>Updates</Link>
       </nav>
       <nav className="tabbar" aria-label="Primary (mobile)">
         {LINKS.map(({ href, short, Icon, match }) => (

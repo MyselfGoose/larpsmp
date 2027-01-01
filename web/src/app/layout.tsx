@@ -60,6 +60,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <div className="container">
             <span>LarpSMP · the plugin is the bank; this site only reads it.</span>
             <span>Whole dollars. Times in the competition time zone.</span>
+            <Link href="/updates">Updates</Link>
           </div>
         </footer>
       </body>
