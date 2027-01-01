@@ -58,11 +58,14 @@ test.describe.serial("people operations", () => {
 
   test("assigning a player to another team moves them and their money, then puts them back", async ({ page }) => {
     await page.goto("/ops/accounts");
-    const teamOf = async () => (await row(page, "otto").locator("td").nth(2).innerText()).replace(/\s*·.*/, "").trim();
-    const original = await teamOf();
+    const teamOf = async (user: string) => (await row(page, user).locator("td").nth(2).innerText()).replace(/\s*·.*/, "").trim();
+    const original = await teamOf("otto");
     expect(original).not.toBe("");
+    // The acting admin also competes: by default a change that touches their own team needs a fresh email code
+    // (policy `admin.team.standing`), so move otto between the two teams that are not the admin's.
+    const adminTeam = await teamOf("ana");
     const slugs: Record<string, string> = { Red: "red", Blue: "blue", Yellow: "yellow" };
-    const other = Object.keys(slugs).find((n) => n !== original)!;
+    const other = Object.keys(slugs).find((n) => n !== original && n !== adminTeam)!;
     expect(await run(page, "team.assign", { player: "otto", team: slugs[other]! }, false)).toMatch(/done/i);
     await page.goto("/ops/accounts");
     await expect(row(page, "otto").locator("td").nth(2)).toContainText(other);
