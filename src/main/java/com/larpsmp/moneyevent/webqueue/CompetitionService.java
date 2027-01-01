@@ -51,6 +51,8 @@ public final class CompetitionService {
                     "SELECT frozen_at, final_cutoff_at FROM competition_state WHERE id = 1");
                  ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
+                    Timestamp cutoff = rs.getTimestamp("final_cutoff_at");
+                    money.setFinalCutoff(cutoff == null ? null : cutoff.toInstant());
                     Timestamp frozenAt = rs.getTimestamp("frozen_at");
                     if (frozenAt != null) {
                         money.setFrozen(true);
@@ -232,6 +234,7 @@ public final class CompetitionService {
                 stmt.executeUpdate();
             }
         }
+        money.setFinalCutoff(at);
         checkCutoff();
     }
 

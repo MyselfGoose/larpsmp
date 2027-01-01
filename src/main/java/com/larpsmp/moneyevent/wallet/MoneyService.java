@@ -39,6 +39,7 @@ public final class MoneyService implements AutoCloseable {
     private volatile @Nullable TeamService teams;
     private boolean closed;
     private volatile boolean frozen;
+    private volatile @Nullable Instant finalCutoff;
 
     public MoneyService(
             AccountRepository accounts,
@@ -55,6 +56,24 @@ public final class MoneyService implements AutoCloseable {
 
     public synchronized void setFrozen(boolean frozen) {
         this.frozen = frozen;
+    }
+
+    /**
+     * The scheduled final cutoff. The freeze itself is applied by a poll every few seconds, so money paths
+     * also compare against this instant inside their own lock: nothing settles after the cutoff, even in
+     * the gap before the poll freezes the bank.
+     */
+    public void setFinalCutoff(@Nullable Instant at) {
+        this.finalCutoff = at;
+    }
+
+    /** Frozen, or the final cutoff has passed. Evaluate inside the money lock. */
+    private boolean bankClosed() {
+        if (frozen) {
+            return true;
+        }
+        Instant cutoff = finalCutoff;
+        return cutoff != null && !Instant.now().isBefore(cutoff);
     }
 
     public boolean isFrozen() {
@@ -395,6 +414,9 @@ public final class MoneyService implements AutoCloseable {
             if (wallet.startingBalanceGranted()) {
                 return false;
             }
+            if (bankClosed()) {
+                return false; // the competition is over: no new money enters it
+            }
             Instant now = Instant.now();
             long after = Math.addExact(wallet.balance(), STARTING_BALANCE);
             UUID txId = UUID.randomUUID();
@@ -604,7 +626,7 @@ public final class MoneyService implements AutoCloseable {
             UUID actorMinecraftUuid,
             boolean notifyPayListeners,
             @Nullable String auctionLotId) {
-        if (frozen) {
+        if (bankClosed()) {
             return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
                     amount, null, null, null, null, "Competition is frozen");
         }
@@ -759,6 +781,10 @@ public final class MoneyService implements AutoCloseable {
                         money.findSettlement(externalRefKind, externalRefId);
                 if (existing.isPresent()) {
                     JdbcMoneyRepository.SettlementRow row = existing.get();
+                    if (EconomyRules.OUTCOME_SKIPPED_FROZEN.equals(row.outcome())) {
+                        return new SplitRewardResult(TransactionStatus.FROZEN, row.outcome(), amount, null,
+                                List.of(), 0, 0, "Competition is frozen");
+                    }
                     List<SettlementContribution> shares = List.of();
                     if (row.parentTransactionId() != null) {
                         shares = contributionsFromChildren(row.parentTransactionId());
@@ -775,6 +801,15 @@ public final class MoneyService implements AutoCloseable {
                 }
             }
 
+            if (bankClosed()) {
+                if (externalRefKind != null && !externalRefKind.isBlank()
+                        && externalRefId != null && !externalRefId.isBlank()) {
+                    money.insertSettlementNoOp(externalRefKind, externalRefId,
+                            EconomyRules.OUTCOME_SKIPPED_FROZEN, "Competition is frozen");
+                }
+                return new SplitRewardResult(TransactionStatus.FROZEN, EconomyRules.OUTCOME_SKIPPED_FROZEN, amount,
+                        null, List.of(), 0, 0, "Competition is frozen");
+            }
             List<TeamMember> members = teams.competitorsOf(teamId);
             if (members.isEmpty()) {
                 return new SplitRewardResult(TransactionStatus.WALLET_NOT_FOUND, "", amount, null,
@@ -956,6 +991,10 @@ public final class MoneyService implements AutoCloseable {
             if (money.findSettlement(EconomyRules.SETTLEMENT_KIND_FINALE_KIT, externalId).isPresent()) {
                 return FinaleKitPurchaseResult.alreadyPurchased();
             }
+            if (bankClosed()) {
+                // Not recorded as a settlement: nothing was bought, and a record would read as "already bought".
+                return FinaleKitPurchaseResult.frozen();
+            }
             JdbcMoneyRepository.WalletRow wallet = money.findWalletByAccountId(accountId).orElse(null);
             if (wallet == null) {
                 return FinaleKitPurchaseResult.walletNotFound();
@@ -1045,6 +1084,18 @@ public final class MoneyService implements AutoCloseable {
                     money.findSettlement(EconomyRules.SETTLEMENT_KIND_DEATH, request.deathId());
             if (existing.isPresent()) {
                 return deathResultFromSettlement(existing.get(), request.deathId());
+            }
+
+            if (bankClosed()) {
+                money.insertSettlementNoOp(
+                        EconomyRules.SETTLEMENT_KIND_DEATH,
+                        request.deathId(),
+                        EconomyRules.OUTCOME_SKIPPED_FROZEN,
+                        "Competition is frozen");
+                return new DeathPaymentResult(
+                        request.deathId(),
+                        EconomyRules.OUTCOME_SKIPPED_FROZEN,
+                        0, 0, false, null, null, List.of(), "Competition is frozen");
             }
 
             if (!isKillMoneyEnabledForVictim(request.victimAccountId())) {
@@ -1555,7 +1606,7 @@ public final class MoneyService implements AutoCloseable {
             String reason,
             @Nullable UUID actorMinecraftUuid,
             MoneyAuditContext context) {
-        if (frozen) {
+        if (bankClosed()) {
             return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
                     amount, null, null, null, null, "Competition is frozen");
         }
@@ -1623,7 +1674,7 @@ public final class MoneyService implements AutoCloseable {
             @Nullable UUID actorMinecraftUuid,
             MoneyAuditContext context,
             String settlementKey) {
-        if (frozen) {
+        if (bankClosed()) {
             return new TransactionResult(UUID.randomUUID(), type, TransactionStatus.FROZEN,
                     amount, null, null, null, null, "Competition is frozen");
         }

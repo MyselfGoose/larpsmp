@@ -36,6 +36,8 @@ public final class EconomyRules {
     public static final String OUTCOME_SKIPPED_KILL_MONEY_OFF = "SKIPPED_KILL_MONEY_OFF";
     public static final String OUTCOME_SKIPPED_FRIENDLY_FIRE = "SKIPPED_FRIENDLY_FIRE";
     public static final String OUTCOME_SKIPPED_NOT_COMPETITOR = "SKIPPED_NOT_COMPETITOR";
+    /** The bank was closed (frozen or past the final cutoff) when this settlement was attempted. */
+    public static final String OUTCOME_SKIPPED_FROZEN = "SKIPPED_FROZEN";
 
     private EconomyRules() {
     }

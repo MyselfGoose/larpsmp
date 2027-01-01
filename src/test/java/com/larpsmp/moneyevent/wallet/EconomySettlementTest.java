@@ -280,6 +280,107 @@ class EconomySettlementTest {
         }
     }
 
+    // --- H1: a closed bank settles nothing, on every path ---
+
+    @Test
+    void aFrozenBankSkipsDeathPaymentsAndRemembersWhy() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team victims = fixture.createTeam("FzVictims", TeamColor.YELLOW);
+            Team killers = fixture.createTeam("FzKillers", TeamColor.GREEN);
+            var victim = fixture.registerAndAssign(victims, "FzVictim");
+            var killer = fixture.registerAndAssign(killers, "FzKiller");
+            long victimBefore = fixture.money().balance(victim.minecraftUuid()).balance();
+            long killerBefore = fixture.money().balance(killer.minecraftUuid()).balance();
+
+            fixture.money().setFrozen(true);
+            DeathPaymentRequest request = new DeathPaymentRequest("death-frozen-1", fixture.accountId(victim),
+                    fixture.accountId(killer), PlayerTier.TIER_1, false, "melee");
+            DeathPaymentResult first = fixture.money().processDeathPayment(request);
+            assertEquals(EconomyRules.OUTCOME_SKIPPED_FROZEN, first.outcome());
+            assertFalse(first.applied());
+            assertEquals(victimBefore, fixture.money().balance(victim.minecraftUuid()).balance());
+            assertEquals(killerBefore, fixture.money().balance(killer.minecraftUuid()).balance());
+
+            // Replaying the same death (even if the bank somehow reopened) never pays it.
+            fixture.money().setFrozen(false);
+            assertEquals(EconomyRules.OUTCOME_SKIPPED_FROZEN, fixture.money().processDeathPayment(request).outcome());
+            assertEquals(killerBefore, fixture.money().balance(killer.minecraftUuid()).balance());
+        }
+    }
+
+    @Test
+    void aFrozenBankPaysNoTeamRewardAndNeverPaysThatKeyLater() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team team = fixture.createTeam("FzTeam", TeamColor.RED);
+            fixture.enrollFour(team, "Fz");
+            long wealth = fixture.money().teamWealth(team.id());
+
+            fixture.money().setFrozen(true);
+            SplitRewardResult frozen = fixture.money().processCaptureReward("cap-frozen-1", team.id());
+            assertEquals(TransactionStatus.FROZEN, frozen.status());
+            assertEquals(wealth, fixture.money().teamWealth(team.id()));
+
+            fixture.money().setFrozen(false);
+            SplitRewardResult retry = fixture.money().processCaptureReward("cap-frozen-1", team.id());
+            assertEquals(TransactionStatus.FROZEN, retry.status(), "the skipped key stays skipped");
+            assertEquals(wealth, fixture.money().teamWealth(team.id()));
+            // A different key after the bank reopens is paid normally (frozen is per attempt, not sticky).
+            assertTrue(fixture.money().processCaptureReward("cap-open-1", team.id()).successful());
+        }
+    }
+
+    @Test
+    void thePassedCutoffClosesTheBankEvenBeforeThePollFreezesIt() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team team = fixture.createTeam("CutTeam", TeamColor.BLUE);
+            fixture.enrollFour(team, "Cut");
+            long wealth = fixture.money().teamWealth(team.id());
+
+            fixture.money().setFinalCutoff(java.time.Instant.now().minusSeconds(1));
+            assertFalse(fixture.money().isFrozen(), "the poll has not frozen it yet");
+            assertEquals(TransactionStatus.FROZEN,
+                    fixture.money().processCaptureReward("cap-cutoff-1", team.id()).status());
+            assertEquals(wealth, fixture.money().teamWealth(team.id()));
+
+            fixture.money().setFinalCutoff(java.time.Instant.now().plusSeconds(3600));
+            assertTrue(fixture.money().processCaptureReward("cap-cutoff-2", team.id()).successful());
+        }
+    }
+
+    @Test
+    void aFrozenBankSellsNoFinaleKitAndLeavesNoRecordOfOne() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team team = fixture.createTeam("KitTeam", TeamColor.GREEN);
+            var player = fixture.registerAndAssign(team, "KitBuyer");
+            UUID account = fixture.accountId(player);
+            long before = fixture.money().balance(player.minecraftUuid()).balance();
+            UUID life = UUID.randomUUID();
+
+            fixture.money().setFrozen(true);
+            assertEquals(FinaleKitPurchaseResult.Status.FROZEN,
+                    fixture.money().processFinaleKitPurchase("s1", account, life, 10).status());
+            assertEquals(before, fixture.money().balance(player.minecraftUuid()).balance());
+
+            fixture.money().setFrozen(false);
+            assertEquals(FinaleKitPurchaseResult.Status.PURCHASED,
+                    fixture.money().processFinaleKitPurchase("s1", account, life, 10).status(),
+                    "no settlement was written while frozen");
+        }
+    }
+
+    @Test
+    void aFrozenBankGrantsNoStartingBalance() throws Exception {
+        try (SettlementFixture fixture = open()) {
+            Team team = fixture.createTeam("LateTeam", TeamColor.YELLOW);
+            fixture.money().setFrozen(true);
+            var late = fixture.registerAndAssign(team, "LateJoin");
+            assertEquals(0L, fixture.money().balance(late.minecraftUuid()).balance());
+            assertFalse(fixture.money().grantCompetitorStartingBalanceIfNeeded(fixture.accountId(late)));
+            fixture.money().setFrozen(false);
+            assertTrue(fixture.money().grantCompetitorStartingBalanceIfNeeded(fixture.accountId(late)));
+        }
+    }
+
     private static SettlementFixture open() throws Exception {
         TestDatabaseSupport.Fixture fixture = TestDatabaseSupport.open("EconomySettlementTest");
         assumeTrue(fixture != null, "No reachable Postgres for settlement tests");

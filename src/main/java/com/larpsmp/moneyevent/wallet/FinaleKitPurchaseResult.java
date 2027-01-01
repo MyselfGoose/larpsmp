@@ -15,6 +15,8 @@ public record FinaleKitPurchaseResult(Status status, long balanceAfter, @Nullabl
         INSUFFICIENT_FUNDS,
         WALLET_NOT_FOUND,
         INVALID,
+        /** The bank is closed: no money moves any more. */
+        FROZEN,
         STORAGE_FAILURE
     }
 
@@ -37,6 +39,10 @@ public record FinaleKitPurchaseResult(Status status, long balanceAfter, @Nullabl
 
     public static FinaleKitPurchaseResult walletNotFound() {
         return new FinaleKitPurchaseResult(Status.WALLET_NOT_FOUND, 0, "Wallet not found.");
+    }
+
+    public static FinaleKitPurchaseResult frozen() {
+        return new FinaleKitPurchaseResult(Status.FROZEN, 0, "The competition is frozen; nothing can be bought.");
     }
 
     public static FinaleKitPurchaseResult invalid(String message) {
