@@ -211,6 +211,11 @@ public final class GladiatorService {
 
             activeSession = session;
             world.broadcast(config.messages().sessionOpened());
+            // Everyone online was snapshotted above, so their real gear is safe: seat them now, exactly as
+            // a late joiner is, instead of leaving them roaming the world with a full inventory.
+            for (UUID accountId : List.copyOf(session.bodySnapshots().keySet())) {
+                seat(accountId);
+            }
             return AdminResult.ok("Gladiators opened with " + schedule.size() + " scheduled 3v3 bouts.");
         }
     }

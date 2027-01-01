@@ -52,6 +52,29 @@ class GladiatorServiceTest {
     }
 
     @Test
+    void openingSeatsEveryOnlineParticipantAfterTheirBodyIsSnapshotted() throws Exception {
+        try (GladiatorFixture fixture = open()) {
+            TeamSetup setup = fixture.seedThreeTeams();
+            fixture.saveTeamKit();
+            UUID offline = setup.yellowFighters().getFirst();
+            fixture.world.online.remove(offline);
+            fixture.world.calls.clear();
+
+            assertTrue(fixture.service().open().success());
+
+            UUID online = setup.blueFighters().getFirst();
+            assertTrue(fixture.service().frozenBody(online).isPresent());
+            int capture = fixture.world.calls.indexOf("capture " + online);
+            int clear = fixture.world.calls.indexOf("clear " + online);
+            assertTrue(capture >= 0 && clear > capture, "snapshot first, then clear: " + fixture.world.calls);
+            assertTrue(fixture.world.calls.stream().anyMatch(c -> c.startsWith("teleport " + online)));
+            // Someone offline at open is not touched until they join.
+            assertFalse(fixture.world.calls.contains("clear " + offline));
+            assertFalse(fixture.world.calls.stream().anyMatch(c -> c.startsWith("teleport " + offline)));
+        }
+    }
+
+    @Test
     void reconnectingFighterResumesAndRestartedFighterGetsKitAtTheirPad() throws Exception {
         try (GladiatorFixture fixture = open()) {
             TeamSetup setup = fixture.seedThreeTeams();
