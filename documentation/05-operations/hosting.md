@@ -66,10 +66,13 @@ Order matters: **database backup → plugin (migrates) → web roles → website
    ```
 4. **Verify** the heartbeat row shows the new `plugin_version` with `started_at` after the restart, and
    `schema_migrations` ends at the newest migration.
-5. **Web roles** after any migration that adds or recreates a view or table the website reads: the owner
-   runs `scripts/ops/setup-neon-web-roles.sh` (it rotates the three passwords), then pastes
-   `~/.config/larpsmp/vercel-web.env` into Vercel again. Check the grants first with
-   `scripts/verify-web-roles.sh` (local scratch database only).
+5. **Web roles** after any migration that adds or recreates a view or table the website reads: check the
+   grants first with `scripts/verify-web-roles.sh` (local scratch database only), then the owner runs
+   `scripts/ops/setup-neon-web-roles.sh --regrant`. It keeps the current passwords, so nothing changes in
+   Vercel and the site stays up. Without `--regrant` the script **rotates** all three passwords: the live
+   site cannot reach the database until the new `~/.config/larpsmp/vercel-web.env` is pasted into Vercel
+   (type Secret, Production) **and** production is redeployed. Vercel env changes never apply to a
+   running deployment; they need a redeploy.
 6. **Website**: pushing to `main` deploys production automatically. If a web change depends on a new
    migration, deploy the plugin first, or the new pages fail until it is live. Verify with
    `scripts/ops/status.sh`.
@@ -94,12 +97,19 @@ Order matters: **database backup → plugin (migrates) → web roles → website
   custom domain is attached, or every login and command is refused), `TRUSTED_PROXY_HOPS=1`
   (Vercel overwrites `X-Forwarded-For` with the client address).
 - Vercel Authentication protects preview deployments only; production is public.
+- The plugin (Hikari pool **and** the web command processor's LISTEN connection) uses Neon's **pooled**
+  host. The processor also takes a session advisory lock so only one instance runs. PgBouncer in
+  transaction mode supports neither LISTEN nor session locks reliably: commands are still picked up
+  by the processor's 1-second poll, but a lock left on a pooled server connection can make a restarted
+  plugin sit in `standby` (heartbeat `processor_state`). If that happens, or to re-enable the statement
+  timeout, point the plugin's JDBC URL at the direct (non `-pooler`) host.
 
 ## Fix: common cases
 
 | Symptom | First step |
 |---|---|
 | `/api/live` says offline, heartbeat old | `pebble.sh status`; if running, `pebble.sh log 200` for DB errors; if offline, `pebble.sh power start` |
+| Heartbeat `processor_state = standby`, web commands stay PENDING | See the pooler note above: restart the plugin; if it persists, switch the plugin to the direct host |
 | Plugin log "auth-only until database is ready" | DB unreachable or rejected: read the exception in the log (see the statement-timeout note above) |
 | Website 503 on `/healthz` | Reader role cannot connect: check the Vercel env values and that the roles exist (`SELECT rolname FROM pg_roles WHERE rolname LIKE 'larpsmp_%'`) |
 | Website pages say "unavailable" after a migration | Re-run the web roles step |
